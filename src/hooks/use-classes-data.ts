@@ -1,0 +1,183 @@
+'use client'
+
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { createClient } from '@/lib/supabase/client'
+import { getKolkataTodayString } from '@/lib/kolkata-date'
+
+export type ClassStatus = 'Pending' | 'Attended' | 'Missed' | 'Watch again' | 'Cancelled'
+
+export interface ClassItem {
+  id: string
+  user_id: string
+  class_date: string
+  start_time: string
+  end_time: string
+  subject: string
+  teacher: string
+  status: ClassStatus
+  hours: number
+}
+
+function timeStringToMinutes(hhmmss: string): number {
+  const parts = hhmmss.split(':')
+  const h = parseInt(parts[0], 10) || 0
+  const m = parseInt(parts[1], 10) || 0
+  return h * 60 + m
+}
+
+export function useClassesData() {
+  const supabase = createClient()
+  const queryClient = useQueryClient()
+  const todayStr = getKolkataTodayString()
+
+  // Fetch all classes
+  const query = useQuery<ClassItem[]>({
+    queryKey: ['classes'],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) {
+        // Fallback demo classes
+        return [
+          {
+            id: 'c1',
+            user_id: 'demo',
+            class_date: todayStr,
+            start_time: '09:00',
+            end_time: '11:00',
+            subject: 'Indian Polity (Executive & Parliament)',
+            teacher: 'Dr. M. Sharma',
+            status: 'Attended',
+            hours: 2.0,
+          },
+          {
+            id: 'c2',
+            user_id: 'demo',
+            class_date: todayStr,
+            start_time: '14:30',
+            end_time: '16:00',
+            subject: 'Economic Survey & Budget Analysis',
+            teacher: 'Prof. V. Rao',
+            status: 'Pending',
+            hours: 1.5,
+          },
+          {
+            id: 'c3',
+            user_id: 'demo',
+            class_date: '2026-10-31',
+            start_time: '10:00',
+            end_time: '12:00',
+            subject: 'Modern Indian History (Freedom Struggle)',
+            teacher: 'A. Verma',
+            status: 'Attended',
+            hours: 2.0,
+          },
+        ]
+      }
+
+      const { data, error } = await supabase
+        .from('classes')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('class_date', { ascending: false })
+
+      if (error) throw error
+      if (!data) return []
+
+      return data.map((c) => {
+        const start = String(c.start_time || '00:00').substring(0, 5)
+        const end = String(c.end_time || '00:00').substring(0, 5)
+        const durationMins = timeStringToMinutes(end) - timeStringToMinutes(start)
+        const hours = Math.max(0, durationMins / 60.0)
+
+        return {
+          id: c.id,
+          user_id: c.user_id,
+          class_date: c.class_date,
+          start_time: start,
+          end_time: end,
+          subject: c.subject,
+          teacher: c.teacher || '',
+          status: c.status as ClassStatus,
+          hours,
+        }
+      })
+    },
+  })
+
+  // Set class status mutation
+  const setStatusMutation = useMutation<
+    void,
+    Error,
+    { id: string; status: ClassStatus }
+  >({
+    mutationFn: async ({ id, status }) => {
+      const { error } = await supabase.from('classes').update({ status }).eq('id', id)
+      if (error) throw new Error(error.message)
+    },
+    onMutate: async ({ id, status }) => {
+      await queryClient.cancelQueries({ queryKey: ['classes'] })
+      queryClient.setQueryData<ClassItem[]>(['classes'], (old) => {
+        if (!old) return []
+        return old.map((c) => (c.id === id ? { ...c, status } : c))
+      })
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['classes'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+
+  // Add class mutation
+  const addClassMutation = useMutation<
+    void,
+    Error,
+    {
+      date: string
+      start: string
+      end: string
+      subject: string
+      teacher: string
+    }
+  >({
+    mutationFn: async ({ date, start, end, subject, teacher }) => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) throw new Error('Not authenticated')
+
+      const { error } = await supabase.from('classes').insert({
+        user_id: user.id,
+        class_date: date,
+        start_time: `${start}:00`,
+        end_time: `${end}:00`,
+        subject: subject.trim(),
+        teacher: teacher.trim(),
+        status: 'Pending',
+      })
+
+      if (error) throw new Error(error.message)
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['classes'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+
+  // Delete class mutation
+  const deleteClassMutation = useMutation<void, Error, { id: string }>({
+    mutationFn: async ({ id }) => {
+      const { error } = await supabase.from('classes').delete().eq('id', id)
+      if (error) throw new Error(error.message)
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['classes'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+
+  return {
+    ...query,
+    classes: query.data || [],
+    setStatus: setStatusMutation.mutateAsync,
+    addClass: addClassMutation.mutateAsync,
+    deleteClass: deleteClassMutation.mutateAsync,
+  }
+}

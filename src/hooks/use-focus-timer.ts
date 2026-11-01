@@ -1,0 +1,211 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { createClient } from '@/lib/supabase/client'
+import { getKolkataTodayString } from '@/lib/kolkata-date'
+
+export interface RunningTimer {
+  activity: 'ca' | 'aw' | 'rev'
+  subject: string
+  topic: string
+  start: Date
+}
+
+export interface TimeSession {
+  id: string
+  log_date: string
+  subject: string
+  topic: string
+  activity: 'ca' | 'aw' | 'rev'
+  start_time: string
+  end_time: string
+  durationMinutes: number
+}
+
+export const ACTIVITIES = {
+  ca: { label: 'Current Affairs', fullLabel: 'Current Affairs & Newspaper', desc: 'The Hindu, Indian Express, Monthly Compilations' },
+  aw: { label: 'Answer Writing', fullLabel: 'Answer Writing Practice', desc: 'Mains GS questions, Essay drafting, Model answers' },
+  rev: { label: 'Revision', fullLabel: 'Spaced Syllabus Revision', desc: 'Micro-topic recall, NCERT review, Flashcards' },
+} as const
+
+export function useFocusTimer() {
+  const supabase = createClient()
+  const queryClient = useQueryClient()
+  const todayStr = getKolkataTodayString()
+
+  // 1. Fetch currently running timer from active_timer
+  const runningQuery = useQuery<RunningTimer | null>({
+    queryKey: ['active_timer'],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return null
+
+      const { data, error } = await supabase
+        .from('active_timer')
+        .select('*')
+        .eq('user_id', user.id)
+        .maybeSingle()
+
+      if (error) throw error
+      if (!data) return null
+
+      return {
+        activity: data.activity as 'ca' | 'aw' | 'rev',
+        subject: data.subject,
+        topic: data.topic || '',
+        start: new Date(data.start_time),
+      }
+    },
+    refetchInterval: 5000,
+  })
+
+  // 2. Fetch logged study sessions for today from time_log
+  const sessionsQuery = useQuery<TimeSession[]>({
+    queryKey: ['time_sessions', todayStr],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return []
+
+      const { data, error } = await supabase
+        .from('time_log')
+        .select('*')
+        .eq('user_id', user.id)
+        .gte('log_date', todayStr)
+        .order('start_time', { ascending: false })
+
+      if (error) throw error
+      if (!data) return []
+
+      return data.map((row) => {
+        const start = new Date(row.start_time).getTime()
+        const end = new Date(row.end_time).getTime()
+        const durationMinutes = Math.max(0, Math.round((end - start) / 60000))
+
+        return {
+          id: row.id,
+          log_date: row.log_date,
+          subject: row.subject,
+          topic: row.topic || '',
+          activity: row.activity as 'ca' | 'aw' | 'rev',
+          start_time: row.start_time,
+          end_time: row.end_time,
+          durationMinutes,
+        }
+      })
+    },
+  })
+
+  // 3. Local ticking seconds timer
+  const [now, setNow] = useState<Date>(new Date())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const running = runningQuery.data
+  const elapsedSeconds = running
+    ? Math.max(0, Math.floor((now.getTime() - running.start.getTime()) / 1000))
+    : 0
+
+  // 4. Mutation: Start timer
+  const startTimerMutation = useMutation<
+    void,
+    Error,
+    { activity: 'ca' | 'aw' | 'rev'; subject?: string; topic?: string }
+  >({
+    mutationFn: async ({ activity, subject, topic }) => {
+      const startTime = new Date()
+      const subj = subject || ACTIVITIES[activity].fullLabel
+      const top = topic || ''
+
+      const { error } = await supabase.rpc('start_timer', {
+        p_activity: activity,
+        p_subject: subj,
+        p_topic: top,
+        p_start: startTime.toISOString(),
+      })
+
+      if (error) throw new Error(error.message)
+    },
+    onMutate: async ({ activity, subject, topic }) => {
+      await queryClient.cancelQueries({ queryKey: ['active_timer'] })
+      queryClient.setQueryData<RunningTimer | null>(['active_timer'], () => ({
+        activity,
+        subject: subject || ACTIVITIES[activity].fullLabel,
+        topic: topic || '',
+        start: new Date(),
+      }))
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['active_timer'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+
+  // 5. Mutation: Stop timer
+  const stopTimerMutation = useMutation<void, Error, void>({
+    mutationFn: async () => {
+      if (!running) return
+      const endTime = new Date()
+
+      const { error } = await supabase.rpc('stop_timer', {
+        p_log_date: todayStr,
+        p_start: running.start.toISOString(),
+        p_end: endTime.toISOString(),
+      })
+
+      if (error) throw new Error(error.message)
+    },
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['active_timer'] })
+      queryClient.setQueryData<RunningTimer | null>(['active_timer'], null)
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['active_timer'] })
+      queryClient.invalidateQueries({ queryKey: ['time_sessions'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+
+  // 6. Mutation: Delete logged session
+  const deleteSessionMutation = useMutation<void, Error, { id: string }>({
+    mutationFn: async ({ id }) => {
+      const { error } = await supabase.from('time_log').delete().eq('id', id)
+      if (error) throw new Error(error.message)
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['time_sessions'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+
+  // Calculations for today's accumulated duration per activity
+  const sessions = sessionsQuery.data || []
+  const todayMinutesByActivity = {
+    ca: sessions.filter((s) => s.activity === 'ca').reduce((sum, s) => sum + s.durationMinutes, 0),
+    aw: sessions.filter((s) => s.activity === 'aw').reduce((sum, s) => sum + s.durationMinutes, 0),
+    rev: sessions.filter((s) => s.activity === 'rev').reduce((sum, s) => sum + s.durationMinutes, 0),
+  }
+
+  const totalMinutesToday =
+    todayMinutesByActivity.ca + todayMinutesByActivity.aw + todayMinutesByActivity.rev
+
+  return {
+    running,
+    elapsedSeconds,
+    isLoading: runningQuery.isLoading || sessionsQuery.isLoading,
+    sessions,
+    todayMinutesByActivity,
+    totalMinutesToday,
+    startTimer: startTimerMutation.mutateAsync,
+    isStarting: startTimerMutation.isPending,
+    stopTimer: stopTimerMutation.mutateAsync,
+    isStopping: stopTimerMutation.isPending,
+    deleteSession: deleteSessionMutation.mutateAsync,
+    refetch: () => {
+      runningQuery.refetch()
+      sessionsQuery.refetch()
+    },
+  }
+}

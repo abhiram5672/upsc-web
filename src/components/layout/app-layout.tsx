@@ -1,0 +1,331 @@
+'use client'
+
+import React, { useState } from 'react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import {
+  Calendar,
+  Timer,
+  RotateCcw,
+  BookOpen,
+  GraduationCap,
+  Library,
+  Users,
+  BarChart3,
+  Settings,
+  LogOut,
+  ShieldCheck,
+  Menu,
+  X,
+  Award,
+} from 'lucide-react'
+import { useAppTheme } from '@/context/theme-context'
+import { signOut } from '@/lib/auth'
+import { cn } from '@/lib/utils'
+
+export interface NavItem {
+  id: string
+  label: string
+  href: string
+  icon: React.ComponentType<{ className?: string }>
+}
+
+export const NAV_ITEMS: NavItem[] = [
+  { id: 'today', label: 'Today', href: '/', icon: Calendar },
+  { id: 'focus', label: 'Focus', href: '/focus', icon: Timer },
+  { id: 'revise', label: 'Revise', href: '/revise', icon: RotateCcw },
+  { id: 'pts', label: 'PTS Tests', href: '/pts', icon: Award },
+  { id: 'syllabus', label: 'Syllabus', href: '/syllabus', icon: BookOpen },
+  { id: 'classes', label: 'Classes', href: '/classes', icon: GraduationCap },
+  { id: 'ncert', label: 'NCERT', href: '/ncert', icon: Library },
+  { id: 'groups', label: 'Groups', href: '/groups', icon: Users },
+  { id: 'analytics', label: 'Analytics', href: '/analytics', icon: BarChart3 },
+  { id: 'settings', label: 'Settings', href: '/settings', icon: Settings },
+]
+
+export function AppLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname()
+  const { currentAccentColor, currentAccentForeground, resolvedTheme } =
+    useAppTheme()
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+
+  const isDark = resolvedTheme === 'dark'
+
+  const handleSignOut = async () => {
+    setSigningOut(true)
+    try {
+      await signOut()
+      window.location.href = '/login'
+    } catch {
+      window.location.href = '/login'
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
+  const isCurrent = (href: string) => {
+    if (href === '/') return pathname === '/'
+    return pathname.startsWith(href)
+  }
+
+  return (
+    <div className="min-h-screen bg-[#E6ECF5] dark:bg-[#0B1220] text-slate-900 dark:text-slate-100 transition-colors duration-300">
+      {/* ========================================================= */}
+      {/* 1. LEFT SIDEBAR (Wide screens: 1024px and up)            */}
+      {/* ========================================================= */}
+      <aside
+        className={cn(
+          'hidden lg:flex lg:flex-col lg:fixed lg:top-3 lg:bottom-3 lg:left-3 z-40',
+          'w-[72px] hover:w-64 group/sidebar',
+          'transition-all duration-300 ease-in-out',
+          'rounded-l-[28px] rounded-br-[28px] rounded-tr-[28px]',
+          'border-[1.2px] border-white/70 dark:border-white/10',
+          'bg-white/80 dark:bg-[#0B1220]/85',
+          'backdrop-blur-xl',
+          'shadow-[0_8px_32px_rgba(11,18,32,0.06)] hover:shadow-[0_16px_48px_rgba(11,18,32,0.16)] dark:hover:shadow-[0_16px_48px_rgba(0,0,0,0.6)]',
+          'overflow-x-hidden'
+        )}
+        style={{ borderWidth: '1.2px' }}
+      >
+        {/* Brand / Logo Header */}
+        <div className="p-4 pb-3 flex items-center gap-3 overflow-hidden">
+          <div className="size-10 shrink-0 rounded-2xl flex items-center justify-center shadow-md bg-[var(--app-accent)] text-[var(--app-accent-foreground)] transition-transform hover:scale-105">
+            <ShieldCheck className="size-6" />
+          </div>
+          <div className="opacity-0 max-w-0 group-hover/sidebar:opacity-100 group-hover/sidebar:max-w-[180px] transition-all duration-300 overflow-hidden whitespace-nowrap">
+            <h1 className="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white leading-tight">
+              Study Tracker
+            </h1>
+            <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+              UPSC Aspirant
+            </span>
+          </div>
+        </div>
+
+        {/* Navigation Items (Today, Focus, Revise, PTS, Syllabus, Classes, NCERT, Groups, Analytics, Settings) */}
+        <nav className="flex-1 px-2.5 py-3 space-y-1 overflow-y-auto overflow-x-hidden">
+          {NAV_ITEMS.map((item) => {
+            const active = isCurrent(item.href)
+            const Icon = item.icon
+
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                title={item.label}
+                className={cn(
+                  'flex items-center gap-3.5 px-3 py-2.5 rounded-2xl text-sm font-semibold transition-all duration-200 overflow-hidden',
+                  active
+                    ? 'shadow-sm font-bold bg-[var(--app-accent)] text-[var(--app-accent-foreground)]'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5'
+                )}
+              >
+                <Icon className="size-5 shrink-0" />
+                <span className="overflow-hidden whitespace-nowrap opacity-0 max-w-0 group-hover/sidebar:opacity-100 group-hover/sidebar:max-w-[160px] transition-all duration-300">
+                  {item.label}
+                </span>
+              </Link>
+            )
+          })}
+        </nav>
+
+        {/* Sign Out at Bottom of Sidebar */}
+        <div className="p-3 border-t-[1.2px] border-white/60 dark:border-white/10 mt-auto overflow-hidden">
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            title="Sign out"
+            className={cn(
+              'w-full flex items-center justify-center group-hover/sidebar:justify-start gap-2.5 px-3 py-2.5 rounded-2xl text-sm font-semibold cursor-pointer',
+              'border-[1.2px] border-red-200/60 dark:border-red-900/40',
+              'bg-red-50/50 dark:bg-red-950/20 text-red-700 dark:text-red-400',
+              'hover:bg-red-100/60 dark:hover:bg-red-900/30 transition-all active:scale-[0.98]',
+              'overflow-hidden'
+            )}
+            style={{ borderWidth: '1.2px' }}
+          >
+            <LogOut className="size-4 shrink-0" />
+            <span className="overflow-hidden whitespace-nowrap opacity-0 max-w-0 group-hover/sidebar:opacity-100 group-hover/sidebar:max-w-[140px] transition-all duration-300">
+              {signingOut ? 'Signing out…' : 'Sign out'}
+            </span>
+          </button>
+        </div>
+      </aside>
+
+      {/* ========================================================= */}
+      {/* 2. MOBILE TOP BAR (< 1024px)                              */}
+      {/* ========================================================= */}
+      <header
+        className={cn(
+          'lg:hidden sticky top-0 z-20 flex items-center justify-between px-4 py-3',
+          'border-b-[1.2px] border-white/60 dark:border-white/10',
+          'bg-gradient-to-b from-white/80 via-white/70 to-white/60 dark:from-white/[0.08] dark:via-white/[0.05] dark:to-white/[0.03]',
+          'backdrop-blur-xl'
+        )}
+        style={{ borderWidth: '0 0 1.2px 0' }}
+      >
+        <div className="flex items-center gap-2.5">
+          <div
+            className="size-8 rounded-xl flex items-center justify-center shadow-sm"
+            style={{
+              backgroundColor: currentAccentColor,
+              color: currentAccentForeground,
+            }}
+          >
+            <ShieldCheck className="size-4" />
+          </div>
+          <span className="font-extrabold text-base tracking-tight text-slate-900 dark:text-white">
+            Study Tracker
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10"
+          aria-label="Toggle menu"
+        >
+          {mobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+        </button>
+      </header>
+
+      {/* Mobile Drawer (if expanded) */}
+      {mobileMenuOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex">
+          <div
+            className="w-4/5 max-w-xs h-full flex flex-col p-5 shadow-2xl transition-transform"
+            style={{
+              backgroundColor: isDark ? '#0B1220' : '#E6ECF5',
+            }}
+          >
+            <div className="flex items-center justify-between pb-4 border-b border-black/10 dark:border-white/10 mb-4">
+              <span className="font-bold text-base">Navigation</span>
+              <button
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-1 rounded-lg text-slate-500"
+              >
+                <X className="size-5" />
+              </button>
+            </div>
+            <div className="space-y-1 flex-1 overflow-y-auto">
+              {NAV_ITEMS.map((item) => {
+                const active = isCurrent(item.href)
+                const Icon = item.icon
+                return (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={cn(
+                      'flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all',
+                      active
+                        ? 'font-bold'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-black/5 dark:hover:bg-white/5'
+                    )}
+                    style={
+                      active
+                        ? {
+                            backgroundColor: currentAccentColor,
+                            color: currentAccentForeground,
+                          }
+                        : undefined
+                    }
+                  >
+                    <Icon className="size-5" />
+                    <span>{item.label}</span>
+                  </Link>
+                )
+              })}
+            </div>
+            <div className="pt-4 border-t border-black/10 dark:border-white/10 mt-auto">
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold bg-red-500/10 text-red-600 dark:text-red-400"
+              >
+                <LogOut className="size-4" />
+                <span>Sign out</span>
+              </button>
+            </div>
+          </div>
+          <div
+            className="flex-1"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* 3. MAIN CONTENT AREA                                      */}
+      {/* ========================================================= */}
+      <main className="lg:pl-[96px] min-h-screen pb-28 lg:pb-12 transition-all">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          {children}
+        </div>
+      </main>
+
+      {/* ========================================================= */}
+      {/* 4. BOTTOM NAVIGATION BAR (Phones: < 1024px)               */}
+      {/* ========================================================= */}
+      <nav
+        className={cn(
+          'lg:hidden fixed bottom-0 left-0 right-0 z-30',
+          'border-t-[1.2px] border-white/60 dark:border-white/10',
+          'bg-gradient-to-t from-white/90 via-white/80 to-white/70 dark:from-slate-950/90 dark:via-slate-900/80 dark:to-slate-900/70',
+          'backdrop-blur-xl',
+          'shadow-[0_-4px_24px_rgba(11,18,32,0.06)] dark:shadow-[0_-4px_24px_rgba(0,0,0,0.4)]',
+          'px-2 py-1.5'
+        )}
+        style={{ borderWidth: '1.2px 0 0 0' }}
+      >
+        <div className="flex items-center justify-between overflow-x-auto no-scrollbar gap-1 px-1">
+          {NAV_ITEMS.map((item) => {
+            const active = isCurrent(item.href)
+            const Icon = item.icon
+
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                className={cn(
+                  'flex flex-col items-center justify-center py-1 px-2.5 rounded-xl min-w-[54px] shrink-0 transition-all cursor-pointer',
+                  active
+                    ? 'font-bold'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                )}
+                style={
+                  active
+                    ? {
+                        color: currentAccentColor,
+                      }
+                    : undefined
+                }
+              >
+                <div
+                  className={cn(
+                    'p-1 rounded-lg transition-transform',
+                    active && 'scale-110'
+                  )}
+                  style={
+                    active
+                      ? {
+                          backgroundColor: `${currentAccentColor}1A`, // 10% opacity tint
+                        }
+                      : undefined
+                  }
+                >
+                  <Icon className="size-5" />
+                </div>
+                <span className="text-[10px] mt-0.5 tracking-tight font-medium whitespace-nowrap">
+                  {item.label}
+                </span>
+              </Link>
+            )
+          })}
+        </div>
+      </nav>
+    </div>
+  )
+}

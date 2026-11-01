@@ -1,0 +1,65 @@
+export interface MandatoryRule {
+  fromHours: number
+  ca: number
+  aw: number
+  rev: number
+}
+
+export interface AppSettings {
+  revisionGaps: number[]
+  ptsRevisionGaps: number[]
+  rules: MandatoryRule[]
+}
+
+/**
+ * Ported from Dart function: AppSettings.defaultSettings()
+ * in lib/models/app_settings.dart
+ */
+export const DEFAULT_APP_SETTINGS: AppSettings = {
+  revisionGaps: [1, 7, 30],
+  ptsRevisionGaps: [1, 2, 4, 7],
+  rules: [
+    { fromHours: 0, ca: 2.5, aw: 1.5, rev: 0.5 },
+    { fromHours: 4, ca: 1.5, aw: 1.0, rev: 0.5 },
+    { fromHours: 6, ca: 1.5, aw: 1.0, rev: 0.5 },
+    { fromHours: 8, ca: 1.0, aw: 0.5, rev: 0.5 },
+  ],
+}
+
+/**
+ * Ported from Dart constructor: AppSettings.fromMap(Map<dynamic, dynamic> m)
+ * in lib/models/app_settings.dart
+ */
+export function parseAppSettings(m: Record<string, unknown> | null): AppSettings {
+  if (!m) return DEFAULT_APP_SETTINGS
+
+  let gaps: number[] = [1, 7, 30]
+  if (Array.isArray(m.revision_gaps) && m.revision_gaps.length > 0) {
+    gaps = m.revision_gaps.map((x) => Number(x)).filter((x) => !isNaN(x))
+  }
+
+  let ptsGaps: number[] = [1, 2, 4, 7]
+  if (Array.isArray(m.pts_revision_gaps) && m.pts_revision_gaps.length > 0) {
+    ptsGaps = m.pts_revision_gaps.map((x) => Number(x)).filter((x) => !isNaN(x))
+  }
+
+  let rulesList: MandatoryRule[] = []
+  if (Array.isArray(m.mandatory_rules) && m.mandatory_rules.length > 0) {
+    rulesList = m.mandatory_rules.map((r: Record<string, unknown>) => ({
+      fromHours: Number(r.from_hours ?? r.fromHours ?? 0),
+      ca: Number(r.ca ?? 0),
+      aw: Number(r.aw ?? 0),
+      rev: Number(r.rev ?? 0),
+    }))
+  }
+
+  if (rulesList.length === 0) {
+    rulesList = DEFAULT_APP_SETTINGS.rules
+  }
+
+  return {
+    revisionGaps: gaps,
+    ptsRevisionGaps: ptsGaps,
+    rules: rulesList,
+  }
+}

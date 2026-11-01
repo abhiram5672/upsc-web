@@ -1,0 +1,508 @@
+'use client'
+
+import React, { useState } from 'react'
+import Link from 'next/link'
+import {
+  RotateCcw,
+  AlertTriangle,
+  Calendar,
+  CheckCircle2,
+  Undo2,
+  Clock,
+  Sparkles,
+  BookOpen,
+  ArrowRight,
+  Loader2,
+  Layers,
+  Award,
+  ChevronRight,
+} from 'lucide-react'
+import { AppLayout } from '@/components/layout/app-layout'
+import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
+import { useAppTheme } from '@/context/theme-context'
+import { useRevisionsData } from '@/hooks/use-revisions-data'
+import { usePtsRevisionsDue, usePtsMutations } from '@/hooks/use-pts-data'
+import { daysOverdue, type TopicItem } from '@/lib/revisions'
+
+function formatDate(dateStr: string | null): string {
+  if (!dateStr) return '-'
+  try {
+    const d = new Date(dateStr)
+    const day = String(d.getDate()).padStart(2, '0')
+    const month = String(d.getMonth() + 1).padStart(2, '0')
+    const year = d.getFullYear()
+    return `${day}/${month}/${year}`
+  } catch {
+    return dateStr
+  }
+}
+
+function ReviseContent() {
+  const { currentAccentColor, currentAccentForeground } = useAppTheme()
+  const {
+    buckets,
+    allCompletedCount,
+    gapsCount,
+    isLoading,
+    completeRevision,
+    undoRevision,
+  } = useRevisionsData()
+
+  const { data: ptsRevisions = [] } = usePtsRevisionsDue()
+  const { completeRevision: completePtsRevision } = usePtsMutations()
+
+  const [activeActionId, setActiveActionId] = useState<string | null>(null)
+
+  const handleComplete = async (t: TopicItem) => {
+    setActiveActionId(t.id)
+    try {
+      await completeRevision({ topicId: t.id })
+    } finally {
+      setActiveActionId(null)
+    }
+  }
+
+  const handleUndo = async (t: TopicItem) => {
+    setActiveActionId(t.id)
+    try {
+      await undoRevision({ topicId: t.id })
+    } finally {
+      setActiveActionId(null)
+    }
+  }
+
+  const handleCompletePts = async (topicId: string) => {
+    setActiveActionId(topicId)
+    try {
+      await completePtsRevision(topicId)
+    } finally {
+      setActiveActionId(null)
+    }
+  }
+
+  const overdueList = buckets.overdue
+  const dueTodayList = buckets.dueToday
+  const upcomingList = buckets.upcoming
+
+  const totalDue = overdueList.length + dueTodayList.length
+
+  return (
+    <AppLayout>
+      <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-300 pb-16">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="text-xs font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+                Spaced Repetition Schedule
+              </span>
+              <span className="size-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
+              <span
+                className="text-xs font-bold px-2 py-0.5 rounded-full"
+                style={{
+                  backgroundColor: `${currentAccentColor}1F`,
+                  color: currentAccentColor,
+                }}
+              >
+                {totalDue} Due Right Now
+              </span>
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              Revision Queues
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+              Ebbinghaus forgetting curve intervals ({gapsCount} stages)
+            </p>
+          </div>
+        </div>
+
+        {/* ========================================================= */}
+        {/* 1. TOP 4 SUMMARY METRIC CARDS                            */}
+        {/* ========================================================= */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Overdue */}
+          <GlassCard className="p-5 flex items-center justify-between">
+            <div className="space-y-1">
+              <span className="text-xs font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+                Overdue
+              </span>
+              <div className="text-3xl font-black text-red-600 dark:text-red-400">
+                {overdueList.length}
+              </div>
+              <p className="text-[11px] text-slate-400">Requires immediate review</p>
+            </div>
+            <div className="size-11 rounded-2xl bg-red-500/15 text-red-600 dark:text-red-400 flex items-center justify-center">
+              <AlertTriangle className="size-5" />
+            </div>
+          </GlassCard>
+
+          {/* Due Today */}
+          <GlassCard className="p-5 flex items-center justify-between">
+            <div className="space-y-1">
+              <span className="text-xs font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+                Due Today
+              </span>
+              <div
+                className="text-3xl font-black"
+                style={{ color: currentAccentColor }}
+              >
+                {dueTodayList.length}
+              </div>
+              <p className="text-[11px] text-slate-400">Scheduled for today</p>
+            </div>
+            <div
+              className="size-11 rounded-2xl flex items-center justify-center"
+              style={{
+                backgroundColor: `${currentAccentColor}1A`,
+                color: currentAccentColor,
+              }}
+            >
+              <Calendar className="size-5" />
+            </div>
+          </GlassCard>
+
+          {/* Next 7 Days */}
+          <GlassCard className="p-5 flex items-center justify-between">
+            <div className="space-y-1">
+              <span className="text-xs font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+                Next 7 Days
+              </span>
+              <div className="text-3xl font-black text-blue-600 dark:text-blue-400">
+                {upcomingList.length}
+              </div>
+              <p className="text-[11px] text-slate-400">Upcoming this week</p>
+            </div>
+            <div className="size-11 rounded-2xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+              <Clock className="size-5" />
+            </div>
+          </GlassCard>
+
+          {/* Mastered */}
+          <GlassCard className="p-5 flex items-center justify-between">
+            <div className="space-y-1">
+              <span className="text-xs font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+                Completed Topics
+              </span>
+              <div className="text-3xl font-black text-emerald-600 dark:text-emerald-400">
+                {allCompletedCount}
+              </div>
+              <p className="text-[11px] text-slate-400">In spaced rotation</p>
+            </div>
+            <div className="size-11 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <CheckCircle2 className="size-5" />
+            </div>
+          </GlassCard>
+        </div>
+
+        {/* Loading placeholder */}
+        {isLoading && (
+          <div className="space-y-4 animate-pulse">
+            <GlassCard className="p-6 h-32" />
+            <GlassCard className="p-6 h-32" />
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* 2. REVISION LIST SECTIONS                                 */}
+        {/* ========================================================= */}
+        {!isLoading && (
+          <div className="space-y-6">
+            {/* PRELIMS TEST SERIES (PTS) REVISIONS SECTION */}
+            {ptsRevisions.length > 0 && (
+              <GlassCard className="p-6 sm:p-7 border-indigo-500/20">
+                <div className="flex items-center justify-between pb-4 mb-4 border-b border-black/5 dark:border-white/10">
+                  <div className="flex items-center gap-2">
+                    <Award className="size-5 text-indigo-600 dark:text-indigo-400" />
+                    <h3 className="font-extrabold text-sm tracking-wider uppercase text-indigo-700 dark:text-indigo-300">
+                      Prelims Test Series (PTS) Revisions ({ptsRevisions.length})
+                    </h3>
+                  </div>
+                  <Link
+                    href="/pts"
+                    className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
+                  >
+                    <span>View All Tests</span>
+                    <ChevronRight className="size-3.5" />
+                  </Link>
+                </div>
+
+                <div className="space-y-3">
+                  {ptsRevisions.map((item) => {
+                    const isOverdue = item.bucket === 'overdue'
+                    const isLoadingThis = activeActionId === item.topicId
+
+                    return (
+                      <GlassCardInner
+                        key={item.topicId}
+                        className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                            {item.topicLabel}
+                          </h4>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {item.testNo} · {item.testTitle} · Rev {item.revisionStage} of{' '}
+                            {item.totalRevisions}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
+                          <span
+                            className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                              isOverdue
+                                ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                                : 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
+                            }`}
+                          >
+                            {isOverdue ? `${Math.abs(item.daysDiff)}d overdue` : 'Today'}
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={() => handleCompletePts(item.topicId)}
+                            disabled={isLoadingThis}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 active:scale-95 cursor-pointer disabled:opacity-50"
+                            style={{
+                              backgroundColor: currentAccentColor,
+                              color: currentAccentForeground,
+                            }}
+                          >
+                            {isLoadingThis ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <RotateCcw className="size-3.5" />
+                            )}
+                            <span>Log Revision</span>
+                          </button>
+                        </div>
+                      </GlassCardInner>
+                    )
+                  })}
+                </div>
+              </GlassCard>
+            )}
+
+            {/* OVERDUE SECTION */}
+            {overdueList.length > 0 && (
+              <GlassCard className="p-6 sm:p-7 border-red-500/20">
+                <div className="flex items-center justify-between pb-4 mb-4 border-b border-black/5 dark:border-white/10">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="size-5 text-red-500" />
+                    <h3 className="font-extrabold text-sm tracking-wider uppercase text-red-600 dark:text-red-400">
+                      Overdue Revisions ({overdueList.length})
+                    </h3>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {overdueList.map((t) => {
+                    const overdue = daysOverdue(t)
+                    const isLoadingThis = activeActionId === t.id
+
+                    return (
+                      <GlassCardInner
+                        key={t.id}
+                        className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                            {t.topic}
+                          </h4>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {t.paper} · {t.subject} · Revision {t.stage + 1} of {gapsCount}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
+                          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-red-500/15 text-red-600 dark:text-red-400">
+                            {overdue}d overdue
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={() => handleComplete(t)}
+                            disabled={isLoadingThis}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 active:scale-95 cursor-pointer disabled:opacity-50"
+                            style={{
+                              backgroundColor: currentAccentColor,
+                              color: currentAccentForeground,
+                            }}
+                          >
+                            {isLoadingThis ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <RotateCcw className="size-3.5" />
+                            )}
+                            <span>Log Revision</span>
+                          </button>
+
+                          {t.stage > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handleUndo(t)}
+                              disabled={isLoadingThis}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                              title="Undo last revision"
+                            >
+                              <Undo2 className="size-4" />
+                            </button>
+                          )}
+                        </div>
+                      </GlassCardInner>
+                    )
+                  })}
+                </div>
+              </GlassCard>
+            )}
+
+            {/* DUE TODAY SECTION */}
+            {dueTodayList.length > 0 && (
+              <GlassCard className="p-6 sm:p-7">
+                <div className="flex items-center justify-between pb-4 mb-4 border-b border-black/5 dark:border-white/10">
+                  <div className="flex items-center gap-2">
+                    <Calendar className="size-5" style={{ color: currentAccentColor }} />
+                    <h3 className="font-extrabold text-sm tracking-wider uppercase text-slate-700 dark:text-slate-300">
+                      Due Today ({dueTodayList.length})
+                    </h3>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {dueTodayList.map((t) => {
+                    const isLoadingThis = activeActionId === t.id
+
+                    return (
+                      <GlassCardInner
+                        key={t.id}
+                        className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                            {t.topic}
+                          </h4>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {t.paper} · {t.subject} · Revision {t.stage + 1} of {gapsCount}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
+                          <span
+                            className="text-[11px] font-bold px-2.5 py-1 rounded-full"
+                            style={{
+                              backgroundColor: `${currentAccentColor}1A`,
+                              color: currentAccentColor,
+                            }}
+                          >
+                            Due Today
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={() => handleComplete(t)}
+                            disabled={isLoadingThis}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 active:scale-95 cursor-pointer disabled:opacity-50"
+                            style={{
+                              backgroundColor: currentAccentColor,
+                              color: currentAccentForeground,
+                            }}
+                          >
+                            {isLoadingThis ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <RotateCcw className="size-3.5" />
+                            )}
+                            <span>Log Revision</span>
+                          </button>
+
+                          {t.stage > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handleUndo(t)}
+                              disabled={isLoadingThis}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                              title="Undo last revision"
+                            >
+                              <Undo2 className="size-4" />
+                            </button>
+                          )}
+                        </div>
+                      </GlassCardInner>
+                    )
+                  })}
+                </div>
+              </GlassCard>
+            )}
+
+            {/* UPCOMING NEXT 7 DAYS SECTION */}
+            {upcomingList.length > 0 && (
+              <GlassCard className="p-6 sm:p-7">
+                <div className="flex items-center justify-between pb-4 mb-4 border-b border-black/5 dark:border-white/10">
+                  <div className="flex items-center gap-2">
+                    <Clock className="size-5 text-blue-500" />
+                    <h3 className="font-extrabold text-sm tracking-wider uppercase text-slate-700 dark:text-slate-300">
+                      Next 7 Days ({upcomingList.length})
+                    </h3>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {upcomingList.map((t) => (
+                    <GlassCardInner
+                      key={t.id}
+                      className="p-4 flex items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                          {t.topic}
+                        </h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {t.paper} · {t.subject} · Scheduled for {formatDate(t.nextDue)}
+                        </p>
+                      </div>
+
+                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-400 shrink-0">
+                        Stage {t.stage + 1}
+                      </span>
+                    </GlassCardInner>
+                  ))}
+                </div>
+              </GlassCard>
+            )}
+
+            {/* EMPTY STATE */}
+            {overdueList.length === 0 && dueTodayList.length === 0 && upcomingList.length === 0 && (
+              <GlassCard className="p-12 text-center space-y-3">
+                <div className="size-14 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="size-7" />
+                </div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  All Revisions Completed!
+                </h3>
+                <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                  No revisions are due right now. Complete new topics in the Syllabus tab to add them to your spaced revision schedule.
+                </p>
+              </GlassCard>
+            )}
+          </div>
+        )}
+      </div>
+    </AppLayout>
+  )
+}
+
+export default function RevisePage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="min-h-screen bg-[#E6ECF5] dark:bg-[#0B1220] flex items-center justify-center p-6">
+          <div className="w-full max-w-5xl space-y-4 animate-pulse">
+            <div className="h-8 bg-slate-200 dark:bg-slate-800 rounded w-1/4" />
+            <div className="h-64 bg-slate-200 dark:bg-slate-800 rounded-3xl" />
+          </div>
+        </div>
+      }
+    >
+      <ReviseContent />
+    </React.Suspense>
+  )
+}
