@@ -3,6 +3,12 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
+import {
+  fetchClasses,
+  updateClassStatus,
+  insertClass,
+  deleteClass,
+} from '@/lib/rpc/classes'
 
 export type ClassStatus = 'Pending' | 'Attended' | 'Missed' | 'Watch again' | 'Cancelled'
 
@@ -74,11 +80,7 @@ export function useClassesData() {
         ]
       }
 
-      const { data, error } = await supabase
-        .from('classes')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('class_date', { ascending: false })
+      const { data, error } = await fetchClasses(supabase, user.id)
 
       if (error) throw error
       if (!data) return []
@@ -111,7 +113,7 @@ export function useClassesData() {
     { id: string; status: ClassStatus }
   >({
     mutationFn: async ({ id, status }) => {
-      const { error } = await supabase.from('classes').update({ status }).eq('id', id)
+      const { error } = await updateClassStatus(supabase, id, status)
       if (error) throw new Error(error.message)
     },
     onMutate: async ({ id, status }) => {
@@ -143,7 +145,7 @@ export function useClassesData() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) throw new Error('Not authenticated')
 
-      const { error } = await supabase.from('classes').insert({
+      const { error } = await insertClass(supabase, {
         user_id: user.id,
         class_date: date,
         start_time: `${start}:00`,
@@ -164,7 +166,7 @@ export function useClassesData() {
   // Delete class mutation
   const deleteClassMutation = useMutation<void, Error, { id: string }>({
     mutationFn: async ({ id }) => {
-      const { error } = await supabase.from('classes').delete().eq('id', id)
+      const { error } = await deleteClass(supabase, id)
       if (error) throw new Error(error.message)
     },
     onSettled: () => {

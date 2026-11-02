@@ -2,6 +2,12 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
+import {
+  setSubtopicDoneRpc,
+  setTopicDoneRpc,
+  completeRevisionRpc,
+  undoRevisionRpc,
+} from '@/lib/rpc/syllabus'
 
 export interface SubtopicItem {
   id: string
@@ -181,6 +187,16 @@ export function useSyllabus() {
   const supabase = createClient()
   const queryClient = useQueryClient()
 
+  const invalidateIfAuthenticated = async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (user) {
+      queryClient.invalidateQueries({ queryKey: ['syllabus'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    }
+  }
+
   // 1. Main Query: Fetch all topics with their subtopics
   const query = useQuery<TopicItem[], Error>({
     queryKey: ['syllabus'],
@@ -263,7 +279,11 @@ export function useSyllabus() {
     { previousTopics?: TopicItem[] }
   >({
     mutationFn: async ({ subtopicId, done }) => {
-      const { error } = await supabase.rpc('set_subtopic_done', {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) return
+      const { error } = await setSubtopicDoneRpc(supabase, {
         p_subtopic_id: subtopicId,
         p_done: done,
       })
@@ -300,8 +320,7 @@ export function useSyllabus() {
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['syllabus'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      invalidateIfAuthenticated()
     },
   })
 
@@ -313,7 +332,11 @@ export function useSyllabus() {
     { previousTopics?: TopicItem[] }
   >({
     mutationFn: async ({ topicId, done }) => {
-      const { error } = await supabase.rpc('set_topic_done', {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) return
+      const { error } = await setTopicDoneRpc(supabase, {
         p_topic_id: topicId,
         p_done: done,
       })
@@ -354,8 +377,7 @@ export function useSyllabus() {
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['syllabus'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      invalidateIfAuthenticated()
     },
   })
 
@@ -367,7 +389,11 @@ export function useSyllabus() {
     { previousTopics?: TopicItem[] }
   >({
     mutationFn: async ({ topicId }) => {
-      const { error } = await supabase.rpc('complete_revision', {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) return
+      const { error } = await completeRevisionRpc(supabase, {
         p_topic_id: topicId,
       })
       if (error) throw new Error(error.message)
@@ -400,8 +426,7 @@ export function useSyllabus() {
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['syllabus'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      invalidateIfAuthenticated()
     },
   })
 
@@ -413,7 +438,11 @@ export function useSyllabus() {
     { previousTopics?: TopicItem[] }
   >({
     mutationFn: async ({ topicId }) => {
-      const { error } = await supabase.rpc('undo_revision', {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) return
+      const { error } = await undoRevisionRpc(supabase, {
         p_topic_id: topicId,
       })
       if (error) throw new Error(error.message)
@@ -445,30 +474,28 @@ export function useSyllabus() {
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['syllabus'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      invalidateIfAuthenticated()
     },
   })
 
-  // 6. Mutation: add topic (direct insert to topics table, matching SyllabusService.addTopic)
+  // 6. Mutation: add topic with optimistic update & rollback
   const addTopicMutation = useMutation<
     TopicItem,
     Error,
-    { paper: string; subject: string; topic: string }
+    { paper: string; subject: string; topic: string },
+    { previousTopics?: TopicItem[] }
   >({
-    mutationFn: async ({ paper, subject, topic }) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+    onMutate: async (newTopicData) => {
+      await queryClient.cancelQueries({ queryKey: ['syllabus'] })
+      const previousTopics = queryClient.getQueryData<TopicItem[]>(['syllabus'])
 
-      if (!user) {
-        // For unauthenticated preview mode, simulate creation in local cache
-        const newDemoTopic: TopicItem = {
-          id: `demo-${Date.now()}`,
-          user_id: 'demo-user',
-          paper: paper.trim(),
-          subject: subject.trim(),
-          topic: topic.trim(),
+      const optimisticTopic: TopicItem = computeTopicProperties(
+        {
+          id: `temp-${Date.now()}`,
+          user_id: '',
+          paper: newTopicData.paper.trim(),
+          subject: newTopicData.subject.trim(),
+          topic: newTopicData.topic.trim(),
           archived: false,
           completed_on: null,
           revision_log: [],
@@ -476,14 +503,40 @@ export function useSyllabus() {
           manual_done: false,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
-          subtopics: [],
-          hasSubtopics: false,
-          subsDone: 0,
-          subsTotal: 0,
-          isDone: false,
-          stage: 0,
-        }
-        return newDemoTopic
+        },
+        []
+      )
+
+      queryClient.setQueryData<TopicItem[]>(['syllabus'], (old = []) => [
+        ...old,
+        optimisticTopic,
+      ])
+
+      return { previousTopics }
+    },
+    mutationFn: async ({ paper, subject, topic }) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (!user) {
+        return computeTopicProperties(
+          {
+            id: `demo-${Date.now()}`,
+            user_id: 'demo-user',
+            paper: paper.trim(),
+            subject: subject.trim(),
+            topic: topic.trim(),
+            archived: false,
+            completed_on: null,
+            revision_log: [],
+            next_due: null,
+            manual_done: false,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+          []
+        )
       }
 
       const { data, error } = await supabase
@@ -497,7 +550,7 @@ export function useSyllabus() {
         .select()
         .single()
 
-      if (error) throw new Error(error.message)
+      if (error) throw error
 
       return computeTopicProperties(
         {
@@ -508,7 +561,9 @@ export function useSyllabus() {
           topic: data.topic,
           archived: Boolean(data.archived),
           completed_on: data.completed_on,
-          revision_log: Array.isArray(data.revision_log) ? data.revision_log.map(String) : [],
+          revision_log: Array.isArray(data.revision_log)
+            ? data.revision_log.map(String)
+            : [],
           next_due: data.next_due,
           manual_done: Boolean(data.manual_done),
           created_at: data.created_at,
@@ -517,15 +572,280 @@ export function useSyllabus() {
         []
       )
     },
-    onSuccess: (newTopic) => {
-      queryClient.setQueryData<TopicItem[]>(['syllabus'], (old) => {
-        if (!old) return [newTopic]
-        return [...old, newTopic]
-      })
+    onError: (_err, _vars, context) => {
+      if (context?.previousTopics) {
+        queryClient.setQueryData(['syllabus'], context.previousTopics)
+      }
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['syllabus'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      invalidateIfAuthenticated()
+    },
+  })
+
+  // 7. Mutation: update topic with optimistic update & rollback
+  const updateTopicMutation = useMutation<
+    void,
+    Error,
+    { id: string; paper: string; subject: string; topic: string },
+    { previousTopics?: TopicItem[] }
+  >({
+    onMutate: async ({ id, paper, subject, topic }) => {
+      await queryClient.cancelQueries({ queryKey: ['syllabus'] })
+      const previousTopics = queryClient.getQueryData<TopicItem[]>(['syllabus'])
+
+      queryClient.setQueryData<TopicItem[]>(['syllabus'], (old = []) =>
+        old.map((t) =>
+          t.id === id
+            ? computeTopicProperties(
+                {
+                  ...t,
+                  paper: paper.trim(),
+                  subject: subject.trim(),
+                  topic: topic.trim(),
+                  updated_at: new Date().toISOString(),
+                },
+                t.subtopics
+              )
+            : t
+        )
+      )
+
+      return { previousTopics }
+    },
+    mutationFn: async ({ id, paper, subject, topic }) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (!user) return
+
+      const { error } = await supabase
+        .from('topics')
+        .update({
+          paper: paper.trim(),
+          subject: subject.trim(),
+          topic: topic.trim(),
+        })
+        .eq('id', id)
+
+      if (error) throw error
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousTopics) {
+        queryClient.setQueryData(['syllabus'], context.previousTopics)
+      }
+    },
+    onSettled: () => {
+      invalidateIfAuthenticated()
+    },
+  })
+
+  // 8. Mutation: delete topic with optimistic update & rollback
+  const deleteTopicMutation = useMutation<
+    void,
+    Error,
+    { id: string },
+    { previousTopics?: TopicItem[] }
+  >({
+    onMutate: async ({ id }) => {
+      await queryClient.cancelQueries({ queryKey: ['syllabus'] })
+      const previousTopics = queryClient.getQueryData<TopicItem[]>(['syllabus'])
+
+      queryClient.setQueryData<TopicItem[]>(['syllabus'], (old = []) =>
+        old.filter((t) => t.id !== id)
+      )
+
+      return { previousTopics }
+    },
+    mutationFn: async ({ id }) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (!user) return
+
+      const { error } = await supabase.from('topics').delete().eq('id', id)
+
+      if (error) throw error
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousTopics) {
+        queryClient.setQueryData(['syllabus'], context.previousTopics)
+      }
+    },
+    onSettled: () => {
+      invalidateIfAuthenticated()
+    },
+  })
+
+  // 9. Mutation: add subtopic with direct table access, optimistic update & rollback
+  const addSubtopicMutation = useMutation<
+    SubtopicItem,
+    Error,
+    { topicId: string; name: string },
+    { previousTopics?: TopicItem[] }
+  >({
+    onMutate: async ({ topicId, name }) => {
+      await queryClient.cancelQueries({ queryKey: ['syllabus'] })
+      const previousTopics = queryClient.getQueryData<TopicItem[]>(['syllabus'])
+
+      const trimmedName = name.trim()
+      const optimisticSub: SubtopicItem = {
+        id: `temp-${Date.now()}`,
+        topic_id: topicId,
+        name: trimmedName,
+        done: false,
+        done_on: null,
+        created_at: new Date().toISOString(),
+      }
+
+      queryClient.setQueryData<TopicItem[]>(['syllabus'], (old = []) =>
+        old.map((t) => {
+          if (t.id !== topicId) return t
+          const newSubs = [...t.subtopics, optimisticSub]
+          return computeTopicProperties(t, newSubs)
+        })
+      )
+
+      return { previousTopics }
+    },
+    mutationFn: async ({ topicId, name }) => {
+      const trimmedName = name.trim()
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (!user) {
+        return {
+          id: `demo-${Date.now()}`,
+          topic_id: topicId,
+          name: trimmedName,
+          done: false,
+          done_on: null,
+          created_at: new Date().toISOString(),
+        }
+      }
+
+      const { data, error } = await supabase
+        .from('subtopics')
+        .insert({
+          topic_id: topicId,
+          name: trimmedName,
+          done: false,
+        })
+        .select()
+        .single()
+
+      if (error) throw error
+
+      return {
+        id: data.id,
+        topic_id: data.topic_id,
+        name: data.name,
+        done: Boolean(data.done),
+        done_on: data.done_on,
+        created_at: data.created_at,
+      }
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousTopics) {
+        queryClient.setQueryData(['syllabus'], context.previousTopics)
+      }
+    },
+    onSettled: () => {
+      invalidateIfAuthenticated()
+    },
+  })
+
+  // 10. Mutation: update / rename subtopic with direct table access, optimistic update & rollback
+  const updateSubtopicMutation = useMutation<
+    void,
+    Error,
+    { id: string; name: string },
+    { previousTopics?: TopicItem[] }
+  >({
+    onMutate: async ({ id, name }) => {
+      await queryClient.cancelQueries({ queryKey: ['syllabus'] })
+      const previousTopics = queryClient.getQueryData<TopicItem[]>(['syllabus'])
+      const trimmedName = name.trim()
+
+      queryClient.setQueryData<TopicItem[]>(['syllabus'], (old = []) =>
+        old.map((t) => {
+          const hasSub = t.subtopics.some((s) => s.id === id)
+          if (!hasSub) return t
+          const newSubs = t.subtopics.map((s) =>
+            s.id === id ? { ...s, name: trimmedName } : s
+          )
+          return computeTopicProperties(t, newSubs)
+        })
+      )
+
+      return { previousTopics }
+    },
+    mutationFn: async ({ id, name }) => {
+      const trimmedName = name.trim()
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (!user) return
+
+      const { error } = await supabase
+        .from('subtopics')
+        .update({ name: trimmedName })
+        .eq('id', id)
+
+      if (error) throw error
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousTopics) {
+        queryClient.setQueryData(['syllabus'], context.previousTopics)
+      }
+    },
+    onSettled: () => {
+      invalidateIfAuthenticated()
+    },
+  })
+
+  // 11. Mutation: delete subtopic with direct table access, optimistic update & rollback
+  const deleteSubtopicMutation = useMutation<
+    void,
+    Error,
+    { id: string; topicId: string },
+    { previousTopics?: TopicItem[] }
+  >({
+    onMutate: async ({ id, topicId }) => {
+      await queryClient.cancelQueries({ queryKey: ['syllabus'] })
+      const previousTopics = queryClient.getQueryData<TopicItem[]>(['syllabus'])
+
+      queryClient.setQueryData<TopicItem[]>(['syllabus'], (old = []) =>
+        old.map((t) => {
+          if (t.id !== topicId) return t
+          const newSubs = t.subtopics.filter((s) => s.id !== id)
+          return computeTopicProperties(t, newSubs)
+        })
+      )
+
+      return { previousTopics }
+    },
+    mutationFn: async ({ id }) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (!user) return
+
+      const { error } = await supabase.from('subtopics').delete().eq('id', id)
+
+      if (error) throw error
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousTopics) {
+        queryClient.setQueryData(['syllabus'], context.previousTopics)
+      }
+    },
+    onSettled: () => {
+      invalidateIfAuthenticated()
     },
   })
 
@@ -533,6 +853,12 @@ export function useSyllabus() {
     ...query,
     setSubtopicDone: setSubtopicDoneMutation.mutateAsync,
     isSettingSubtopicDone: setSubtopicDoneMutation.isPending,
+    addSubtopic: addSubtopicMutation.mutateAsync,
+    isAddingSubtopic: addSubtopicMutation.isPending,
+    updateSubtopic: updateSubtopicMutation.mutateAsync,
+    isUpdatingSubtopic: updateSubtopicMutation.isPending,
+    deleteSubtopic: deleteSubtopicMutation.mutateAsync,
+    isDeletingSubtopic: deleteSubtopicMutation.isPending,
     setTopicDone: setTopicDoneMutation.mutateAsync,
     isSettingTopicDone: setTopicDoneMutation.isPending,
     completeRevision: completeRevisionMutation.mutateAsync,
@@ -541,5 +867,9 @@ export function useSyllabus() {
     isUndoingRevision: undoRevisionMutation.isPending,
     addTopic: addTopicMutation.mutateAsync,
     isAddingTopic: addTopicMutation.isPending,
+    updateTopic: updateTopicMutation.mutateAsync,
+    isUpdatingTopic: updateTopicMutation.isPending,
+    deleteTopic: deleteTopicMutation.mutateAsync,
+    isDeletingTopic: deleteTopicMutation.isPending,
   }
 }

@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
+import { fetchNcertChapters, toggleNcertChapter } from '@/lib/rpc/ncert'
 
 export interface NcertChapter {
   id: string
@@ -51,11 +52,7 @@ export function useNcertData() {
         return DEMO_NCERT_CHAPTERS
       }
 
-      const { data, error } = await supabase
-        .from('ncert_chapters')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('chapter_no', { ascending: true })
+      const { data, error } = await fetchNcertChapters(supabase, user.id)
 
       if (error) throw error
       if (!data || data.length === 0) return []
@@ -78,10 +75,8 @@ export function useNcertData() {
     { id: string; done: boolean }
   >({
     mutationFn: async ({ id, done }) => {
-      const { error } = await supabase.from('ncert_chapters').update({
-        done,
-        done_on: done ? new Date().toISOString().substring(0, 10) : null,
-      }).eq('id', id)
+      const doneOn = done ? new Date().toISOString().substring(0, 10) : null
+      const { error } = await toggleNcertChapter(supabase, id, done, doneOn)
       if (error) throw new Error(error.message)
     },
     onMutate: async ({ id, done }) => {

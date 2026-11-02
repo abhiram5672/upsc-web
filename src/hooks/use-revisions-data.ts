@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
+import { completeRevisionRpc, undoRevisionRpc } from '@/lib/rpc/revisions'
 import { parseAppSettings, DEFAULT_APP_SETTINGS } from '@/lib/settings'
 import { bucketRevisions, daysOverdue, type TopicItem, type RevisionBuckets } from '@/lib/revisions'
 
@@ -101,7 +102,7 @@ export function useRevisionsData() {
   // 2. Complete revision mutation (calls RPC complete_revision)
   const completeRevisionMutation = useMutation<void, Error, { topicId: string }>({
     mutationFn: async ({ topicId }) => {
-      const { error } = await supabase.rpc('complete_revision', { p_topic_id: topicId })
+      const { error } = await completeRevisionRpc(supabase, { p_topic_id: topicId })
       if (error) throw new Error(error.message)
     },
     onSettled: () => {
@@ -114,7 +115,7 @@ export function useRevisionsData() {
   // 3. Undo revision mutation (calls RPC undo_revision)
   const undoRevisionMutation = useMutation<void, Error, { topicId: string }>({
     mutationFn: async ({ topicId }) => {
-      const { error } = await supabase.rpc('undo_revision', { p_topic_id: topicId })
+      const { error } = await undoRevisionRpc(supabase, { p_topic_id: topicId })
       if (error) throw new Error(error.message)
     },
     onSettled: () => {

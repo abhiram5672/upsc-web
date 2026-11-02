@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
+import { startTimerRpc, stopTimerRpc } from '@/lib/rpc/timer'
 
 export interface RunningTimer {
   activity: 'ca' | 'aw' | 'rev'
@@ -119,7 +120,7 @@ export function useFocusTimer() {
       const subj = subject || ACTIVITIES[activity].fullLabel
       const top = topic || ''
 
-      const { error } = await supabase.rpc('start_timer', {
+      const { error } = await startTimerRpc(supabase, {
         p_activity: activity,
         p_subject: subj,
         p_topic: top,
@@ -149,7 +150,7 @@ export function useFocusTimer() {
       if (!running) return
       const endTime = new Date()
 
-      const { error } = await supabase.rpc('stop_timer', {
+      const { error } = await stopTimerRpc(supabase, {
         p_log_date: todayStr,
         p_start: running.start.toISOString(),
         p_end: endTime.toISOString(),

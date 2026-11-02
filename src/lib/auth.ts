@@ -1,4 +1,4 @@
-import { createClient } from './supabase/client'
+import { createClient } from '@/lib/supabase/client'
 
 export function looksLikeEmail(value: string): boolean {
   return value.includes('@')

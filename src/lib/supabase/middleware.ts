@@ -36,7 +36,11 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   const pathname = request.nextUrl.pathname
-  const isAuthPage = pathname === '/login' || pathname === '/signup'
+  const isAuthPage =
+    pathname === '/login' ||
+    pathname === '/signup' ||
+    pathname === '/forgot-password' ||
+    pathname === '/reset-password'
   const isPreview = request.nextUrl.searchParams.get('preview') === 'true'
 
   // Route protection: protect every page except login and signup (or preview mode)
@@ -46,8 +50,8 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  // Redirect signed-in users away from auth pages to home
-  if (user && isAuthPage) {
+  // Redirect signed-in users away from auth pages to home (except reset-password with active recovery session)
+  if (user && isAuthPage && pathname !== '/reset-password') {
     const url = request.nextUrl.clone()
     url.pathname = '/'
     return NextResponse.redirect(url)

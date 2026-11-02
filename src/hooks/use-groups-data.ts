@@ -3,6 +3,14 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
+import {
+  myGroupsRpc,
+  createGroupRpc,
+  joinGroupByCodeRpc,
+  leaveGroupRpc,
+  groupLiveStatusRpc,
+  groupLeaderboardRpc,
+} from '@/lib/rpc/groups'
 
 export interface StudyGroup {
   id: string
@@ -56,7 +64,7 @@ export function useGroupsData() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return DEMO_GROUPS
 
-      const { data, error } = await supabase.rpc('my_groups')
+      const { data, error } = await myGroupsRpc(supabase)
       if (error) throw error
       if (!data || data.length === 0) return []
 
@@ -73,7 +81,7 @@ export function useGroupsData() {
   // 2. Create group mutation
   const createGroupMutation = useMutation<void, Error, { name: string }>({
     mutationFn: async ({ name }) => {
-      const { error } = await supabase.rpc('create_group', { p_name: name.trim() })
+      const { error } = await createGroupRpc(supabase, { p_name: name.trim() })
       if (error) throw new Error(error.message)
     },
     onSettled: () => {
@@ -84,7 +92,7 @@ export function useGroupsData() {
   // 3. Join group mutation
   const joinGroupMutation = useMutation<void, Error, { code: string }>({
     mutationFn: async ({ code }) => {
-      const { error } = await supabase.rpc('join_group_by_code', { p_code: code.trim() })
+      const { error } = await joinGroupByCodeRpc(supabase, { p_code: code.trim() })
       if (error) throw new Error(error.message)
     },
     onSettled: () => {
@@ -95,7 +103,7 @@ export function useGroupsData() {
   // 4. Leave group mutation
   const leaveGroupMutation = useMutation<void, Error, { groupId: string }>({
     mutationFn: async ({ groupId }) => {
-      const { error } = await supabase.rpc('leave_group', { p_group_id: groupId })
+      const { error } = await leaveGroupRpc(supabase, { p_group_id: groupId })
       if (error) throw new Error(error.message)
     },
     onSettled: () => {
@@ -138,7 +146,7 @@ export function useGroupDetail(groupId: string | null, range: 'daily' | 'weekly'
     refetchInterval: 15000,
     queryFn: async () => {
       if (!groupId) return []
-      const { data, error } = await supabase.rpc('group_live_status', { p_group_id: groupId })
+      const { data, error } = await groupLiveStatusRpc(supabase, { p_group_id: groupId })
       if (error) return []
       return (data || []).map((m: Record<string, unknown>) => ({
         user_id: String(m.user_id),
@@ -157,7 +165,7 @@ export function useGroupDetail(groupId: string | null, range: 'daily' | 'weekly'
     enabled: Boolean(groupId),
     queryFn: async () => {
       if (!groupId) return []
-      const { data, error } = await supabase.rpc('group_leaderboard', {
+      const { data, error } = await groupLeaderboardRpc(supabase, {
         p_group_id: groupId,
         p_start: startDate,
         p_end: todayStr,

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -18,10 +18,13 @@ import {
   Menu,
   X,
   Award,
+  Pin,
 } from 'lucide-react'
 import { useAppTheme } from '@/context/theme-context'
 import { signOut } from '@/lib/auth'
 import { cn } from '@/lib/utils'
+import { createClient } from '@/lib/supabase/client'
+import { fetchUserProfile } from '@/lib/rpc/profile'
 
 export interface NavItem {
   id: string
@@ -43,13 +46,68 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'settings', label: 'Settings', href: '/settings', icon: Settings },
 ]
 
-export function AppLayout({ children }: { children: React.ReactNode }) {
+export interface AppLayoutProps {
+  children: React.ReactNode
+  contentClassName?: string
+}
+
+export function AppLayout({ children, contentClassName }: AppLayoutProps) {
   const pathname = usePathname()
   const { currentAccentColor, currentAccentForeground, resolvedTheme } =
     useAppTheme()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const [isHovered, setIsHovered] = useState(false)
+  const [isPinned, setIsPinned] = useState(false)
+  const [profile, setProfile] = useState<{
+    displayName: string
+    avatarId: number | null
+  }>({
+    displayName: 'Aspirant',
+    avatarId: null,
+  })
 
+  useEffect(() => {
+    let mounted = true
+    const loadProfile = async () => {
+      try {
+        const supabase = createClient()
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+        if (!user || !mounted) return
+
+        const { data } = await fetchUserProfile(supabase, user.id)
+        if (data && mounted) {
+          setProfile({
+            displayName: data.display_name || 'Aspirant',
+            avatarId:
+              data.avatar_id && data.avatar_id >= 1 && data.avatar_id <= 6
+                ? data.avatar_id
+                : null,
+          })
+        }
+      } catch {
+        // Fallback default
+      }
+    }
+
+    loadProfile()
+    return () => {
+      mounted = false
+    }
+  }, [pathname])
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      if (params.get('expanded') === 'true') {
+        setIsPinned(true)
+      }
+    }
+  }, [])
+
+  const isExpanded = isPinned || isHovered
   const isDark = resolvedTheme === 'dark'
 
   const handleSignOut = async () => {
@@ -75,32 +133,72 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       {/* 1. LEFT SIDEBAR (Wide screens: 1024px and up)            */}
       {/* ========================================================= */}
       <aside
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
         className={cn(
-          'hidden lg:flex lg:flex-col lg:fixed lg:top-3 lg:bottom-3 lg:left-3 z-40',
-          'w-[72px] hover:w-64 group/sidebar',
+          'hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:left-0 z-40',
           'transition-all duration-300 ease-in-out',
-          'rounded-l-[28px] rounded-br-[28px] rounded-tr-[28px]',
-          'border-[1.2px] border-white/70 dark:border-white/10',
-          'bg-white/80 dark:bg-[#0B1220]/85',
+          'rounded-r-3xl',
+          'border-r-[1.2px] border-white/70 dark:border-white/10',
+          'bg-white/85 dark:bg-[#0B1220]/90',
           'backdrop-blur-xl',
-          'shadow-[0_8px_32px_rgba(11,18,32,0.06)] hover:shadow-[0_16px_48px_rgba(11,18,32,0.16)] dark:hover:shadow-[0_16px_48px_rgba(0,0,0,0.6)]',
-          'overflow-x-hidden'
+          'shadow-[4px_0_32px_rgba(11,18,32,0.06)] dark:shadow-[4px_0_32px_rgba(0,0,0,0.4)]',
+          'overflow-x-hidden',
+          isExpanded ? 'w-64' : 'w-20'
         )}
-        style={{ borderWidth: '1.2px' }}
+        style={{ borderWidth: '0 1.2px 0 0' }}
       >
-        {/* Brand / Logo Header */}
-        <div className="p-4 pb-3 flex items-center gap-3 overflow-hidden">
-          <div className="size-10 shrink-0 rounded-2xl flex items-center justify-center shadow-md bg-[var(--app-accent)] text-[var(--app-accent-foreground)] transition-transform hover:scale-105">
-            <ShieldCheck className="size-6" />
-          </div>
-          <div className="opacity-0 max-w-0 group-hover/sidebar:opacity-100 group-hover/sidebar:max-w-[180px] transition-all duration-300 overflow-hidden whitespace-nowrap">
-            <h1 className="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white leading-tight">
-              Study Tracker
-            </h1>
-            <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
-              UPSC Aspirant
-            </span>
-          </div>
+        {/* User Profile / Avatar Header */}
+        <div className="p-4 pb-3 flex items-center justify-between overflow-hidden">
+          <Link
+            href="/profile"
+            title="View Profile"
+            className="flex items-center gap-3 overflow-hidden group min-w-0 transition-opacity hover:opacity-90"
+          >
+            {profile.avatarId ? (
+              <img
+                src={`/avatars/avatar-${profile.avatarId}.png`}
+                alt={profile.displayName}
+                width={48}
+                height={48}
+                className="size-12 shrink-0 rounded-full object-cover shadow-sm transition-transform group-hover:scale-105"
+              />
+            ) : (
+              <div
+                className="size-12 shrink-0 rounded-full flex items-center justify-center font-bold text-lg text-white shadow-sm transition-transform group-hover:scale-105"
+                style={{ backgroundColor: currentAccentColor }}
+              >
+                {profile.displayName.trim().charAt(0).toUpperCase() || 'A'}
+              </div>
+            )}
+            <div
+              className={cn(
+                'transition-all duration-300 overflow-hidden whitespace-nowrap min-w-0',
+                isExpanded ? 'opacity-100 max-w-[150px]' : 'opacity-0 max-w-0'
+              )}
+            >
+              <span className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate block">
+                {profile.displayName}
+              </span>
+            </div>
+          </Link>
+
+          {/* Pin Toggle */}
+          {isExpanded && (
+            <button
+              type="button"
+              onClick={() => setIsPinned(!isPinned)}
+              title={isPinned ? 'Unpin sidebar (collapse on leave)' : 'Pin sidebar (keep open)'}
+              className="size-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors shrink-0 ml-1"
+            >
+              <Pin
+                className={cn(
+                  'size-4 transition-transform',
+                  isPinned ? 'rotate-45 text-[var(--app-accent)] fill-current' : 'text-slate-400'
+                )}
+              />
+            </button>
+          )}
         </div>
 
         {/* Navigation Items (Today, Focus, Revise, PTS, Syllabus, Classes, NCERT, Groups, Analytics, Settings) */}
@@ -122,7 +220,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 )}
               >
                 <Icon className="size-5 shrink-0" />
-                <span className="overflow-hidden whitespace-nowrap opacity-0 max-w-0 group-hover/sidebar:opacity-100 group-hover/sidebar:max-w-[160px] transition-all duration-300">
+                <span
+                  className={cn(
+                    'overflow-hidden whitespace-nowrap transition-all duration-300',
+                    isExpanded ? 'opacity-100 max-w-[160px]' : 'opacity-0 max-w-0'
+                  )}
+                >
                   {item.label}
                 </span>
               </Link>
@@ -138,16 +241,22 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             disabled={signingOut}
             title="Sign out"
             className={cn(
-              'w-full flex items-center justify-center group-hover/sidebar:justify-start gap-2.5 px-3 py-2.5 rounded-2xl text-sm font-semibold cursor-pointer',
+              'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl text-sm font-semibold cursor-pointer',
               'border-[1.2px] border-red-200/60 dark:border-red-900/40',
               'bg-red-50/50 dark:bg-red-950/20 text-red-700 dark:text-red-400',
               'hover:bg-red-100/60 dark:hover:bg-red-900/30 transition-all active:scale-[0.98]',
-              'overflow-hidden'
+              'overflow-hidden',
+              isExpanded ? 'justify-start' : 'justify-center'
             )}
             style={{ borderWidth: '1.2px' }}
           >
             <LogOut className="size-4 shrink-0" />
-            <span className="overflow-hidden whitespace-nowrap opacity-0 max-w-0 group-hover/sidebar:opacity-100 group-hover/sidebar:max-w-[140px] transition-all duration-300">
+            <span
+              className={cn(
+                'overflow-hidden whitespace-nowrap transition-all duration-300',
+                isExpanded ? 'opacity-100 max-w-[140px]' : 'opacity-0 max-w-0'
+              )}
+            >
               {signingOut ? 'Signing out…' : 'Sign out'}
             </span>
           </button>
@@ -176,7 +285,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           >
             <ShieldCheck className="size-4" />
           </div>
-          <span className="font-extrabold text-base tracking-tight text-slate-900 dark:text-white">
+          <span className="font-bold text-base tracking-tight text-slate-900 dark:text-white">
             Study Tracker
           </span>
         </div>
@@ -260,8 +369,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       {/* ========================================================= */}
       {/* 3. MAIN CONTENT AREA                                      */}
       {/* ========================================================= */}
-      <main className="lg:pl-[96px] min-h-screen pb-28 lg:pb-12 transition-all">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main
+        className={cn(
+          'min-h-screen pb-28 lg:pb-12 transition-all duration-300 ease-in-out',
+          isExpanded ? 'lg:pl-64' : 'lg:pl-20'
+        )}
+      >
+        <div
+          className={
+            contentClassName ||
+            'max-w-[1200px] mx-auto px-6 lg:px-8 pt-3 sm:pt-4 pb-8 sm:pb-12'
+          }
+        >
           {children}
         </div>
       </main>

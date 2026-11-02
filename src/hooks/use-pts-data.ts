@@ -3,6 +3,20 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import {
+  ptsCardsRpc,
+  ptsDashboardRpc,
+  ptsRevisionsDueRpc,
+  ptsUpsertTestRpc,
+  ptsDeleteTestRpc,
+  ptsSetTestCompletedRpc,
+  ptsAddTopicRpc,
+  ptsEditTopicRpc,
+  ptsDeleteTopicRpc,
+  ptsSetTopicDoneRpc,
+  ptsCompleteRevisionRpc,
+  ptsUndoRevisionRpc,
+} from '@/lib/rpc/pts'
+import {
   type PtsCard,
   type PtsTopic,
   type PtsRevisionItem,
@@ -233,7 +247,7 @@ export function usePtsCards() {
 
       // 1. Try Postgres RPC
       try {
-        const { data, error } = await supabase.rpc('pts_cards')
+        const { data, error } = await ptsCardsRpc(supabase)
         if (!error && Array.isArray(data) && data.length > 0) {
           return data as PtsCard[]
         }
@@ -349,7 +363,7 @@ export function usePtsDashboard() {
       }
 
       try {
-        const { data, error } = await supabase.rpc('pts_dashboard')
+        const { data, error } = await ptsDashboardRpc(supabase)
         if (!error && data && typeof data === 'object') {
           const d = data as Record<string, unknown>
           return {
@@ -417,7 +431,7 @@ export function usePtsRevisionsDue() {
       }
 
       try {
-        const { data, error } = await supabase.rpc('pts_revisions_due')
+        const { data, error } = await ptsRevisionsDueRpc(supabase)
         if (!error && Array.isArray(data)) {
           return data.map((item: Record<string, unknown>) => ({
             topicId: String(item.topic_id),
@@ -484,7 +498,7 @@ export function usePtsMutations() {
       if (vars.score != null) params.p_score = vars.score
 
       try {
-        const { error } = await supabase.rpc('pts_upsert_test', params)
+        const { error } = await ptsUpsertTestRpc(supabase, params)
         if (!error) return
       } catch {
         // fallback to direct table
@@ -546,7 +560,7 @@ export function usePtsMutations() {
   const deleteTestMutation = useMutation({
     mutationFn: async (id: string) => {
       try {
-        const { error } = await supabase.rpc('pts_delete_test', { p_id: id })
+        const { error } = await ptsDeleteTestRpc(supabase, { p_id: id })
         if (!error) return
       } catch {
         // Fallback
@@ -561,7 +575,7 @@ export function usePtsMutations() {
   const setTestCompletedMutation = useMutation({
     mutationFn: async ({ id, completed }: { id: string; completed: boolean }) => {
       try {
-        const { error } = await supabase.rpc('pts_set_test_completed', {
+        const { error } = await ptsSetTestCompletedRpc(supabase, {
           p_id: id,
           p_completed: completed,
         })
@@ -587,7 +601,7 @@ export function usePtsMutations() {
       if (!user) throw new Error('Please sign in first.')
 
       try {
-        const { error } = await supabase.rpc('pts_add_topic', {
+        const { error } = await ptsAddTopicRpc(supabase, {
           p_test_id: testId,
           p_label: label.trim(),
         })
@@ -609,7 +623,7 @@ export function usePtsMutations() {
   const editTopicMutation = useMutation({
     mutationFn: async ({ id, label }: { id: string; label: string }) => {
       try {
-        const { error } = await supabase.rpc('pts_edit_topic', {
+        const { error } = await ptsEditTopicRpc(supabase, {
           p_id: id,
           p_label: label.trim(),
         })
@@ -630,7 +644,7 @@ export function usePtsMutations() {
   const deleteTopicMutation = useMutation({
     mutationFn: async (id: string) => {
       try {
-        const { error } = await supabase.rpc('pts_delete_topic', { p_id: id })
+        const { error } = await ptsDeleteTopicRpc(supabase, { p_id: id })
         if (!error) return
       } catch {
         // Fallback
@@ -645,7 +659,7 @@ export function usePtsMutations() {
   const setTopicDoneMutation = useMutation({
     mutationFn: async ({ id, done }: { id: string; done: boolean }) => {
       try {
-        const { error } = await supabase.rpc('pts_set_topic_done', {
+        const { error } = await ptsSetTopicDoneRpc(supabase, {
           p_id: id,
           p_done: done,
         })
@@ -671,7 +685,7 @@ export function usePtsMutations() {
   // 8. Complete revision
   const completeRevisionMutation = useMutation({
     mutationFn: async (topicId: string) => {
-      const { error } = await supabase.rpc('pts_complete_revision', {
+      const { error } = await ptsCompleteRevisionRpc(supabase, {
         p_topic_id: topicId,
       })
       if (error) throw error
@@ -682,7 +696,7 @@ export function usePtsMutations() {
   // 9. Undo revision
   const undoRevisionMutation = useMutation({
     mutationFn: async (topicId: string) => {
-      const { error } = await supabase.rpc('pts_undo_revision', {
+      const { error } = await ptsUndoRevisionRpc(supabase, {
         p_topic_id: topicId,
       })
       if (error) throw error
