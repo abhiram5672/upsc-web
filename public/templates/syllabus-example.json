@@ -1,0 +1,24 @@
+[
+  {
+    "paper": "GS1",
+    "subject": "Modern Indian History",
+    "topic": "The Freedom Struggle — its various stages and important contributors",
+    "subtopics": [
+      "Early phase of Indian National Congress",
+      "Swadeshi and Boycott Movement",
+      "Non-Cooperation and Khilafat Movements",
+      "Civil Disobedience Movement and Quit India Movement"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Indian Polity & Governance",
+    "topic": "Indian Constitution — historical underpinnings, evolution, features, amendments, significant provisions and basic structure",
+    "subtopics": [
+      "Preamble and its philosophy",
+      "Fundamental Rights and Fundamental Duties",
+      "Directive Principles of State Policy",
+      "Basic Structure Doctrine and major amendments"
+    ]
+  }
+]

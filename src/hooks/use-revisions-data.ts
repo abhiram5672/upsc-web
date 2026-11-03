@@ -72,6 +72,8 @@ export function useRevisionsData() {
         supabase.from('topics').select('*').eq('user_id', user.id).order('created_at'),
       ])
 
+      if (topicsRes.error) throw topicsRes.error
+
       const settings = parseAppSettings(settingsRes.data as Record<string, unknown> | null)
       const rawTopics = (topicsRes.data || []) as Record<string, unknown>[]
 
@@ -103,7 +105,7 @@ export function useRevisionsData() {
   const completeRevisionMutation = useMutation<void, Error, { topicId: string }>({
     mutationFn: async ({ topicId }) => {
       const { error } = await completeRevisionRpc(supabase, { p_topic_id: topicId })
-      if (error) throw new Error(error.message)
+      if (error) throw error
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['revisions_data'] })
@@ -116,7 +118,7 @@ export function useRevisionsData() {
   const undoRevisionMutation = useMutation<void, Error, { topicId: string }>({
     mutationFn: async ({ topicId }) => {
       const { error } = await undoRevisionRpc(supabase, { p_topic_id: topicId })
-      if (error) throw new Error(error.message)
+      if (error) throw error
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['revisions_data'] })

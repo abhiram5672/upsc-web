@@ -82,7 +82,7 @@ export function useGroupsData() {
   const createGroupMutation = useMutation<void, Error, { name: string }>({
     mutationFn: async ({ name }) => {
       const { error } = await createGroupRpc(supabase, { p_name: name.trim() })
-      if (error) throw new Error(error.message)
+      if (error) throw error
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['my_groups'] })
@@ -93,7 +93,7 @@ export function useGroupsData() {
   const joinGroupMutation = useMutation<void, Error, { code: string }>({
     mutationFn: async ({ code }) => {
       const { error } = await joinGroupByCodeRpc(supabase, { p_code: code.trim() })
-      if (error) throw new Error(error.message)
+      if (error) throw error
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['my_groups'] })
@@ -104,7 +104,7 @@ export function useGroupsData() {
   const leaveGroupMutation = useMutation<void, Error, { groupId: string }>({
     mutationFn: async ({ groupId }) => {
       const { error } = await leaveGroupRpc(supabase, { p_group_id: groupId })
-      if (error) throw new Error(error.message)
+      if (error) throw error
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['my_groups'] })
@@ -114,6 +114,9 @@ export function useGroupsData() {
   return {
     groups: groupsQuery.data || [],
     isLoading: groupsQuery.isLoading,
+    isError: groupsQuery.isError,
+    error: groupsQuery.error,
+    refetch: groupsQuery.refetch,
     createGroup: createGroupMutation.mutateAsync,
     isCreating: createGroupMutation.isPending,
     joinGroup: joinGroupMutation.mutateAsync,

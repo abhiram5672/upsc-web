@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react'
 import { X, Calendar, Clock, Award, FileText, Layers, AlertCircle } from 'lucide-react'
 import { type PtsCard, PTS_TEST_TYPES } from '@/lib/pts'
 import { usePtsMutations } from '@/hooks/use-pts-data'
+import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
+import { ErrorMessage } from '@/components/shared/error-message'
 
 interface PtsTestModalProps {
   isOpen: boolean
@@ -22,7 +24,7 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
   const [covers, setCovers] = useState('')
   const [notes, setNotes] = useState('')
   const [score, setScore] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<TranslatedError | null>(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -74,7 +76,11 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
 
     const trimmedTitle = title.trim()
     if (!trimmedTitle) {
-      setError('Please enter a test title.')
+      setError({
+        title: 'Missing information',
+        message: 'Please enter a test title.',
+        action: 'Fill in the test title.',
+      })
       return
     }
 
@@ -84,7 +90,11 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
       .filter((s) => s.length > 0)
 
     if (isArt && coversList.length === 0) {
-      setError('Revision (ART) test requires at least one covered test number (e.g. PTS 01, PTS 02).')
+      setError({
+        title: 'Invalid test configuration',
+        message: 'Revision (ART) test requires at least one covered test number (e.g. PTS 01, PTS 02).',
+        action: 'Enter covered test numbers.',
+      })
       return
     }
 
@@ -115,7 +125,7 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
       })
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save test.')
+      setError(translateError(err, 'PTS test save'))
     } finally {
       setSaving(false)
     }
@@ -146,10 +156,11 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 flex-1">
           {error && (
-            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-xs font-semibold text-red-600 dark:text-red-400 flex items-center gap-2">
-              <AlertCircle className="size-4 shrink-0" />
-              <span>{error}</span>
-            </div>
+            <ErrorMessage
+              title={error.title}
+              message={error.message}
+              action={error.action}
+            />
           )}
 
           {/* Test Title */}

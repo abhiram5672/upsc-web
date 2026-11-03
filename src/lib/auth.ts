@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/client'
+import { translateError } from '@/lib/errors/translate-error'
 
 export function looksLikeEmail(value: string): boolean {
   return value.includes('@')
@@ -8,20 +9,10 @@ export function normalizePhone(raw: string): string {
   return raw.replace(/[^0-9+]/g, '')
 }
 
-export function friendlyError(error: unknown): string {
-  if (!error) return 'An unexpected error occurred'
-  if (typeof error === 'string') return error
-  if (error instanceof Error) {
-    return error.message
-  }
-  if (
-    typeof error === 'object' &&
-    'message' in error &&
-    typeof (error as { message: unknown }).message === 'string'
-  ) {
-    return (error as { message: string }).message
-  }
-  return String(error)
+export function friendlyError(error: unknown, context?: string): string {
+  if (!error) return "We couldn't complete that action."
+  const translated = translateError(error, context)
+  return translated.message
 }
 
 export async function signIn({

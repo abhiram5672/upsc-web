@@ -11,6 +11,7 @@ import {
   Loader2,
   Plus,
   X,
+  Bell,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard } from '@/components/ui/glass-card'
@@ -19,6 +20,9 @@ import { ThemeSwitcher } from '@/components/shared/theme-switcher'
 import { useAppTheme } from '@/context/theme-context'
 import { useSettingsData } from '@/hooks/use-settings'
 import { signOut } from '@/lib/auth'
+import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
+import { ErrorMessage } from '@/components/shared/error-message'
+import { EnableNotifications } from '@/components/features/notifications/enable-notifications'
 
 export function SettingsView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
@@ -28,7 +32,7 @@ export function SettingsView() {
   const [savedSuccess, setSavedSuccess] = useState(false)
   const [syllabusGaps, setSyllabusGaps] = useState<(number | '')[]>([1, 7, 30])
   const [ptsGaps, setPtsGaps] = useState<(number | '')[]>([1, 2, 4, 7])
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<TranslatedError | null>(null)
 
   useEffect(() => {
     if (settings?.revisionGaps && settings.revisionGaps.length > 0) {
@@ -89,19 +93,31 @@ export function SettingsView() {
 
     // 1. Validate Syllabus list
     if (syllabusGaps.length === 0) {
-      setError('Add at least one gap for Syllabus')
+      setError({
+        title: 'Invalid revision gaps',
+        message: 'Add at least one gap for Syllabus.',
+        action: 'Click + Add gap to set a revision interval.',
+      })
       return
     }
 
     const syllabusNumbers: number[] = []
     for (const item of syllabusGaps) {
       if (item === '' || item === null || item === undefined) {
-        setError('Each gap must be at least 1 day')
+        setError({
+          title: 'Invalid gap duration',
+          message: 'Each gap must be at least 1 day.',
+          action: 'Enter a valid number of days.',
+        })
         return
       }
       const num = typeof item === 'number' ? item : parseInt(String(item), 10)
       if (isNaN(num) || !Number.isInteger(num) || num < 1) {
-        setError('Each gap must be at least 1 day')
+        setError({
+          title: 'Invalid gap duration',
+          message: 'Each gap must be at least 1 day.',
+          action: 'Enter a number greater than or equal to 1.',
+        })
         return
       }
       syllabusNumbers.push(num)
@@ -109,25 +125,41 @@ export function SettingsView() {
 
     const validSyllabus = Array.from(new Set(syllabusNumbers)).sort((a, b) => a - b)
     if (validSyllabus.length === 0) {
-      setError('Add at least one gap for Syllabus')
+      setError({
+        title: 'Invalid revision gaps',
+        message: 'Add at least one gap for Syllabus.',
+        action: 'Click + Add gap to set a revision interval.',
+      })
       return
     }
 
     // 2. Validate PTS tests list
     if (ptsGaps.length === 0) {
-      setError('Add at least one gap for PTS tests')
+      setError({
+        title: 'Invalid PTS gaps',
+        message: 'Add at least one gap for PTS tests.',
+        action: 'Click + Add gap to set a test revision interval.',
+      })
       return
     }
 
     const ptsNumbers: number[] = []
     for (const item of ptsGaps) {
       if (item === '' || item === null || item === undefined) {
-        setError('Each gap must be at least 1 day')
+        setError({
+          title: 'Invalid gap duration',
+          message: 'Each gap must be at least 1 day.',
+          action: 'Enter a valid number of days.',
+        })
         return
       }
       const num = typeof item === 'number' ? item : parseInt(String(item), 10)
       if (isNaN(num) || !Number.isInteger(num) || num < 1) {
-        setError('Each gap must be at least 1 day')
+        setError({
+          title: 'Invalid gap duration',
+          message: 'Each gap must be at least 1 day.',
+          action: 'Enter a number greater than or equal to 1.',
+        })
         return
       }
       ptsNumbers.push(num)
@@ -135,7 +167,11 @@ export function SettingsView() {
 
     const validPts = Array.from(new Set(ptsNumbers)).sort((a, b) => a - b)
     if (validPts.length === 0) {
-      setError('Add at least one gap for PTS tests')
+      setError({
+        title: 'Invalid PTS gaps',
+        message: 'Add at least one gap for PTS tests.',
+        action: 'Click + Add gap to set a test revision interval.',
+      })
       return
     }
 
@@ -156,8 +192,7 @@ export function SettingsView() {
       setSavedSuccess(true)
       setTimeout(() => setSavedSuccess(false), 3000)
     } catch (err) {
-      console.error('Failed to save settings:', err)
-      setError('Failed to save settings. Please try again.')
+      setError(translateError(err, 'Settings'))
     }
   }
 
@@ -345,45 +380,75 @@ export function SettingsView() {
             </div>
 
             {/* Save Button at the bottom right of the card */}
-            <div className="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-black/5 dark:border-white/10 mt-[24px]">
-              {error ? (
-                <p className="text-xs font-medium text-red-600 dark:text-red-400">
-                  {error}
-                </p>
-              ) : savedSuccess ? (
+            <div className="pt-4 flex flex-col gap-3 border-t border-black/5 dark:border-white/10 mt-[24px]">
+              {error && (
+                <ErrorMessage
+                  title={error.title}
+                  message={error.message}
+                  action={error.action}
+                />
+              )}
+              {savedSuccess && (
                 <p className="text-xs font-medium text-green-600 dark:text-green-400 flex items-center gap-1.5">
                   <CheckCircle2 className="size-3.5 shrink-0" />
                   <span>Revision gaps saved</span>
                 </p>
-              ) : (
-                <div />
               )}
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={isSaving || isLoading}
-                className="h-[38px] px-5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm hover:opacity-95 active:scale-95 transition-all cursor-pointer self-start sm:self-auto sm:ml-auto disabled:opacity-50"
-                style={{
-                  backgroundColor: currentAccentColor,
-                  color: currentAccentForeground,
-                }}
-              >
-                {isSaving ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : savedSuccess ? (
-                  <CheckCircle2 className="size-3.5" />
-                ) : (
-                  <Save className="size-3.5" />
-                )}
-                <span>
-                  {isSaving ? 'Saving...' : savedSuccess ? 'Saved!' : 'Save'}
-                </span>
-              </button>
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={isSaving || isLoading}
+                  className="h-[38px] px-5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm hover:opacity-95 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                  style={{
+                    backgroundColor: currentAccentColor,
+                    color: currentAccentForeground,
+                  }}
+                >
+                  {isSaving ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : savedSuccess ? (
+                    <CheckCircle2 className="size-3.5" />
+                  ) : (
+                    <Save className="size-3.5" />
+                  )}
+                  <span>
+                    {isSaving ? 'Saving...' : savedSuccess ? 'Saved!' : 'Save'}
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         </GlassCard>
 
-        {/* 3. Account Information */}
+        {/* 3. Notifications */}
+        <GlassCard className="p-[24px]">
+          <div className="space-y-4">
+            <div className="flex items-start gap-3">
+              <div
+                className="size-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
+                style={{
+                  backgroundColor: `${currentAccentColor}1A`,
+                  color: currentAccentColor,
+                }}
+              >
+                <Bell className="size-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Notifications
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Allow push notifications on this device for study reminders and revision alerts.
+                </p>
+              </div>
+            </div>
+
+            <EnableNotifications />
+          </div>
+        </GlassCard>
+
+        {/* 4. Account Information */}
         <GlassCard className="p-[24px]">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">

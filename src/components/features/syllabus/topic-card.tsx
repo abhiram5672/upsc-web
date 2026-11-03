@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { useAppTheme } from '@/context/theme-context'
+import { showError } from '@/components/shared/error-message'
 import type { TopicItem } from '@/hooks/use-syllabus'
 
 interface TopicCardProps {
@@ -91,6 +92,8 @@ export function TopicCard({
     setActionLoading(true)
     try {
       await onToggleTopicDone(topic.id, !isDone)
+    } catch (err) {
+      showError(err, 'Toggle topic done')
     } finally {
       setActionLoading(false)
     }
@@ -101,6 +104,8 @@ export function TopicCard({
     setActionLoading(true)
     try {
       await onCompleteRevision(topic.id)
+    } catch (err) {
+      showError(err, 'Complete revision')
     } finally {
       setActionLoading(false)
     }
@@ -111,6 +116,8 @@ export function TopicCard({
     setActionLoading(true)
     try {
       await onUndoRevision(topic.id)
+    } catch (err) {
+      showError(err, 'Undo revision')
     } finally {
       setActionLoading(false)
     }
@@ -125,6 +132,8 @@ export function TopicCard({
     try {
       await onAddSubtopic(topic.id, trimmed)
       setNewSubtopicName('')
+    } catch (err) {
+      showError(err, 'Add subtopic')
     } finally {
       setIsAddingSubtopic(false)
     }
@@ -151,6 +160,8 @@ export function TopicCard({
       await onUpdateSubtopic(subId, trimmed)
       setEditingSubtopicId(null)
       setEditingSubtopicName('')
+    } catch (err) {
+      showError(err, 'Update subtopic')
     } finally {
       setSubtopicActionId(null)
     }
@@ -161,6 +172,8 @@ export function TopicCard({
     setSubtopicActionId(subId)
     try {
       await onDeleteSubtopic(subId, topic.id)
+    } catch (err) {
+      showError(err, 'Delete subtopic')
     } finally {
       setSubtopicActionId(null)
     }

@@ -7,6 +7,8 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { createClient } from '@/lib/supabase/client'
+import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
+import { ErrorMessage } from '@/components/shared/error-message'
 import { StudyBackground } from '@/components/shared/study-background'
 
 const forgotPasswordSchema = z.object({
@@ -16,7 +18,7 @@ const forgotPasswordSchema = z.object({
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<TranslatedError | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -24,9 +26,7 @@ export default function ForgotPasswordPage() {
 
     const parsed = forgotPasswordSchema.safeParse({ email: email.trim() })
     if (!parsed.success) {
-      setError(
-        parsed.error.issues[0]?.message || 'Please enter a valid email address.'
-      )
+      setError(translateError(parsed.error, 'Forgot Password'))
       setMessage(null)
       return
     }
@@ -45,7 +45,7 @@ export default function ForgotPasswordPage() {
       await supabase.auth.resetPasswordForEmail(parsed.data.email, {
         redirectTo,
       })
-    } catch {
+    } catch (err) {
       // Don't reveal whether the account exists
     } finally {
       setLoading(false)
@@ -93,9 +93,11 @@ export default function ForgotPasswordPage() {
           </div>
 
           {error && (
-            <p className="text-sm text-red-600 dark:text-red-400 font-medium">
-              {error}
-            </p>
+            <ErrorMessage
+              title={error.title}
+              message={error.message}
+              action={error.action}
+            />
           )}
 
           {message && (

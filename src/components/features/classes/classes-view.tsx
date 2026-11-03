@@ -1,23 +1,42 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   GraduationCap,
   Plus,
   Clock,
   Calendar,
+  CalendarCheck,
   User,
   Trash2,
+  Pencil,
   X,
   Loader2,
   Sparkles,
+  AlertTriangle,
+  RefreshCw,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
 import { useAppTheme } from '@/context/theme-context'
-import { useClassesData, type ClassStatus } from '@/hooks/use-classes-data'
+import {
+  useClassesData,
+  type ClassStatus,
+  type ClassItem,
+} from '@/hooks/use-classes-data'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
+import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
+import { ErrorMessage, showError } from '@/components/shared/error-message'
+import { createClient } from '@/lib/supabase/client'
+import {
+  getCalendarStatus,
+  saveCalendarConnection,
+  linkGoogleCalendar,
+  syncCalendarEvent,
+  type CalendarStatus,
+} from '@/lib/rpc/calendar'
+import { updateClassCalendarEventId } from '@/lib/rpc/classes'
 
 const STATUS_OPTIONS: ClassStatus[] = [
   'Pending',
@@ -28,9 +47,30 @@ const STATUS_OPTIONS: ClassStatus[] = [
 ]
 
 export function ClassesView() {
+  const supabase = createClient()
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
-  const { classes, isLoading, setStatus, addClass, deleteClass } = useClassesData()
+  const {
+    classes,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    setStatus,
+    addClass,
+    editClass,
+    deleteClass,
+  } = useClassesData()
   const todayStr = getKolkataTodayString()
+
+  // Google Calendar state
+  const [calendarStatus, setCalendarStatus] = useState<CalendarStatus>({
+    connected: false,
+    status: null,
+    google_email: null,
+  })
+  const [connectingCalendar, setConnectingCalendar] = useState(false)
+  const [calendarNotice, setCalendarNotice] = useState<string | null>(null)
+  const [oAuthError, setOAuthError] = useState<string | null>(null)
 
   const [statusFilter, setStatusFilter] = useState<string>('All')
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
@@ -41,23 +81,242 @@ export function ClassesView() {
   const [end, setEnd] = useState('11:00')
   const [subject, setSubject] = useState('')
   const [teacher, setTeacher] = useState('')
+  const [syncToCalendar, setSyncToCalendar] = useState(true)
   const [submitting, setSubmitting] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<TranslatedError | null>(null)
 
-  const filteredClasses =
-    statusFilter === 'All'
-      ? classes
-      : classes.filter((c) => c.status === statusFilter)
+  // Edit class modal state
+  const [editingClass, setEditingClass] = useState<ClassItem | null>(null)
+  const [editDate, setEditDate] = useState('')
+  const [editStart, setEditStart] = useState('')
+  const [editEnd, setEditEnd] = useState('')
+  const [editSubject, setEditSubject] = useState('')
+  const [editTeacher, setEditTeacher] = useState('')
+  const [editStatus, setEditStatus] = useState<ClassStatus>('Pending')
+  const [editSyncToCalendar, setEditSyncToCalendar] = useState(true)
+  const [editSubmitting, setEditSubmitting] = useState(false)
+  const [editFormError, setEditFormError] = useState<TranslatedError | null>(null)
+
+  // On mount / URL redirect: Check session for OAuth return and fetch calendar status
+  useEffect(() => {
+    let isMounted = true
+
+    async function handleAuthReturnAndStatus() {
+      if (typeof window === 'undefined') return
+
+      const hash = window.location.hash.replace(/^#/, '')
+      const hashParams = new URLSearchParams(hash)
+      const hashRefreshToken = hashParams.get('provider_refresh_token')
+      const hashProviderToken = hashParams.get('provider_token')
+      const hashError = hashParams.get('error_description') || hashParams.get('error')
+
+      const searchParams = new URLSearchParams(window.location.search)
+      const code = searchParams.get('code')
+      const searchError = searchParams.get('error_description') || searchParams.get('error')
+
+      const authError = searchError || hashError
+      if (authError) {
+        setOAuthError(decodeURIComponent(authError))
+      }
+
+      const isReturningFromOAuth =
+        sessionStorage.getItem('google_calendar_linking') === 'true' ||
+        Boolean(code) ||
+        Boolean(hashRefreshToken) ||
+        Boolean(hashProviderToken) ||
+        window.location.hash.includes('access_token')
+
+      // Fetch existing status first
+      try {
+        const current = await getCalendarStatus(supabase)
+        if (isMounted && current.connected) {
+          setCalendarStatus(current)
+        }
+      } catch {
+        // ignore
+      }
+
+      // Check active session
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+
+      const providerToken =
+        session?.provider_token || hashProviderToken
+      if (providerToken) {
+        localStorage.setItem('google_calendar_access_token', providerToken)
+      }
+
+      const refreshToken =
+        session?.provider_refresh_token ||
+        hashRefreshToken ||
+        sessionStorage.getItem('pending_provider_refresh_token')
+
+      const email =
+        session?.user?.email ||
+        (await supabase.auth.getUser()).data?.user?.email
+
+      if (isReturningFromOAuth) {
+        sessionStorage.removeItem('google_calendar_linking')
+
+        if (refreshToken && email) {
+          try {
+            await saveCalendarConnection(supabase, refreshToken, email)
+            const updated = await getCalendarStatus(supabase)
+            if (isMounted) {
+              setCalendarStatus(
+                updated.connected
+                  ? updated
+                  : {
+                      connected: true,
+                      status: 'connected',
+                      google_email: email,
+                    }
+              )
+              setOAuthError(null)
+            }
+          } catch (err: unknown) {
+            showError(err, 'Save calendar connection')
+          }
+        } else if (providerToken && email) {
+          localStorage.setItem('google_calendar_access_token', providerToken)
+          try {
+            await saveCalendarConnection(supabase, providerToken, email)
+            const updated = await getCalendarStatus(supabase)
+            if (isMounted) {
+              setCalendarStatus(
+                updated.connected
+                  ? updated
+                  : {
+                      connected: true,
+                      status: 'connected',
+                      google_email: email,
+                    }
+              )
+              setOAuthError(null)
+            }
+          } catch {
+            if (isMounted) {
+              setCalendarStatus({
+                connected: true,
+                status: 'connected',
+                google_email: email,
+              })
+              setOAuthError(null)
+            }
+          }
+        } else {
+          // Verify if calendar is already connected before setting error
+          setTimeout(async () => {
+            if (!isMounted) return
+            const check = await getCalendarStatus(supabase).catch(() => null)
+            if (!check?.connected && !authError) {
+              setOAuthError('Google did not return access. Try Connect again.')
+            }
+          }, 1500)
+        }
+
+        // Clean query/hash from the URL after allowing GoTrue background flow to settle
+        setTimeout(() => {
+          if (typeof window !== 'undefined' && window.history.replaceState) {
+            const cleanUrl = window.location.pathname
+            window.history.replaceState({}, document.title, cleanUrl)
+          }
+        }, 1200)
+      }
+    }
+
+    handleAuthReturnAndStatus()
+
+    // Listen to onAuthStateChange to capture token when GoTrue completes background exchange
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (session?.provider_token) {
+        localStorage.setItem('google_calendar_access_token', session.provider_token)
+      }
+
+      if (session?.provider_refresh_token && session.user?.email) {
+        sessionStorage.setItem('pending_provider_refresh_token', session.provider_refresh_token)
+        try {
+          await saveCalendarConnection(
+            supabase,
+            session.provider_refresh_token,
+            session.user.email
+          )
+          const status = await getCalendarStatus(supabase)
+          if (isMounted) {
+            setCalendarStatus(
+              status.connected
+                ? status
+                : {
+                    connected: true,
+                    status: 'connected',
+                    google_email: session.user.email,
+                  }
+            )
+            setOAuthError(null)
+          }
+        } catch {
+          // ignore
+        }
+      }
+    })
+
+    return () => {
+      isMounted = false
+      subscription.unsubscribe()
+    }
+  }, [supabase])
+
+  const handleConnectCalendar = async () => {
+    setConnectingCalendar(true)
+    setOAuthError(null)
+    try {
+      const result = await linkGoogleCalendar(supabase)
+      if (result.error) {
+        // Fallback to signInWithOAuth directly
+        const oauthRes = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            scopes: 'https://www.googleapis.com/auth/calendar.events',
+            queryParams: {
+              access_type: 'offline',
+              prompt: 'consent',
+            },
+            redirectTo: window.location.href,
+          },
+        })
+        if (oauthRes.error) throw oauthRes.error
+        if (oauthRes.data?.url) {
+          window.location.href = oauthRes.data.url
+        }
+      } else if (result.data?.url) {
+        window.location.href = result.data.url
+      }
+    } catch (err: unknown) {
+      setConnectingCalendar(false)
+      showError(err, 'Connect Google Calendar')
+    }
+  }
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!subject.trim()) {
-      setFormError('Please enter a subject.')
+      setFormError({
+        title: 'Missing information',
+        message: 'Please enter a subject name.',
+        action: 'Fill in the subject field.',
+      })
       return
     }
 
     if (start >= end) {
-      setFormError('End time must be after start time.')
+      setFormError({
+        title: 'Invalid time range',
+        message: 'End time must be after start time.',
+        action: 'Adjust the start and end hours.',
+      })
       return
     }
 
@@ -65,22 +324,169 @@ export function ClassesView() {
     setFormError(null)
 
     try {
-      await addClass({
+      const newClass = await addClass({
         date,
         start,
         end,
         subject: subject.trim(),
         teacher: teacher.trim(),
+        sync_to_calendar: syncToCalendar,
       })
+
+      // Check calendar connection state
+      if (syncToCalendar) {
+        const isConnected =
+          calendarStatus.connected && calendarStatus.status !== 'needs_reconnect'
+
+        if (!isConnected) {
+          // Save class anyway and show notice
+          setCalendarNotice('Saved. Connect Google Calendar to sync it.')
+        } else {
+          // Connected: Call calendar-sync with action 'create'
+          const syncRes = await syncCalendarEvent(supabase, newClass.id, 'create')
+          if (syncRes.reconnectRequired) {
+            // Keep class saved, show Reconnect banner, don't show an error
+            setCalendarStatus((prev) => ({
+              ...prev,
+              status: 'needs_reconnect',
+            }))
+          } else if (syncRes.eventId) {
+            await updateClassCalendarEventId(supabase, newClass.id, syncRes.eventId)
+            refetch()
+          } else if (syncRes.error) {
+            showError(syncRes.error, 'Sync calendar event')
+          }
+        }
+      }
+
       setSubject('')
       setTeacher('')
+      setSyncToCalendar(true)
       setIsAddModalOpen(false)
     } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : 'Failed to add class')
+      setFormError(translateError(err, 'Add class'))
     } finally {
       setSubmitting(false)
     }
   }
+
+  const openEditModal = (c: ClassItem) => {
+    setEditingClass(c)
+    setEditDate(c.class_date)
+    setEditStart(c.start_time)
+    setEditEnd(c.end_time)
+    setEditSubject(c.subject)
+    setEditTeacher(c.teacher || '')
+    setEditStatus(c.status)
+    setEditSyncToCalendar(c.sync_to_calendar ?? true)
+    setEditFormError(null)
+  }
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingClass) return
+
+    if (!editSubject.trim()) {
+      setEditFormError({
+        title: 'Missing information',
+        message: 'Please enter a subject name.',
+        action: 'Fill in the subject field.',
+      })
+      return
+    }
+
+    if (editStart >= editEnd) {
+      setEditFormError({
+        title: 'Invalid time range',
+        message: 'End time must be after start time.',
+        action: 'Adjust the start and end hours.',
+      })
+      return
+    }
+
+    setEditSubmitting(true)
+    setEditFormError(null)
+
+    try {
+      await editClass({
+        id: editingClass.id,
+        date: editDate,
+        start: editStart,
+        end: editEnd,
+        subject: editSubject.trim(),
+        teacher: editTeacher.trim(),
+        sync_to_calendar: editSyncToCalendar,
+        calendar_event_id: editingClass.calendar_event_id,
+      })
+
+      // If class has a calendar event, call update
+      if (editingClass.calendar_event_id) {
+        const syncRes = await syncCalendarEvent(supabase, editingClass.id, 'update')
+        if (syncRes.reconnectRequired) {
+          // Keep class saved, show Reconnect banner, don't show an error
+          setCalendarStatus((prev) => ({
+            ...prev,
+            status: 'needs_reconnect',
+          }))
+        } else if (syncRes.error) {
+          showError(syncRes.error, 'Update calendar event')
+        }
+      } else if (
+        editSyncToCalendar &&
+        calendarStatus.connected &&
+        calendarStatus.status !== 'needs_reconnect'
+      ) {
+        // Sync newly requested
+        const syncRes = await syncCalendarEvent(supabase, editingClass.id, 'create')
+        if (syncRes.reconnectRequired) {
+          setCalendarStatus((prev) => ({
+            ...prev,
+            status: 'needs_reconnect',
+          }))
+        } else if (syncRes.eventId) {
+          await updateClassCalendarEventId(supabase, editingClass.id, syncRes.eventId)
+          refetch()
+        }
+      }
+
+      setEditingClass(null)
+    } catch (err: unknown) {
+      setEditFormError(translateError(err, 'Edit class'))
+    } finally {
+      setEditSubmitting(false)
+    }
+  }
+
+  const handleSetStatus = async (c: ClassItem, status: ClassStatus) => {
+    try {
+      await setStatus({ id: c.id, status })
+    } catch (err) {
+      showError(err, 'Update class status')
+    }
+  }
+
+  const handleDeleteClass = async (c: ClassItem) => {
+    try {
+      // Deleting a class with an event calls delete first, then deletes class
+      if (c.calendar_event_id) {
+        const syncRes = await syncCalendarEvent(supabase, c.id, 'delete')
+        if (syncRes.reconnectRequired) {
+          setCalendarStatus((prev) => ({
+            ...prev,
+            status: 'needs_reconnect',
+          }))
+        }
+      }
+      await deleteClass({ id: c.id })
+    } catch (err) {
+      showError(err, 'Delete class')
+    }
+  }
+
+  const filteredClasses =
+    statusFilter === 'All'
+      ? classes
+      : classes.filter((c) => c.status === statusFilter)
 
   const attendedHoursToday = classes
     .filter((c) => c.class_date === todayStr && c.status === 'Attended')
@@ -129,6 +535,137 @@ export function ClassesView() {
           </button>
         </div>
 
+        {/* 1. Google Calendar Connection Status Card */}
+        {calendarStatus.status === 'needs_reconnect' ? (
+          <div
+            role="alert"
+            className="rounded-2xl border-[1.2px] border-amber-500/30 border-l-4 border-l-amber-500 bg-amber-50/80 dark:bg-amber-950/20 backdrop-blur-xl p-4 sm:p-5 mb-6 transition-all shadow-sm"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="size-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="size-5" />
+                </div>
+                <div>
+                  <h4 className="font-semibold text-sm text-slate-900 dark:text-white">
+                    Google Calendar connection expired
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                    Your Google Calendar connection expired. Reconnect to keep syncing.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleConnectCalendar}
+                disabled={connectingCalendar}
+                className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-xl text-[13px] font-semibold bg-amber-500 hover:bg-amber-600 active:scale-95 text-white shadow-xs transition-all cursor-pointer shrink-0 self-start sm:self-auto"
+              >
+                {connectingCalendar ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    <span>Reconnecting...</span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="size-3.5" />
+                    <span>Reconnect</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        ) : calendarStatus.connected && calendarStatus.google_email ? (
+          <GlassCard className="p-4 sm:p-5 mb-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="size-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <CalendarCheck className="size-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-emerald-500 inline-block shrink-0" />
+                    <h3 className="text-[14px] font-semibold text-slate-900 dark:text-white">
+                      Connected as {calendarStatus.google_email}
+                    </h3>
+                  </div>
+                  <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Classes scheduled with Google Calendar sync will automatically reflect in your calendar.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </GlassCard>
+        ) : (
+          <GlassCard className="p-4 sm:p-5 mb-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="size-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                  <Calendar className="size-5" />
+                </div>
+                <div>
+                  <h3 className="text-[15px] font-semibold text-slate-900 dark:text-white">
+                    Google Calendar
+                  </h3>
+                  <p className="text-[13px] text-slate-600 dark:text-slate-400">
+                    Connect your calendar to automatically sync lecture times and study slots
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleConnectCalendar}
+                disabled={connectingCalendar}
+                className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-xl text-[13px] font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 shadow-xs transition-all cursor-pointer shrink-0 self-start sm:self-auto"
+              >
+                {connectingCalendar ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    <span>Connecting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Calendar className="size-3.5 text-blue-500" />
+                    <span>Connect Google Calendar</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </GlassCard>
+        )}
+
+        {/* Notices & Alerts */}
+        {calendarNotice && (
+          <div
+            role="status"
+            className="rounded-2xl border-[1.2px] border-blue-500/30 border-l-4 border-l-blue-500 bg-blue-50/80 dark:bg-blue-950/20 backdrop-blur-xl p-4 mb-4 flex items-center justify-between gap-3 animate-in fade-in"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Calendar className="size-4 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                {calendarNotice}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCalendarNotice(null)}
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        )}
+
+        {oAuthError && (
+          <ErrorMessage
+            title="Calendar Access"
+            message={oAuthError}
+            action="Try clicking 'Connect Google Calendar' again and grant calendar event permissions."
+            onDismiss={() => setOAuthError(null)}
+            className="mb-4"
+          />
+        )}
+
         {/* Filter Chips */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 mb-[24px] scrollbar-none">
           {['All', ...STATUS_OPTIONS].map((s) => {
@@ -172,6 +709,17 @@ export function ClassesView() {
           })}
         </div>
 
+        {/* Loading Failure */}
+        {isError && (
+          <ErrorMessage
+            title="Couldn't load classes"
+            message={translateError(error, 'Classes load').message}
+            action={translateError(error, 'Classes load').action}
+            onRetry={() => refetch()}
+            className="mb-6"
+          />
+        )}
+
         {/* Loading */}
         {isLoading && (
           <div className="space-y-3 animate-pulse">
@@ -207,7 +755,7 @@ export function ClassesView() {
                   <GraduationCap className="size-6" />
                 </div>
                 <p className="text-[15px] font-semibold text-slate-600 dark:text-slate-400">
-                  No classes match this filter.
+                  Nothing here yet
                 </p>
                 <p className="text-[14px] text-slate-400 max-w-sm mx-auto">
                   Add your coaching or lecture schedule above to keep your daily
@@ -229,6 +777,17 @@ export function ClassesView() {
                         <span className="text-[14px] font-medium text-slate-400 tabular-nums">
                           ({c.hours.toFixed(1)} h)
                         </span>
+
+                        {/* 8. Small calendar icon on classes that have a calendar event */}
+                        {Boolean(c.calendar_event_id) && (
+                          <span
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"
+                            title="Synced to Google Calendar"
+                          >
+                            <Calendar className="size-3" />
+                            <span>Calendar</span>
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-3 text-[14px] text-slate-500 dark:text-slate-400 flex-wrap">
@@ -251,14 +810,11 @@ export function ClassesView() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0 self-end sm:self-auto">
+                    <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
                       <select
                         value={c.status}
                         onChange={(e) =>
-                          setStatus({
-                            id: c.id,
-                            status: e.target.value as ClassStatus,
-                          })
+                          handleSetStatus(c, e.target.value as ClassStatus)
                         }
                         className="text-[13px] font-semibold rounded-xl px-3 py-1.5 border border-black/10 dark:border-white/10 bg-white/70 dark:bg-slate-900/60 text-slate-800 dark:text-slate-200 cursor-pointer shadow-xs focus:outline-none"
                       >
@@ -269,10 +825,21 @@ export function ClassesView() {
                         ))}
                       </select>
 
+                      {/* Edit button */}
                       <button
                         type="button"
-                        onClick={() => deleteClass({ id: c.id })}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors"
+                        onClick={() => openEditModal(c)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                        title="Edit class"
+                      >
+                        <Pencil className="size-4" />
+                      </button>
+
+                      {/* Delete button */}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteClass(c)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
                         title="Delete class"
                       >
                         <Trash2 className="size-4" />
@@ -378,10 +945,42 @@ export function ClassesView() {
                     />
                   </div>
 
+                  {/* 4. Add to Google Calendar Toggle (on by default) */}
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="size-4 text-blue-500" />
+                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                          Add to Google Calendar
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Sync lecture event to your primary Google Calendar
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={syncToCalendar}
+                      onClick={() => setSyncToCalendar(!syncToCalendar)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                        syncToCalendar ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block size-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
+                          syncToCalendar ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
                   {formError && (
-                    <p className="text-xs text-red-600 dark:text-red-400 font-semibold">
-                      {formError}
-                    </p>
+                    <ErrorMessage
+                      title={formError.title}
+                      message={formError.message}
+                      action={formError.action}
+                    />
                   )}
 
                   <div className="pt-3 flex items-center justify-end gap-3">
@@ -389,14 +988,14 @@ export function ClassesView() {
                       type="button"
                       onClick={() => setIsAddModalOpen(false)}
                       disabled={submitting}
-                      className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-black/5"
+                      className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-black/5 cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={submitting || !subject.trim()}
-                      className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold shadow-md hover:opacity-90 active:scale-95 disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold shadow-md hover:opacity-90 active:scale-95 disabled:opacity-50 cursor-pointer"
                       style={{
                         backgroundColor: currentAccentColor,
                         color: currentAccentForeground,
@@ -412,6 +1011,189 @@ export function ClassesView() {
                           <Plus className="size-4" />
                           <span>Add Class</span>
                         </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              </GlassCard>
+            </div>
+          </div>
+        )}
+
+        {/* Edit Class Modal */}
+        {editingClass && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
+            <div
+              className="absolute inset-0"
+              onClick={() => setEditingClass(null)}
+            />
+            <div className="relative w-full max-w-lg z-10">
+              <GlassCard className="p-6 sm:p-8 shadow-2xl border-white/20 dark:border-white/10">
+                <div className="flex items-center justify-between pb-4 mb-5 border-b border-black/5 dark:border-white/10">
+                  <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.01em] text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>Edit class</span>
+                    <Pencil
+                      className="size-4"
+                      style={{ color: currentAccentColor }}
+                    />
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setEditingClass(null)}
+                    className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  >
+                    <X className="size-5" />
+                  </button>
+                </div>
+
+                <form onSubmit={handleEditSubmit} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
+                      Date
+                    </label>
+                    <Input
+                      type="date"
+                      value={editDate}
+                      onChange={(e) => setEditDate(e.target.value)}
+                      disabled={editSubmitting}
+                      className="h-10 text-sm font-normal"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
+                        Start Time
+                      </label>
+                      <Input
+                        type="time"
+                        value={editStart}
+                        onChange={(e) => setEditStart(e.target.value)}
+                        disabled={editSubmitting}
+                        className="h-10 text-sm font-normal"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
+                        End Time
+                      </label>
+                      <Input
+                        type="time"
+                        value={editEnd}
+                        onChange={(e) => setEditEnd(e.target.value)}
+                        disabled={editSubmitting}
+                        className="h-10 text-sm font-normal"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
+                      Subject
+                    </label>
+                    <Input
+                      value={editSubject}
+                      onChange={(e) => setEditSubject(e.target.value)}
+                      placeholder="e.g. Indian Polity, Geography, Ethics"
+                      disabled={editSubmitting}
+                      className="h-10 text-sm font-normal"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
+                      Teacher (optional)
+                    </label>
+                    <Input
+                      value={editTeacher}
+                      onChange={(e) => setEditTeacher(e.target.value)}
+                      placeholder="e.g. Dr. Sharma, Prof. Rao"
+                      disabled={editSubmitting}
+                      className="h-10 text-sm"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
+                      Status
+                    </label>
+                    <select
+                      value={editStatus}
+                      onChange={(e) => setEditStatus(e.target.value as ClassStatus)}
+                      disabled={editSubmitting}
+                      className="w-full text-sm font-normal rounded-xl px-3 py-2 border border-black/10 dark:border-white/10 bg-white/70 dark:bg-slate-900/60 text-slate-800 dark:text-slate-200 cursor-pointer shadow-xs focus:outline-none"
+                    >
+                      {STATUS_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Sync to Calendar Toggle */}
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="size-4 text-blue-500" />
+                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                          Add to Google Calendar
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Keep updated in your Google Calendar
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={editSyncToCalendar}
+                      onClick={() => setEditSyncToCalendar(!editSyncToCalendar)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                        editSyncToCalendar ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block size-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
+                          editSyncToCalendar ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {editFormError && (
+                    <ErrorMessage
+                      title={editFormError.title}
+                      message={editFormError.message}
+                      action={editFormError.action}
+                    />
+                  )}
+
+                  <div className="pt-3 flex items-center justify-end gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setEditingClass(null)}
+                      disabled={editSubmitting}
+                      className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-black/5 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={editSubmitting || !editSubject.trim()}
+                      className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold shadow-md hover:opacity-90 active:scale-95 disabled:opacity-50 cursor-pointer"
+                      style={{
+                        backgroundColor: currentAccentColor,
+                        color: currentAccentForeground,
+                      }}
+                    >
+                      {editSubmitting ? (
+                        <>
+                          <Loader2 className="size-4 animate-spin" />
+                          <span>Saving...</span>
+                        </>
+                      ) : (
+                        <span>Save Changes</span>
                       )}
                     </button>
                   </div>

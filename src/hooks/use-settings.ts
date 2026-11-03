@@ -61,7 +61,7 @@ export function useSettingsData() {
         pts_revision_gaps: ptsGapsToSave,
       })
 
-      if (error) throw new Error(error.message)
+      if (error) throw error
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['settings'] })

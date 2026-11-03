@@ -1,0 +1,850 @@
+[
+  {
+    "paper": "Prelims GS1",
+    "subject": "Current Events",
+    "topic": "Current events of national and international importance",
+    "subtopics": [
+      "National schemes, policies, and legislation",
+      "International summits, treaties, and geopolitical developments",
+      "Economic surveys, budget highlights, and indices",
+      "Recent scientific, space, and defence developments",
+      "Environmental conventions, species in news, andprotected areas",
+      "Awards, sports, and cultural events of significance"
+    ]
+  },
+  {
+    "paper": "Prelims GS1",
+    "subject": "History of India",
+    "topic": "Ancient India",
+    "subtopics": [
+      "Prehistoric cultures in India (Palaeolithic, Mesolithic, Neolithic, Chalcolithic)",
+      "Indus Valley Civilization (Town planning, economy, society, decline)",
+      "Vedic Society (Rig Vedic and Later Vedic phases)",
+      "Pre-Mauryan Period (Mahajanapadas, rise of Magadha, Buddhism, Jainism)",
+      "The Mauryan Empire (Administration, Ashoka's Dhamma, inscriptions, art)",
+      "Post-Mauryan India (Indo-Greeks, Shakas, Kushanas, Satavahanas, Sangam Age)",
+      "Imperial Guptas and Harshavardhana (Polity, economy, golden age of art and literature)",
+      "Southern Dynasties (Pallavas, Chalukyas, Rashtrakutas, Cholas, Pandyas)"
+    ]
+  },
+  {
+    "paper": "Prelims GS1",
+    "subject": "History of India",
+    "topic": "Medieval India",
+    "subtopics": [
+      "Early Medieval India (Tripartite struggle, Rajputs, Chola administration)",
+      "Delhi Sultanate (Slave, Khilji, Tughlaq, Sayyid, Lodi dynasties)",
+      "Vijayanagara and Bahmani Kingdoms",
+      "Bhakti and Sufi Movements",
+      "Mughal Empire (Babur, Humayun, Sher Shah Suri, Akbar, Jahangir, Shah Jahan, Aurangzeb)",
+      "Mughal Administration, Mansabdari, Jagirdari, Art, and Architecture",
+      "Rise of the Marathas under Shivaji and the Peshwas"
+    ]
+  },
+  {
+    "paper": "Prelims GS1",
+    "subject": "History of India",
+    "topic": "Indian National Movement",
+    "subtopics": [
+      "Advent of Europeans and British conquest of India",
+      "British administrative and economic policies (Land revenue systems, drain of wealth)",
+      "Socio-religious reform movements in the 19th century",
+      "Revolt of 1857 and its consequences",
+      "Rise of Indian National Congress (Moderate and Extremist phases)",
+      "Swadeshi Movement, Home Rule League, and Revolutionary Nationalism",
+      "Gandhian Era (Non-Cooperation, Civil Disobedience, Quit India Movement)",
+      "Constitutional developments, Peasant and Tribal movements, Partition and Independence"
+    ]
+  },
+  {
+    "paper": "Prelims GS1",
+    "subject": "Geography",
+    "topic": "Indian and World Geography",
+    "subtopics": [
+      "Physical Geography (Geomorphology, Climatology, Oceanography, Biogeography)",
+      "Physical Geography of India (Physiography, Drainage system, Monsoon, Soils, Natural Vegetation)",
+      "Social and Human Geography (Demography, Census, Urbanization, Migration, Settlements)",
+      "Economic Geography (Agriculture, Mineral and Energy resources, Industries, Transport)",
+      "World Map and Locations in news"
+    ]
+  },
+  {
+    "paper": "Prelims GS1",
+    "subject": "Polity and Governance",
+    "topic": "Indian Polity and Governance",
+    "subtopics": [
+      "Constitution of India (Historical background, Preamble, Fundamental Rights, DPSP, Fundamental Duties)",
+      "Political System (Parliamentary system, Federalism, Centre-State relations)",
+      "Union and State Executive, Legislature, and Judiciary",
+      "Panchayati Raj and Urban Local Governments (73rd and 74th Amendments)",
+      "Constitutional and Non-Constitutional Bodies",
+      "Public Policy and Rights Issues"
+    ]
+  },
+  {
+    "paper": "Prelims GS1",
+    "subject": "Economy",
+    "topic": "Economic and Social Development",
+    "subtopics": [
+      "Sustainable Development and Inclusive Growth",
+      "National Income, Fiscal Policy, Budgeting, and Taxation",
+      "Monetary Policy, Banking, Inflation, and Financial Markets",
+      "Balance of Payments, Foreign Trade, and International Economic Institutions",
+      "Poverty, Demographics, and Employment",
+      "Social Sector Initiatives (Education, Health, Financial Inclusion, Welfare Schemes)"
+    ]
+  },
+  {
+    "paper": "Prelims GS1",
+    "subject": "Environment",
+    "topic": "Environmental Ecology, Biodiversity and Climate Change",
+    "subtopics": [
+      "Basic concepts of Ecology, Ecosystems, and Biogeochemical cycles",
+      "Biodiversity conservation (In-situ and Ex-situ, Protected Area Network, IUCN Red List)",
+      "Environmental Pollution, Waste Management, and Degradation",
+      "Climate Change, Global Warming, Ozone Depletion, and Mitigation Strategies",
+      "Environmental Laws, Regulatory Bodies, and International Conventions (UNFCCC, CBD, Ramsar, CITES)"
+    ]
+  },
+  {
+    "paper": "Prelims GS1",
+    "subject": "General Science",
+    "topic": "General Science and Technology",
+    "subtopics": [
+      "Physics (Basic mechanics, optics, electromagnetism, nuclear physics in everyday life)",
+      "Chemistry (Atomic structure, states of matter, chemicals in everyday life, environmental chemistry)",
+      "Biology (Cell biology, human physiology, genetics, nutrition, human diseases and immunity)",
+      "Emerging Technologies (Biotechnology, Space, Defence, IT, AI, Robotics, Nanotechnology)"
+    ]
+  },
+  {
+    "paper": "Prelims GS2 (CSAT)",
+    "subject": "Aptitude",
+    "topic": "Civil Services Aptitude Test (Qualifying - 33%)",
+    "subtopics": [
+      "Comprehension",
+      "Interpersonal skills including communication skills",
+      "Logical reasoning and analytical ability",
+      "Decision-making and problem-solving",
+      "General mental ability",
+      "Basic numeracy (numbers and their relations, orders of magnitude, etc. - Class X level)",
+      "Data interpretation (charts, graphs, tables, data sufficiency etc. - Class X level)"
+    ]
+  },
+  {
+    "paper": "GS1",
+    "subject": "Indian Culture",
+    "topic": "Salient aspects of Art Forms, Literature and Architecture from ancient to modern times",
+    "subtopics": [
+      "Indian Architecture (Harappan, Mauryan, Post-Mauryan, Gupta, Temple Architecture: Nagara, Dravida, Vesara)",
+      "Indo-Islamic, Medieval, and Modern Colonial Architecture",
+      "Sculptures (Harappan, Mauryan, Gandhara, Mathura, Amaravati, Gupta, Chola bronzes)",
+      "Indian Paintings (Prehistoric rock art, Mural traditions, Miniature paintings: Pala, Apabhramsa, Mughal, Rajput, Pahari, Deccani, Folk paintings)",
+      "Pottery Traditions (OCP, BRW, PGW, NBPW)",
+      "Performing Arts: Classical and Folk Dances of India",
+      "Performing Arts: Hindustani and Carnatic Classical Music, Folk Music, and Musical Instruments",
+      "Indian Theatre, Puppetry, and Martial Arts",
+      "Languages and Literature (Vedic, Sanskrit, Pali, Prakrit, Sangam, Classical languages, Medieval Persian/Urdu, Regional and Modern literature)",
+      "Religions, Philosophies (Six Schools of Orthodox Philosophy, Heterodox schools), and Bhakti-Sufi traditions",
+      "UNESCO World Heritage Sites, Intangible Cultural Heritage, and Cultural Institutions in India"
+    ]
+  },
+  {
+    "paper": "GS1",
+    "subject": "Modern History",
+    "topic": "Modern Indian history from about the middle of the eighteenth century until the present - significant events, personalities, issues",
+    "subtopics": [
+      "Decline of the Mughal Empire and rise of regional powers in the 18th century",
+      "British conquest of India (Carnatic Wars, Plassey, Buxar, Anglo-Mysore, Anglo-Maratha, Anglo-Sikh wars)",
+      "British Colonial Rule: Administrative structure, Civil Services, Police, Judiciary, and Army",
+      "British Economic Policies: Land revenue settlements (Permanent, Ryotwari, Mahalwari), Commercialization of agriculture, Deindustrialization",
+      "Socio-Religious Reform Movements (Brahmo Samaj, Arya Samaj, Ramakrishna Mission, Aligarh Movement, Satya Shodhak Samaj, etc.)",
+      "Revolt of 1857: Causes, nature, leaders, suppression, and consequences",
+      "Development of Education and Press under British Rule",
+      "Civil, Tribal, and Peasant Rebellions in the 18th, 19th, and 20th centuries"
+    ]
+  },
+  {
+    "paper": "GS1",
+    "subject": "Modern History",
+    "topic": "The Freedom Struggle - its various stages and important contributors/contributions from different parts of the country",
+    "subtopics": [
+      "Early Nationalism and formation of the Indian National Congress (1885–1905)",
+      "Partition of Bengal, Swadeshi and Boycott Movement (1905–1908)",
+      "Revolutionary Nationalism (Phase I and Phase II - HSRA, Ghadar, Chittagong Armoury Raid)",
+      "Home Rule League Movement and Lucknow Pact (1916)",
+      "Emergence of Mahatma Gandhi (Champaran, Kheda, Ahmedabad Mill Strike, Rowlatt Satyagraha)",
+      "Khilafat and Non-Cooperation Movement (1919–1922)",
+      "Swarajists, Simon Commission, Nehru Report, and Lahore Session (Purna Swaraj)",
+      "Civil Disobedience Movement, Dandi March, Round Table Conferences, and Poona Pact",
+      "Government of India Acts (1909, 1919, 1935) and Congress Ministries",
+      "World War II, August Offer, Individual Satyagraha, Cripps Mission, and Quit India Movement (1942)",
+      "Subhas Chandra Bose and Indian National Army (INA)",
+      "Post-War National Upsurge, RIN Mutiny, Wavell Plan, Cabinet Mission, Mountbatten Plan, and Independence",
+      "Role of Women, Working Class, Left movements, and Princely States in the Freedom Struggle"
+    ]
+  },
+  {
+    "paper": "GS1",
+    "subject": "Post Independence India",
+    "topic": "Post-independence consolidation and reorganization within the country",
+    "subtopics": [
+      "Challenges of Partition: Rehabilitation of refugees and communal riots",
+      "Integration of Princely States (Role of Sardar Patel, Hyderabad, Junagadh, Jammu & Kashmir)",
+      "Integration of French and Portuguese territories and Sikkim",
+      "Linguistic Reorganization of States (Dhar Commission, JVP Committee, Fazl Ali Commission, States Reorganisation Act 1956)",
+      "Official Language Controversy and Language Policy",
+      "Tribal Integration and Policy Consolidation (Panchsheel for Tribals, 5th and 6th Schedules)",
+      "Regional Aspirations, Insurgencies in North-East, Punjab crisis, and National Integration",
+      "Economic Consolidation: Planned Economy, Five-Year Plans, Land Reforms, Bhoodan/Gramdan, Green and White Revolutions",
+      "Evolution of India's Foreign Policy (Non-Alignment, Panchsheel, 1962, 1965, and 1971 Wars)"
+    ]
+  },
+  {
+    "paper": "GS1",
+    "subject": "World History",
+    "topic": "History of the world will include events from 18th century such as industrial revolution, world wars, redrawal of national boundaries, colonization, decolonization, political philosophies like communism, capitalism, socialism etc.— their forms and effect on the society",
+    "subtopics": [
+      "Industrial Revolution in Britain and its spread to Europe, USA, Russia, and Japan",
+      "American Revolution (1776), American Civil War, and Emergence of the USA",
+      "French Revolution (1789), Napoleonic Era, and rise of modern nationalism",
+      "Nationalism in Europe: Unification of Italy and Unification of Germany",
+      "Colonialism and Imperialism in Asia and Africa (Scramble for Africa, Opium Wars, Meiji Restoration)",
+      "World War I: Causes, course, peace treaties (Treaty of Versailles), League of Nations, and redrawal of boundaries",
+      "Russian Revolution (1917) and rise of the USSR",
+      "Inter-War Years: The Great Depression (1929), Rise of Fascism in Italy and Nazism in Germany",
+      "World War II: Causes, course, aftermath, and establishment of the United Nations",
+      "Decolonization in Asia (Indonesia, Vietnam, Malaya) and Africa, Apartheid in South Africa",
+      "Cold War: Bipolar world, NATO vs Warsaw Pact, Korean War, Vietnam War, Cuban Missile Crisis, Middle East conflicts",
+      "Disintegration of the Soviet Union (1991), Unification of Germany, and Post-Cold War world",
+      "Political Philosophies: Capitalism, Socialism, Communism, Colonialism, and Imperialism — forms and societal impacts"
+    ]
+  },
+  {
+    "paper": "GS1",
+    "subject": "Indian Society",
+    "topic": "Salient features of Indian Society, Diversity of India",
+    "subtopics": [
+      "Salient features of Indian society: Caste system, Joint family, Kinship, Marriage, Continuity and change",
+      "Diversity of India: Linguistic, religious, racial, ethnic, and regional diversities",
+      "Unity in Diversity: Challenges and mechanisms of reconciliation",
+      "Changing dynamics of caste and family structure in contemporary India"
+    ]
+  },
+  {
+    "paper": "GS1",
+    "subject": "Indian Society",
+    "topic": "Role of women and women’s organization, population and associated issues, poverty and developmental issues, urbanization, their problems and their remedies",
+    "subtopics": [
+      "Status and role of women in Indian society across history and contemporary spheres",
+      "Women's organizations, Self-Help Groups (SHGs), and feminist movements in India",
+      "Population and associated issues: Demographic dividend, aging population, declining fertility, skewed sex ratio, migration, and population policies",
+      "Poverty and developmental issues: Causes, multidimensional poverty, inequality, displacement, and social exclusion",
+      "Urbanization in India: Trends, patterns, rural-urban migration, smart cities, urban slums, solid waste, water crisis, and urban transport remedies"
+    ]
+  },
+  {
+    "paper": "GS1",
+    "subject": "Indian Society",
+    "topic": "Effects of globalization on Indian society",
+    "subtopics": [
+      "Impact of globalization on family, marriage, caste, and youth",
+      "Impact of globalization on women, informal labour, tribals, and agrarian society",
+      "Cultural homogenization, glocalization, and revival of local identities"
+    ]
+  },
+  {
+    "paper": "GS1",
+    "subject": "Indian Society",
+    "topic": "Social empowerment, communalism, regionalism & secularism",
+    "subtopics": [
+      "Social empowerment of Scheduled Castes, Scheduled Tribes, OBCs, Minorities, Women, and Persons with Disabilities",
+      "Communalism: Concept, historical roots, contemporary manifestations, and remedies",
+      "Regionalism: Concept, types (Sons of the soil, linguistic, inter-state disputes, demand for autonomy), and impact on national integration",
+      "Secularism: Indian model vs Western model of secularism, constitutional provisions, and contemporary challenges"
+    ]
+  },
+  {
+    "paper": "GS1",
+    "subject": "Geography",
+    "topic": "Salient features of world’s physical geography",
+    "subtopics": [
+      "Geomorphology: Interior of the Earth, Continental Drift, Plate Tectonics, Endogenic and Exogenic forces, Landforms and their evolution",
+      "Climatology: Structure and composition of atmosphere, Heat budget, Atmospheric circulation, Monsoons, Jet streams, Air masses, Fronts, World climatic types",
+      "Oceanography: Ocean floor relief, Temperature and Salinity distribution, Ocean currents (AMOC, ENSO, IOD), Waves, Tides, Coral reefs",
+      "Biogeography: Soil formation, Soil profile, Classification and erosion; Natural vegetation and World Biomes",
+      "Physical Geography of India: Physiographic divisions, Himalayan and Peninsular drainage systems, Indian Monsoon, Indian Soils, and Forests"
+    ]
+  },
+  {
+    "paper": "GS1",
+    "subject": "Geography",
+    "topic": "Distribution of key natural resources across the world (including South Asia and the Indian sub-continent); factors responsible for the location of primary, secondary, and tertiary sector industries in various parts of the world (including India)",
+    "subtopics": [
+      "Distribution of Land, Water, Soil, and Forest resources across the world and India",
+      "Distribution of Mineral resources: Ferrous, Non-ferrous, Precious, and Critical/Rare Earth Minerals",
+      "Distribution of Energy resources: Coal, Petroleum, Natural Gas, Shale Gas, Nuclear (Uranium/Thorium), and Renewable Energy (Solar, Wind, Hydro, Geothermal, Green Hydrogen)",
+      "Marine and Ocean floor resources (Polymetallic nodules, EEZ, UNCLOS)",
+      "Location factors of Primary sector industries (Agriculture, Fishing, Forestry, Mining, Dairy)",
+      "Location factors of Secondary sector industries (Iron & Steel, Textiles, Automobiles, Chemicals, Pharmaceuticals, Semiconductors, Food Processing, Petrochemicals)",
+      "Location factors of Tertiary and Quaternary sector industries (IT, ITES, Banking, Tourism, Knowledge-based industries) and Industrial Corridors"
+    ]
+  },
+  {
+    "paper": "GS1",
+    "subject": "Geography",
+    "topic": "Important Geophysical phenomena such as earthquakes, Tsunami, Volcanic activity, cyclone etc., geographical features and their location-changes in critical geographical features (including water-bodies and ice-caps) and in flora and fauna and the effects of such changes",
+    "subtopics": [
+      "Earthquakes: Causes, seismic waves, shadow zones, global and Indian distribution",
+      "Tsunamis: Mechanism, propagation, early warning systems, and impacts",
+      "Volcanic activity: Types of volcanoes, intrusive and extrusive landforms, Pacific Ring of Fire, hotspots",
+      "Cyclones: Tropical and Temperate cyclones, conditions of formation, naming, Bay of Bengal vs Arabian Sea cyclones",
+      "Other geophysical phenomena: Landslides, Avalanches, Cloudbursts, Glacial Lake Outburst Floods (GLOFs), Heatwaves, Polar Vortex",
+      "Changes in critical geographical features: Melting of cryosphere (Arctic, Antarctic, Himalayan glaciers), sea-level rise, shrinking lakes/water-bodies, desertification",
+      "Impact of geographical and climatic changes on flora, fauna, coral bleaching, and human settlements"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Polity",
+    "topic": "Indian Constitution—historical underpinnings, evolution, features, amendments, significant provisions and basic structure",
+    "subtopics": [
+      "Historical underpinnings: Regulating Act 1773 to Indian Independence Act 1947",
+      "Making of the Constitution and Constituent Assembly debates",
+      "Salient features of the Indian Constitution, Preamble, Union and its Territory, Citizenship",
+      "Fundamental Rights (Part III), Directive Principles of State Policy (Part IV), and Fundamental Duties (Part IVA)",
+      "Amendment of the Constitution (Article 368) and Major Constitutional Amendments",
+      "Doctrine of Basic Structure: Evolution from Shankari Prasad to Kesavananda Bharati and subsequent landmark judgments",
+      "Significant constitutional provisions: Emergency provisions, Official Language, Special provisions for certain classes and states, Co-operative societies"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Polity",
+    "topic": "Functions and responsibilities of the Union and the States, issues and challenges pertaining to the federal structure, devolution of powers and finances up to local levels and challenges therein",
+    "subtopics": [
+      "Nature of Indian Federalism: Cooperative, Competitive, and Asymmetric Federalism",
+      "Legislative, Administrative, and Financial relations between the Union and the States (7th Schedule)",
+      "Issues and challenges in Federal structure: Role of Governor, Article 356, Inter-State River Water Disputes, Inter-State Border Disputes",
+      "Institutional mechanisms for Federalism: Inter-State Council, Zonal Councils, NITI Aayog, GST Council",
+      "Finance Commission: Terms of reference, horizontal and vertical devolution, cesses and surcharges, fiscal federalism challenges",
+      "Local Government (73rd and 74th Constitutional Amendments): Panchayati Raj Institutions (PRIs) and Urban Local Bodies (ULBs)",
+      "Challenges in devolution of 3Fs (Funds, Functions, Functionaries), State Finance Commissions, State Election Commissions, PESA Act, 5th and 6th Schedules"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Polity",
+    "topic": "Separation of powers between various organs dispute redressal mechanisms and institutions",
+    "subtopics": [
+      "Doctrine of Separation of Powers and system of Checks and Balances in India",
+      "Friction and harmony between Legislature, Executive, and Judiciary (Judicial Review, Judicial Activism, Judicial Overreach)",
+      "Dispute Redressal Mechanisms: Tribunals (Articles 323A and 323B), NCLT, NGT, Armed Forces Tribunal",
+      "Alternative Dispute Resolution (ADR): Arbitration, Conciliation, Mediation Act, Lok Adalats, Gram Nyalayas, Family Courts, Commercial Courts"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Polity",
+    "topic": "Comparison of the Indian constitutional scheme with that of other countries",
+    "subtopics": [
+      "Comparison with UK (Parliamentary sovereignty vs Constitutional supremacy, Cabinet system, Rule of Law)",
+      "Comparison with USA (Presidential vs Parliamentary, Federalism, Bill of Rights, Due Process vs Procedure Established by Law, Judicial Review)",
+      "Comparison with France (Semi-presidential system, Laïcité vs Indian Secularism, Administrative Courts)",
+      "Comparison with Canada, Australia, Germany, Japan, South Africa, and neighboring countries"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Polity",
+    "topic": "Parliament and State legislatures—structure, functioning, conduct of business, powers & privileges and issues arising out of these",
+    "subtopics": [
+      "Composition, structure, and organization of Parliament (Lok Sabha and Rajya Sabha) and State Legislatures (Vidhan Sabha and Vidhan Parishad)",
+      "Presiding Officers: Speaker, Deputy Speaker, Chairman, and their impartiality",
+      "Conduct of Business: Legislative procedure, Money Bills, Financial Bills, Budgetary process, Joint Sittings, Ordinance-making power",
+      "Parliamentary Committees: Standing Committees, Ad-hoc Committees, Financial Committees (PAC, Estimates, COPU) and their role in oversight",
+      "Powers, Privileges, and Immunities of Parliament and State Legislatures and their members",
+      "Anti-Defection Law (Tenth Schedule): Provisions, judicial interpretations, and reforms",
+      "Issues in legislative functioning: Declining productivity, disruptions, bypassing committees, delegated legislation, Women's Reservation Act"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Polity",
+    "topic": "Structure, organization and functioning of the Executive and the Judiciary—Ministries and Departments of the Government; pressure groups and formal/informal associations and their role in the Polity",
+    "subtopics": [
+      "Union Executive: President, Vice-President, Prime Minister, Council of Ministers, Cabinet Secretariat, PMO",
+      "State Executive: Governor, Chief Minister, State Council of Ministers",
+      "Functioning of Ministries and Departments of the Government",
+      "Structure and Organization of Judiciary: Supreme Court, High Courts, and Subordinate Courts",
+      "Judicial Appointments (Collegium system), Judicial Accountability, Pendency of cases, e-Courts, Public Interest Litigation (PIL)",
+      "Pressure Groups and Formal/Informal Associations: Business associations, Trade unions, Agrarian groups, Student/Enviornmental groups, and their methods of lobbying"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Polity",
+    "topic": "Salient features of the Representation of People’s Act",
+    "subtopics": [
+      "Representation of the People Act, 1950 (Allocation of seats, delimitation of constituencies, voter registration)",
+      "Representation of the People Act, 1951 (Qualifications and disqualifications of MPs/MLAs, conduct of elections, corrupt practices, registration of political parties)",
+      "Electoral Reforms: Criminalization of politics, Campaign finance (Electoral Bonds judgment, state funding), Model Code of Conduct, EVMs/VVPAT, Simultaneous Elections (One Nation One Election)"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Polity",
+    "topic": "Appointment to various Constitutional posts, powers, functions and responsibilities of various Constitutional Bodies",
+    "subtopics": [
+      "Election Commission of India (ECI)",
+      "Comptroller and Auditor General of India (CAG)",
+      "Union Public Service Commission (UPSC) and State Public Service Commissions (SPSCs)",
+      "Finance Commission",
+      "Goods and Services Tax (GST) Council",
+      "National Commissions for SCs (NCSC), STs (NCST), and Backward Classes (NCBC)",
+      "Special Officer for Linguistic Minorities",
+      "Attorney General of India and Advocate General of the State"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Polity",
+    "topic": "Statutory, regulatory and various quasi-judicial bodies",
+    "subtopics": [
+      "Statutory Bodies: NHRC, SHRC, CIC, SIC, CVC, Lokpal and Lokayuktas, National Commissions for Women, Minorities, and Protection of Child Rights",
+      "Investigative and Executive Bodies: NITI Aayog, CBI, NIA, Enforcement Directorate (ED), Law Commission of India",
+      "Regulatory Bodies: RBI, SEBI, IRDAI, PFRDA, TRAI, Competition Commission of India (CCI), FSSAI, NMC",
+      "Quasi-Judicial Bodies: National Green Tribunal (NGT), CAT, SAT, NCLAT, Consumer Disputes Redressal Commissions"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Governance",
+    "topic": "Government policies and interventions for development in various sectors and issues arising out of their design and implementation",
+    "subtopics": [
+      "Formulation, design, and implementation of public policies in India",
+      "Challenges in policy implementation: Leakages, exclusion/inclusion errors, institutional bottlenecks, lack of coordination",
+      "Direct Benefit Transfer (DBT), JAM Trinity, Digital Public Infrastructure (DPI), and outcome-based monitoring",
+      "Regulatory impact assessment and social audits"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Governance",
+    "topic": "Development processes and the development industry — the role of NGOs, SHGs, various groups and associations, donors, charities, institutional and other stakeholders",
+    "subtopics": [
+      "Role of Civil Society and Non-Governmental Organizations (NGOs) in development, service delivery, and advocacy",
+      "Regulation of NGOs and Foreign Contribution (Regulation) Act (FCRA) issues",
+      "Self-Help Groups (SHGs): Microfinance, DAY-NRLM, Lakhpati Didi, and women-led rural development",
+      "Role of Cooperatives, Philanthropy, Corporate Social Responsibility (CSR), and International Donors"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Governance",
+    "topic": "Important aspects of governance, transparency and accountability, e-governance- applications, models, successes, limitations, and potential; citizens charters, transparency & accountability and institutional and other measures",
+    "subtopics": [
+      "Concept and dimensions of Good Governance and Citizen-Centric Administration",
+      "Transparency and Accountability mechanisms: Right to Information (RTI) Act, Whistle Blowers Protection Act, Social Audit, Prevention of Corruption Act",
+      "Citizen's Charters: Principles, Sevottam Model, CPGRAMS, Right to Public Services legislation, limitations and reforms",
+      "e-Governance: Models (G2C, G2B, G2G, G2E), Digital India, India Stack, UMANG, DigiLocker, AI in governance, digital divide, and data privacy (DPDP Act)"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Governance",
+    "topic": "Role of civil services in a democracy",
+    "subtopics": [
+      "Evolution and constitutional status of Civil Services in India (All India Services and Central/State Services)",
+      "Role of civil servants in policy formulation, implementation, and maintaining democratic stability",
+      "Generalist vs Specialist debate, Lateral Entry, and Domain specialization",
+      "Civil Services Reforms: Mission Karmayogi, performance appraisal, accountability vs protection (Article 311), political neutrality, and security of tenure"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Social Justice",
+    "topic": "Welfare schemes for vulnerable sections of the population by the Centre and States and the performance of these schemes; mechanisms, laws, institutions and Bodies constituted for the protection and betterment of these vulnerable sections",
+    "subtopics": [
+      "Welfare schemes, laws, and bodies for Women (Maternity benefits, POSH Act, Domestic Violence Act, Beti Bachao Beti Padhao, Mission Shakti)",
+      "Welfare schemes, laws, and bodies for Children (POCSO Act, Juvenile Justice Act, Child Labour Act, Mission Vatsalya)",
+      "Welfare schemes, laws, and bodies for SCs and STs (POA Act, Forest Rights Act, PM-JANMAN, Vanbandhu Kalyan, Eklavya Model Schools)",
+      "Welfare schemes, laws, and bodies for OBCs, Minorities, Senior Citizens, Persons with Disabilities (RPwD Act, Sugamya Bharat), and Transgender Persons"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Social Justice",
+    "topic": "Issues relating to development and management of Social Sector/Services relating to Health, Education, Human Resources",
+    "subtopics": [
+      "Health Sector: National Health Policy, Ayushman Bharat (PM-JAY, Health & Wellness Centres, ABDM), Primary/Secondary/Tertiary healthcare challenges, Out-of-pocket expenditure, Mental health, Pharmaceutical regulation",
+      "Education Sector: National Education Policy (NEP 2020), Early Childhood Care, Primary/Secondary schooling (Samagra Shiksha, ASER reports), Higher Education regulation, Research & Innovation",
+      "Human Resource Development: Skill India Mission, PMKVY, Vocational training, Demographic dividend, Industry-academia linkage, Brain drain"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "Social Justice",
+    "topic": "Issues relating to poverty and hunger",
+    "subtopics": [
+      "Measurement and estimation of poverty in India (Tendulkar, Rangarajan, Multidimensional Poverty Index)",
+      "Hunger, Malnutrition, Hidden Hunger, Stunting, Wasting, and Anemia (NFHS findings)",
+      "National Food Security Act (NFSA), PMGKAY, POSHAN Abhiyaan, PM-POSHAN, Food Fortification",
+      "Vicious cycle of poverty, hunger, ill-health, and low productivity"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "International Relations",
+    "topic": "India and its neighborhood- relations",
+    "subtopics": [
+      "Evolution of India's Foreign Policy and 'Neighborhood First' Policy",
+      "India's bilateral relations with Pakistan, China, Nepal, Bhutan, Bangladesh, Sri Lanka, Maldives, Myanmar, and Afghanistan",
+      "Border disputes, river water sharing, connectivity projects, trade, and China's footprint in South Asia"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "International Relations",
+    "topic": "Bilateral, regional and global groupings and agreements involving India and/or affecting India’s interests",
+    "subtopics": [
+      "Regional Groupings: SAARC, BIMSTEC, ASEAN, SCO, IORA, GCC, African Union, European Union",
+      "Pluri-lateral & Strategic Groupings: QUAD, I2U2, BRICS+, G20, G7, IBSA, AUKUS, Indo-Pacific Economic Framework (IPEF), Voice of Global South",
+      "Free Trade Agreements (FTAs), CEPAs, Strategic Partnerships, and Connectivity Corridors (INSTC, IMEC, Chabahar, Kaladan)"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "International Relations",
+    "topic": "Effect of policies and politics of developed and developing countries on India’s interests, Indian diaspora",
+    "subtopics": [
+      "India's relations with Major Powers: USA, Russia, EU, UK, France, Germany, Japan, Australia",
+      "India's engagement with West Asia, Central Asia, Southeast Asia (Act East), Africa, and Latin America",
+      "Impact of global geopolitical conflicts, trade wars, sanctions, protectionism, energy politics, and visa regimes on India",
+      "Indian Diaspora: Geographic spread, role in soft power, remittances, lobbying, challenges faced abroad, and government welfare initiatives"
+    ]
+  },
+  {
+    "paper": "GS2",
+    "subject": "International Relations",
+    "topic": "Important International institutions, agencies and fora - their structure, mandate",
+    "subtopics": [
+      "United Nations (UNGA, UNSC reforms, ECOSOC, ICJ) and Specialized Agencies (WHO, UNESCO, ILO, FAO, IMO, ICAO, WIPO)",
+      "Bretton Woods & Financial Institutions: IMF, World Bank Group, WTO, ADB, AIIB, New Development Bank (NDB)",
+      "Global Regulatory & Security Bodies: FATF, IAEA, Nuclear Export Control Regimes (NSG, MTCR, Wassenaar, Australia Group), UNFCCC, ISA, CDRI"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Economy",
+    "topic": "Indian Economy and issues relating to planning, mobilization of resources, growth, development and employment",
+    "subtopics": [
+      "Evolution of planning in India: Five-Year Plans to NITI Aayog's strategic vision",
+      "Mobilization of resources: Domestic savings, Taxation (Direct & Indirect, GST), Non-tax revenue, Public Debt, Capital Markets, FDI/FPI",
+      "Monetary Policy, RBI, Inflation targeting, Banking sector reforms, NPAs, NBFCs, FinTech, and Central Bank Digital Currency (CBDC)",
+      "Economic Growth vs Economic Development: GDP measurement, Human Capital, Sustainable Development Goals (SDGs)",
+      "Employment: Formal vs Informal sector, Gig and Platform economy, Unemployment trends (PLFS), Female Labour Force Participation, Jobless growth, Skill development"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Economy",
+    "topic": "Inclusive growth and issues arising from it",
+    "subtopics": [
+      "Dimensions of Inclusive Growth: Financial inclusion (PMJDY, UPI), Social sector inclusion, Regional balanced development, Rural-urban divide",
+      "Inequality in wealth and income distribution, Digital divide, and Gender gap",
+      "Role of MSMEs, SHGs, Cooperatives, and Social Security in driving inclusive growth"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Economy",
+    "topic": "Government Budgeting",
+    "subtopics": [
+      "Components of the Union Budget: Revenue Account and Capital Account",
+      "Types of Budgeting: Outcome Budgeting, Zero-Based Budgeting, Gender Budgeting, Green Budgeting",
+      "Fiscal Policy & Deficits: Fiscal Deficit, Revenue Deficit, Primary Deficit, Effective Revenue Deficit",
+      "FRBM Act, Fiscal Consolidation, Off-budget borrowings, and Public Debt Management"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Economy",
+    "topic": "Effects of liberalization on the economy, changes in industrial policy and their effects on industrial growth",
+    "subtopics": [
+      "1991 LPG Reforms and their impact on Indian industry, services, trade, and society",
+      "Evolution of Industrial Policies in India (1948, 1956, 1991 to Make in India, Startup India, and Production Linked Incentive - PLI schemes)",
+      "Public Sector Undertakings (PSUs): Disinvestment, Strategic sale, National Monetisation Pipeline",
+      "Special Economic Zones (SEZs), Industrial Corridors, MSME sector challenges, Labour Code reforms, and Ease of Doing Business"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Economy",
+    "topic": "Infrastructure: Energy, Ports, Roads, Airports, Railways etc.",
+    "subtopics": [
+      "Energy Infrastructure: Power sector reforms, DISCOMs, National Green Hydrogen Mission, Renewable energy targets, Coal and Oil & Gas security",
+      "Transport Infrastructure: Roads (Bharatmala), Railways (Dedicated Freight Corridors, High-speed rail, modernization), Ports & Shipping (Sagarmala, Inland Waterways), Civil Aviation (UDAN)",
+      "Digital, Urban, and Logistics Infrastructure: PM Gati Shakti National Master Plan, National Logistics Policy, BharatNet, Smart Cities",
+      "Infrastructure Financing: NaBFID, Sovereign Green Bonds, InvITs/REITs, Viability Gap Funding"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Economy",
+    "topic": "Investment models",
+    "subtopics": [
+      "Public Investment vs Private Investment models",
+      "Public-Private Partnership (PPP) Models: BOT, BOOT, EPC, Hybrid Annuity Model (HAM), Swiss Challenge, TOT",
+      "Foreign Investment Models: FDI, FPI, External Commercial Borrowings (ECBs), Sovereign Wealth Funds",
+      "Challenges in PPP implementation, contract enforcement, and Vijay Kelkar Committee recommendations"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Agriculture",
+    "topic": "Major crops - cropping patterns in various parts of the country, - different types of irrigation and irrigation systems storage, transport and marketing of agricultural produce and issues and related constraints; e-technology in the aid of farmers",
+    "subtopics": [
+      "Cropping patterns in India: Agro-climatic zones, crop diversification, Millets (Shree Anna), Pulses, Oilseeds missions, Natural and Organic farming",
+      "Irrigation systems: Canal, Tank, Groundwater, Micro-irrigation (Drip and Sprinkler), PMKSY, Watershed management, Command Area Development",
+      "Agricultural Storage, Transport, and Marketing: APMC Acts, e-NAM, FPOs, Warehousing, Cold chain infrastructure, Kisan Rail, Agri-export policy",
+      "e-Technology in aid of farmers: Digital Agriculture Mission, AgriStack, Drones (Kisan Drones), AI, Remote sensing, Soil Health Cards"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Agriculture",
+    "topic": "Issues related to direct and indirect farm subsidies and minimum support prices; Public Distribution System- objectives, functioning, limitations, revamping; issues of buffer stocks and food security; Technology missions; economics of animal-rearing",
+    "subtopics": [
+      "Direct and Indirect Farm Subsidies: Fertilizer (Nutrient Based Subsidy, Urea), Power, Irrigation, Credit, Seed subsidies, and WTO (Amber/Green/Blue Box) issues",
+      "Minimum Support Price (MSP): CACP calculation (A2, A2+FL, C2), procurement skew, open-ended procurement challenges, Price Deficiency Payment",
+      "Public Distribution System (PDS): Objectives, Targeted PDS, NFSA, One Nation One Ration Card (ONORC), DBT in food, FCI reforms (Shanta Kumar Committee)",
+      "Buffer Stocks and Food Security: Buffer norms, storage losses, open market sales, ethanol blending vs food security",
+      "Technology Missions in Agriculture and Economics of Animal-Rearing (Dairy, Livestock, Fisheries, Poultry, Rashtriya Gokul Mission, PMMSY)"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Agriculture",
+    "topic": "Food processing and related industries in India- scope’ and significance, location, upstream and downstream requirements, supply chain management",
+    "subtopics": [
+      "Scope and significance of Food Processing Industry (FPI) in value addition, reducing wastage, and doubling farmers' income",
+      "Upstream and Downstream requirements, Cold chain, Logistics, and Supply Chain Management",
+      "Government initiatives: PMKSY (Mega Food Parks, Agro-processing clusters), PMFME scheme, PLI for Food Processing, FDI in FPI",
+      "Challenges in FPI: Fragmented supply chains, sanitary and phytosanitary (SPS) standards, credit access, and packaging"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Agriculture",
+    "topic": "Land reforms in India",
+    "subtopics": [
+      "Historical land tenure systems and post-independence Land Reforms (Abolition of intermediaries, Tenancy reforms, Ceiling on landholdings, Consolidation of holdings)",
+      "Digitization of Land Records (DILRMP, ULPIN/Bhu-Aadhaar, SVAMITVA scheme) and Conclusive Land Titling",
+      "Model Agricultural Land Leasing Act, Contract farming, and fragmentation of landholdings"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Science and Technology",
+    "topic": "Science and Technology- developments and their applications and effects in everyday life",
+    "subtopics": [
+      "Applications of Science & Technology in agriculture, healthcare, education, energy, environment, and urban governance",
+      "Emerging technologies: 5G/6G telecommunications, Clean Energy technologies (EV batteries, Fuel cells, Small Modular Reactors), Superconductivity, Materials science, 3D printing"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Science and Technology",
+    "topic": "Achievements of Indians in science & technology; indigenization of technology and developing new technology",
+    "subtopics": [
+      "Contributions of eminent Indian scientists (Past and Present)",
+      "Indigenization of Defence technology (Missile systems, Tejas, INS Vikrant, Submarines, Drones, iDEX)",
+      "Indigenization in Space (Cryogenic engines, NavIC, Gaganyaan, Chandrayaan, Aditya-L1, SSLV, IN-SPACe)",
+      "Indigenization in Nuclear Energy (Three-stage nuclear programme), Supercomputing (National Supercomputing Mission), and Semiconductor Mission",
+      "R&D ecosystem in India, Anusandhan National Research Foundation (ANRF), and GERD challenges"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Science and Technology",
+    "topic": "Awareness in the fields of IT, Space, Computers, robotics, nano-technology, bio-technology and issues relating to intellectual property rights",
+    "subtopics": [
+      "IT & Computers: Artificial Intelligence (Generative AI, IndiaAI Mission), Machine Learning, Quantum Computing (National Quantum Mission), Cloud/Edge Computing, Blockchain, Web 3.0, IoT",
+      "Space Technology: Satellite orbits, Launch vehicles, Remote sensing, Space debris, Private sector in space, Deep space missions",
+      "Robotics: Industrial, medical, agricultural, and military robotics, Autonomous systems",
+      "Nanotechnology: Nanomaterials, Carbon nanotubes, Graphene, applications in targeted drug delivery, agriculture, water purification, and associated health/environmental risks",
+      "Biotechnology: Genetic Engineering, CRISPR-Cas9 gene editing, GM Crops (Bt Cotton, DMH-11 Mustard), Stem Cell Therapy, CAR-T Cell Therapy, Genome Sequencing (Genome India), Vaccines, BioE3 Policy, Synthetic Biology, Antimicrobial Resistance (AMR)",
+      "Intellectual Property Rights (IPR): Patents, Copyrights, Trademarks, Geographical Indications (GI), Trade Secrets, Indian Patent Act (Section 3(d), Compulsory Licensing), TRIPS Agreement, and National IPR Policy"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Environment",
+    "topic": "Conservation, environmental pollution and degradation, environmental impact assessment",
+    "subtopics": [
+      "Biodiversity Conservation: In-situ and Ex-situ conservation, National Parks, Wildlife Sanctuaries, Biosphere Reserves, Tiger/Elephant Reserves, Wetlands (Ramsar sites), Mangroves (MISHTI), Coral reefs",
+      "Environmental Pollution: Air pollution (NCAP, GRAP, Stubble burning, Vehicular emissions), Water pollution, Soil contamination, Noise pollution",
+      "Waste Management: Solid waste, Plastic waste (Single-use plastics ban, EPR), E-waste, Biomedical waste, Hazardous waste, Circular Economy",
+      "Land Degradation and Desertification (UNCCD), Deforestation, Mining impacts, Sand mining, Coastal Zone Management (CRZ norms)",
+      "Environmental Legislation & Institutions: Wildlife Protection Act, Water & Air Acts, Forest Conservation Act, Environment Protection Act, Biological Diversity Act, CAMPA, NGT",
+      "Climate Change: UNFCCC COP summits, Paris Agreement, NDCs, Net Zero target (Panchamrit), Carbon Markets, Green Credit Programme, Mission LiFE, Climate Finance",
+      "Environmental Impact Assessment (EIA): Process, public hearings, significance, and development vs environment dilemmas"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Disaster Management",
+    "topic": "Disaster and disaster management",
+    "subtopics": [
+      "Classification of Disasters: Natural (Earthquakes, Floods, Urban floods, Cyclones, Droughts, Landslides, Heatwaves, Lightning, Forest fires, GLOFs) and Anthropogenic (Chemical, Biological, Radiological, Nuclear, Industrial accidents, Stampedes)",
+      "Disaster Management Cycle: Prevention, Mitigation, Preparedness, Response, Recovery, Rehabilitation, and 'Build Back Better'",
+      "Institutional and Legal Framework in India: Disaster Management Act 2005, NDMA, SDMA, DDMA, NDRF, NIDM, National Policy on Disaster Management (NPDM)",
+      "International Frameworks: Sendai Framework for Disaster Risk Reduction (2015–2030), Coalition for Disaster Resilient Infrastructure (CDRI), Early Warning Systems (Cell Broadcast, IFLOWS)"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Internal Security",
+    "topic": "Linkages between development and spread of extremism",
+    "subtopics": [
+      "Left-Wing Extremism (Naxalism): Ideological roots, Red Corridor, socio-economic and governance deficits driving extremism",
+      "Government strategy to combat LWE: SAMADHAN doctrine, security-cum-development approach, Aspirational Districts, surrender and rehabilitation policies"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Internal Security",
+    "topic": "Role of external state and non-state actors in creating challenges to internal security",
+    "subtopics": [
+      "Cross-border terrorism, State-sponsored terrorism, and Proxy wars in Jammu & Kashmir",
+      "Insurgency in North-East India: Historical roots, ethnic conflicts, peace accords, AFSPA, and role of neighboring countries",
+      "Non-State Actors: Terror outfits, sleeper cells, radicalization, lone-wolf attacks, and hostile foreign intelligence agencies",
+      "Legal and Institutional counter-terrorism framework: UAPA, NIA, NATGRID, MAC, Bharatiya Nyaya Sanhita provisions on terrorism"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Internal Security",
+    "topic": "Challenges to internal security through communication networks, role of media and social networking sites in internal security challenges, basics of cyber security; money-laundering and its prevention",
+    "subtopics": [
+      "Internal security challenges from Social Media: Fake news, disinformation, deepfakes, online radicalization, mob violence, encrypted messaging, IT Rules",
+      "Basics of Cyber Security: Malware, Ransomware, Phishing, DDoS, Critical Information Infrastructure protection, Cyber warfare, Darknet",
+      "Cyber Security Architecture in India: CERT-In, NCIIPC, Indian Cyber Crime Coordination Centre (I4C), National Cyber Security Strategy, Digital Personal Data Protection",
+      "Money Laundering and Terror Financing: Process (Placement, Layering, Integration), Hawala, Crypto assets in terror funding, PMLA, Enforcement Directorate (ED), FIU-IND, FATF"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Internal Security",
+    "topic": "Security challenges and their management in border areas - linkages of organized crime with terrorism",
+    "subtopics": [
+      "Border Management challenges across land borders (Pakistan, China, Bangladesh, Myanmar, Nepal, Bhutan) and Maritime/Coastal security",
+      "Smart border management (CIBMS), Border Infrastructure (BRO, Vibrant Villages Programme), and Border guarding forces coordination",
+      "Organized Crime and its nexus with Terrorism: Narco-terrorism (Golden Crescent & Golden Triangle), Arms smuggling, Fake Indian Currency Notes (FICN), Human trafficking, Maritime piracy"
+    ]
+  },
+  {
+    "paper": "GS3",
+    "subject": "Internal Security",
+    "topic": "Various Security forces and agencies and their mandate",
+    "subtopics": [
+      "Central Armed Police Forces (CAPFs): BSF, CRPF, ITBP, SSB, CISF, Assam Rifles, NSG — mandates and operational challenges",
+      "Intelligence and Investigation Agencies: IB, R&AW, NIA, CBI, NCB, DRI",
+      "Defence Forces and Reforms: Indian Army, Navy, Air Force, Indian Coast Guard, Chief of Defence Staff (CDS), Integrated Theatre Commands, Police Reforms (Prakash Singh judgment)"
+    ]
+  },
+  {
+    "paper": "GS4",
+    "subject": "Ethics Integrity & Aptitude",
+    "topic": "Ethics and Human Interface: Essence, determinants and consequences of Ethics in-human actions; dimensions of ethics; ethics - in private and public relationships. Human Values - lessons from the lives and teachings of great leaders, reformers and administrators; role of family society and educational institutions in inculcating values",
+    "subtopics": [
+      "Essence, determinants, and consequences of Ethics in human actions",
+      "Ethics vs Morality vs Values vs Law",
+      "Dimensions of Ethics: Meta-ethics, Normative ethics (Deontology, Utilitarianism, Virtue Ethics), Descriptive ethics, Applied ethics (Environmental, Bioethics, AI/Tech ethics, Media ethics, Sports ethics)",
+      "Ethics in Private and Public relationships: Distinction, conflict of interest, and interplay",
+      "Human Values: Lessons from the lives and teachings of great Indian and World leaders, social reformers, and administrators",
+      "Role of Family, Society, and Educational Institutions in socialization and value inculcation"
+    ]
+  },
+  {
+    "paper": "GS4",
+    "subject": "Ethics Integrity & Aptitude",
+    "topic": "Attitude: content, structure, function; its influence and relation with thought and behaviour; moral and political attitudes; social influence and persuasion",
+    "subtopics": [
+      "Content and Structure of Attitude: CAB Model (Cognitive, Affective, Behavioral components)",
+      "Functions of Attitude: Knowledge, Ego-defensive, Value-expressive, Utilitarian/Instrumental",
+      "Attitude-Behaviour relationship and Cognitive Dissonance",
+      "Formation and change of Moral and Political Attitudes",
+      "Social Influence and Persuasion: Principles of persuasion, nudging (Behavioural economics in public policy), attitude change toward sanitation, gender equality, and law compliance"
+    ]
+  },
+  {
+    "paper": "GS4",
+    "subject": "Ethics Integrity & Aptitude",
+    "topic": "Aptitude and foundational values for Civil Service, integrity, impartiality and non-partisanship, objectivity, dedication to public service, empathy, tolerance and compassion towards the weaker-sections",
+    "subtopics": [
+      "Aptitude vs Attitude vs Ability in Civil Services",
+      "Integrity (Intellectual, Moral, Financial, and Professional)",
+      "Impartiality, Non-partisanship, Political Neutrality, and Anonymity",
+      "Objectivity, Fairness, and Rationality in administrative decision-making",
+      "Dedication to Public Service, Spirit of Service, Perseverance, and Courage of Conviction",
+      "Empathy, Tolerance, and Compassion towards weaker and vulnerable sections (Antyodaya / Sarvodaya)"
+    ]
+  },
+  {
+    "paper": "GS4",
+    "subject": "Ethics Integrity & Aptitude",
+    "topic": "Emotional intelligence-concepts, and their utilities and application in administration and governance",
+    "subtopics": [
+      "Concept and models of Emotional Intelligence (Daniel Goleman's 5 components: Self-awareness, Self-regulation, Motivation, Empathy, Social skills)",
+      "Emotional Quotient (EQ) vs Intelligence Quotient (IQ)",
+      "Application and utility of Emotional Intelligence in civil services: Stress management, crisis handling, crowd control, conflict resolution, and leadership"
+    ]
+  },
+  {
+    "paper": "GS4",
+    "subject": "Ethics Integrity & Aptitude",
+    "topic": "Contributions of moral thinkers and philosophers from India and world",
+    "subtopics": [
+      "Western Moral Thinkers: Socrates, Plato, Aristotle, Epicurus, Stoics, Thomas Aquinas, Hobbes, Locke, Rousseau, Immanuel Kant, Jeremy Bentham, J.S. Mill, John Rawls, Carol Gilligan, Hannah Arendt, Amartya Sen",
+      "Indian Moral Thinkers & Traditions: Vedic/Upanishadic ethics, Nishkama Karma (Bhagavad Gita), Buddhism, Jainism, Kautilya, Tiruvalluvar, Kabir, Guru Nanak, Raja Ram Mohan Roy, Swami Vivekananda, Rabindranath Tagore, Mahatma Gandhi, B.R. Ambedkar, Sri Aurobindo, APJ Abdul Kalam"
+    ]
+  },
+  {
+    "paper": "GS4",
+    "subject": "Ethics Integrity & Aptitude",
+    "topic": "Public/Civil service values and Ethics in Public administration: Status and problems; ethical concerns and dilemmas in government and private institutions; laws, rules, regulations and conscience as sources of ethical guidance; accountability and ethical governance; strengthening of ethical and moral values in governance; ethical issues in international relations and funding; corporate governance",
+    "subtopics": [
+      "Status and problems of Public/Civil Service values and Nolan Committee's Seven Principles of Public Life",
+      "Ethical concerns and dilemmas in Government and Private institutions (Personal vs Professional, Means vs Ends, Secrecy vs Transparency, Development vs Environment)",
+      "Sources of Ethical Guidance: Laws, Rules, Regulations, and Conscience (Voice of Conscience, Crisis of Conscience)",
+      "Accountability and Ethical Governance: Strengthening moral values in administration",
+      "Ethical issues in International Relations and Funding: Just War Theory, Climate justice, Refugee crisis, Conditionality of international aid, Vaccine equity, Global commons",
+      "Corporate Governance: Stakeholder vs Shareholder theory, CSR, Ethical capitalism, Insider trading, Greenwashing, Kotak/Kumar Mangalam Birla Committee norms"
+    ]
+  },
+  {
+    "paper": "GS4",
+    "subject": "Ethics Integrity & Aptitude",
+    "topic": "Probity in Governance: Concept of public service; Philosophical basis of governance and probity; Information sharing and transparency in government, Right to Information, Codes of Ethics, Codes of Conduct, Citizen’s Charters, Work culture, Quality of service delivery, Utilization of public funds, challenges of corruption",
+    "subtopics": [
+      "Concept of Public Service and Philosophical basis of Governance and Probity (Social Contract, Trusteeship, Rajdharma)",
+      "Information sharing and Transparency: Right to Information (RTI) Act, Official Secrets Act vs RTI, Proactive disclosure",
+      "Codes of Ethics vs Codes of Conduct (Central Civil Services Conduct Rules, 2nd ARC recommendations)",
+      "Citizen's Charters, Sevottam Model, Work Culture, and Quality of Service Delivery",
+      "Utilization of Public Funds: Financial propriety, parliamentary oversight,CAG audits, avoiding wasteful expenditure",
+      "Challenges of Corruption: Causes, types (Coercive vs Collusive), socio-economic impact, Prevention of Corruption Act, Lokpal, CVC, Whistleblower protection, and systemic reforms"
+    ]
+  },
+  {
+    "paper": "GS4",
+    "subject": "Ethics Integrity & Aptitude",
+    "topic": "Case Studies on above issues",
+    "subtopics": [
+      "Administrative dilemmas involving political pressure, corruption, nepotism, and conflict of interest",
+      "Social and developmental case studies involving vulnerable sections, disaster relief, environmental clearance, and resource allocation",
+      "Corporate, technological, and personal-vs-professional ethical dilemma case studies"
+    ]
+  }
+]

@@ -42,6 +42,7 @@ export interface ProfileRow {
   show_subject_to_groups: boolean
   time_zone: string
   avatar_id?: number | null
+  optional_subject?: string | null
   created_at: string
 }
 
@@ -168,6 +169,17 @@ export interface PtsTopicRow {
   next_due: string | null
   created_at: string
   updated_at: string
+}
+
+export interface TodoRow {
+  id: string
+  user_id: string
+  due_date: string
+  topic_id: string | null
+  subtopic_id: string | null
+  done: boolean
+  done_on: string | null
+  created_at: string
 }
 
 // ============================================================
@@ -473,8 +485,22 @@ export interface Database {
         }
         Update: Partial<PtsTopicRow>
       }
+      todos: {
+        Row: TodoRow
+        Insert: Omit<TodoRow, 'id' | 'created_at'> & {
+          id?: string
+          created_at?: string
+        }
+        Update: Partial<TodoRow>
+      }
     }
     Functions: {
+      load_syllabus_template: {
+        Args: {
+          p_items: Json
+        }
+        Returns: Json | void | number
+      }
       recalc_topic: {
         Args: RecalcTopicArgs
         Returns: void

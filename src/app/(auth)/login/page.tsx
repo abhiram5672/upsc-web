@@ -6,7 +6,9 @@ import { useRouter } from 'next/navigation'
 import { Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { signIn, friendlyError } from '@/lib/auth'
+import { signIn } from '@/lib/auth'
+import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
+import { ErrorMessage } from '@/components/shared/error-message'
 import { StudyBackground } from '@/components/shared/study-background'
 
 export default function LoginPage() {
@@ -15,13 +17,17 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [obscure, setObscure] = useState(true)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<TranslatedError | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
     if (!identifier.trim() || !password) {
-      setError('Enter your email/phone and password.')
+      setError({
+        title: 'Missing details',
+        message: 'Enter your email or phone number and password.',
+        action: 'Fill in both fields to sign in.',
+      })
       return
     }
 
@@ -33,7 +39,7 @@ export default function LoginPage() {
       router.push('/')
       router.refresh()
     } catch (err) {
-      setError(friendlyError(err))
+      setError(translateError(err, 'Login'))
     } finally {
       setLoading(false)
     }
@@ -117,9 +123,11 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <p className="text-sm text-red-600 dark:text-red-400 font-medium">
-              {error}
-            </p>
+            <ErrorMessage
+              title={error.title}
+              message={error.message}
+              action={error.action}
+            />
           )}
 
           <Button

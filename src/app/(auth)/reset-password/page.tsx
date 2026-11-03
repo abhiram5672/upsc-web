@@ -8,6 +8,8 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { createClient } from '@/lib/supabase/client'
+import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
+import { ErrorMessage } from '@/components/shared/error-message'
 import { StudyBackground } from '@/components/shared/study-background'
 
 const resetPasswordSchema = z
@@ -33,7 +35,7 @@ export default function ResetPasswordPage() {
   const [obscurePassword, setObscurePassword] = useState(true)
   const [obscureConfirm, setObscureConfirm] = useState(true)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<TranslatedError | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   useEffect(() => {
@@ -98,9 +100,7 @@ export default function ResetPasswordPage() {
 
     const parsed = resetPasswordSchema.safeParse({ password, confirmPassword })
     if (!parsed.success) {
-      const issue =
-        parsed.error.issues[0]?.message || 'Please check your inputs.'
-      setError(issue)
+      setError(translateError(parsed.error, 'Reset Password'))
       return
     }
 
@@ -114,7 +114,7 @@ export default function ResetPasswordPage() {
       })
 
       if (updateError) {
-        setError(updateError.message)
+        setError(translateError(updateError, 'Reset Password'))
         setLoading(false)
         return
       }
@@ -127,9 +127,7 @@ export default function ResetPasswordPage() {
         router.refresh()
       }, 2000)
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to reset password.'
-      )
+      setError(translateError(err, 'Reset Password'))
       setLoading(false)
     }
   }
@@ -262,9 +260,11 @@ export default function ResetPasswordPage() {
               </div>
 
               {error && (
-                <p className="text-sm text-red-600 dark:text-red-400 font-medium">
-                  {error}
-                </p>
+                <ErrorMessage
+                  title={error.title}
+                  message={error.message}
+                  action={error.action}
+                />
               )}
 
               {successMessage && (

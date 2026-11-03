@@ -16,6 +16,7 @@ import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { useAppTheme } from '@/context/theme-context'
 import { useFocusTimer, ACTIVITIES } from '@/hooks/use-focus-timer'
+import { showError } from '@/components/shared/error-message'
 
 function formatSeconds(totalSeconds: number): string {
   const h = Math.floor(totalSeconds / 3600)
@@ -66,13 +67,27 @@ export function FocusView() {
     setStartingActivity(activity)
     try {
       await startTimer({ activity })
+    } catch (err) {
+      showError(err, 'Start focus timer')
     } finally {
       setStartingActivity(null)
     }
   }
 
   const handleStop = async () => {
-    await stopTimer()
+    try {
+      await stopTimer()
+    } catch (err) {
+      showError(err, 'Stop focus timer')
+    }
+  }
+
+  const handleDeleteSession = async (id: string) => {
+    try {
+      await deleteSession({ id })
+    } catch (err) {
+      showError(err, 'Delete focus session')
+    }
   }
 
   return (
@@ -341,7 +356,7 @@ export function FocusView() {
                 <Timer className="size-6" />
               </div>
               <p className="text-[15px] font-semibold text-slate-700 dark:text-slate-300">
-                No focus sessions logged today yet.
+                Nothing here yet
               </p>
               <p className="text-[14px] text-slate-400 max-w-sm mx-auto">
                 Select an activity above to launch your timer and build your daily study momentum!
@@ -381,8 +396,8 @@ export function FocusView() {
 
                     <button
                       type="button"
-                      onClick={() => deleteSession({ id: s.id })}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors"
+                      onClick={() => handleDeleteSession(s.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
                       title="Delete session"
                     >
                       <Trash2 className="size-4" />

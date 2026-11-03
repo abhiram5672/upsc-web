@@ -112,10 +112,10 @@ export function useDashboardData() {
           .gte('log_date', todayStr),
       ])
 
-      if (classesRes.error) throw new Error(`Classes: ${classesRes.error.message}`)
-      if (settingsRes.error) throw new Error(`Settings: ${settingsRes.error.message}`)
-      if (topicsRes.error) throw new Error(`Topics: ${topicsRes.error.message}`)
-      if (timeLogRes.error) throw new Error(`Time Log: ${timeLogRes.error.message}`)
+      if (classesRes.error) throw classesRes.error
+      if (settingsRes.error) throw settingsRes.error
+      if (topicsRes.error) throw topicsRes.error
+      if (timeLogRes.error) throw timeLogRes.error
 
       // 3. Process Settings
       const settings = parseAppSettings(settingsRes.data as Record<string, unknown> | null)

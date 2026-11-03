@@ -19,6 +19,9 @@ import { useAppTheme } from '@/context/theme-context'
 import { useRevisionsData } from '@/hooks/use-revisions-data'
 import { usePtsRevisionsDue, usePtsMutations } from '@/hooks/use-pts-data'
 import { daysOverdue, type TopicItem } from '@/lib/revisions'
+import { ErrorMessage, showError } from '@/components/shared/error-message'
+import { translateError } from '@/lib/errors/translate-error'
+import { TodoCard } from '@/components/features/todos/todo-card'
 
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return '-'
@@ -40,6 +43,9 @@ export function ReviseView() {
     allCompletedCount,
     gapsCount,
     isLoading,
+    isError,
+    error,
+    refetch,
     completeRevision,
     undoRevision,
   } = useRevisionsData()
@@ -53,6 +59,8 @@ export function ReviseView() {
     setActiveActionId(t.id)
     try {
       await completeRevision({ topicId: t.id })
+    } catch (err) {
+      showError(err, 'complete revision')
     } finally {
       setActiveActionId(null)
     }
@@ -62,6 +70,8 @@ export function ReviseView() {
     setActiveActionId(t.id)
     try {
       await undoRevision({ topicId: t.id })
+    } catch (err) {
+      showError(err, 'undo revision')
     } finally {
       setActiveActionId(null)
     }
@@ -71,6 +81,8 @@ export function ReviseView() {
     setActiveActionId(topicId)
     try {
       await completePtsRevision(topicId)
+    } catch (err) {
+      showError(err, 'complete pts revision')
     } finally {
       setActiveActionId(null)
     }
@@ -188,6 +200,19 @@ export function ReviseView() {
           </GlassCard>
         </div>
 
+        {/* Error state */}
+        {isError && (
+          <div className="mb-6">
+            <ErrorMessage
+              title="Couldn't load revisions"
+              message={translateError(error, 'revisions').message}
+              action="Check your connection or try again."
+              onRetry={() => refetch()}
+              retryLabel="Try again"
+            />
+          </div>
+        )}
+
         {/* Loading placeholder */}
         {isLoading && (
           <div className="space-y-4 animate-pulse">
@@ -199,6 +224,9 @@ export function ReviseView() {
         {/* 2. REVISION LIST SECTIONS */}
         {!isLoading && (
           <div className="space-y-[24px]">
+            {/* Dedicated To-Do Topics Card */}
+            <TodoCard title="To-Do Topics" />
+
             {/* PRELIMS TEST SERIES (PTS) REVISIONS SECTION */}
             {ptsRevisions.length > 0 && (
               <GlassCard className="p-[24px] sm:p-7 border-indigo-500/20">
@@ -468,10 +496,12 @@ export function ReviseView() {
                   <CheckCircle2 className="size-7" />
                 </div>
                 <h3 className="text-[20px] font-semibold text-slate-900 dark:text-white">
-                  All Revisions Completed!
+                  {allCompletedCount === 0 ? 'Nothing here yet' : 'All caught up!'}
                 </h3>
                 <p className="text-[15px] text-slate-500 max-w-sm mx-auto">
-                  No revisions are due right now. Complete new topics in the Syllabus tab to add them to your spaced revision schedule.
+                  {allCompletedCount === 0
+                    ? 'Complete topics in the Syllabus tab to start tracking spaced revisions.'
+                    : 'No revisions are due right now. Mark completed topics in Syllabus as you study.'}
                 </p>
               </GlassCard>
             )}

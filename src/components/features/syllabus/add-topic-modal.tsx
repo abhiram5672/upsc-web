@@ -6,7 +6,8 @@ import { z } from 'zod'
 import { useAppTheme } from '@/context/theme-context'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
-import { friendlyError } from '@/lib/auth'
+import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
+import { ErrorMessage } from '@/components/shared/error-message'
 import type { TopicItem } from '@/hooks/use-syllabus'
 
 const topicFormSchema = z.object({
@@ -48,7 +49,7 @@ export function AddTopicModal({
   const [subject, setSubject] = useState('')
   const [topic, setTopic] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<TranslatedError | null>(null)
 
   useEffect(() => {
     if (topicToEdit) {
@@ -83,10 +84,7 @@ export function AddTopicModal({
     // 1. Zod validation
     const parsed = topicFormSchema.safeParse({ paper, subject, topic })
     if (!parsed.success) {
-      setError(
-        parsed.error.issues[0]?.message ||
-          'Please fill in Paper, Subject, and Topic fields.'
-      )
+      setError(translateError(parsed.error, 'Topic form'))
       return
     }
 
@@ -103,7 +101,13 @@ export function AddTopicModal({
 
       if (isDuplicate) {
         setError(
-          'duplicate key value violates unique constraint "topics_unique_active"'
+          translateError(
+            {
+              code: '23505',
+              message: 'duplicate key value violates unique constraint',
+            },
+            'Topic duplicate check'
+          )
         )
         return
       }
@@ -120,7 +124,7 @@ export function AddTopicModal({
       })
       onClose()
     } catch (err: unknown) {
-      setError(friendlyError(err))
+      setError(translateError(err, 'Add topic'))
     } finally {
       setLoading(false)
     }
@@ -260,9 +264,11 @@ export function AddTopicModal({
 
             {/* Error Message */}
             {error && (
-              <p className="text-xs text-red-600 dark:text-red-400 font-semibold leading-relaxed">
-                {error}
-              </p>
+              <ErrorMessage
+                title={error.title}
+                message={error.message}
+                action={error.action}
+              />
             )}
 
             {/* Submit Action Button */}

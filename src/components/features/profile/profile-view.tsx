@@ -19,7 +19,8 @@ import { Button } from '@/components/ui/button'
 import { useAppTheme } from '@/context/theme-context'
 import { createClient } from '@/lib/supabase/client'
 import { fetchUserProfile, updateUserProfile } from '@/lib/rpc/profile'
-import { friendlyError } from '@/lib/auth'
+import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
+import { ErrorMessage } from '@/components/shared/error-message'
 
 const AVATAR_OPTIONS = [1, 2, 3, 4, 5, 6]
 
@@ -44,7 +45,7 @@ export function ProfileView() {
   const [userEmail, setUserEmail] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<TranslatedError | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
 
   // Change password states
@@ -53,7 +54,7 @@ export function ProfileView() {
   const [obscureNewPassword, setObscureNewPassword] = useState(true)
   const [obscureConfirmPassword, setObscureConfirmPassword] = useState(true)
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false)
-  const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [passwordError, setPasswordError] = useState<TranslatedError | null>(null)
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null)
 
   useEffect(() => {
@@ -82,7 +83,7 @@ export function ProfileView() {
         )
 
         if (fetchErr) {
-          if (mounted) setError(friendlyError(fetchErr))
+          if (mounted) setError(translateError(fetchErr, 'Profile load'))
         } else if (data && mounted) {
           setDisplayName(data.display_name || '')
           if (
@@ -94,7 +95,7 @@ export function ProfileView() {
           }
         }
       } catch (err) {
-        if (mounted) setError(friendlyError(err))
+        if (mounted) setError(translateError(err, 'Profile load'))
       } finally {
         if (mounted) setIsLoading(false)
       }
@@ -112,7 +113,11 @@ export function ProfileView() {
 
     const trimmed = displayName.trim()
     if (!trimmed) {
-      setError('Display name cannot be empty.')
+      setError({
+        title: 'Missing information',
+        message: 'Display name cannot be empty.',
+        action: 'Enter a valid name and try again.',
+      })
       return
     }
 
@@ -138,7 +143,7 @@ export function ProfileView() {
       setSuccess('Profile updated successfully.')
       setTimeout(() => setSuccess(null), 3000)
     } catch (err) {
-      setError(friendlyError(err))
+      setError(translateError(err, 'Profile update'))
     } finally {
       setIsSaving(false)
     }
@@ -153,9 +158,7 @@ export function ProfileView() {
     })
 
     if (!parsed.success) {
-      const issue =
-        parsed.error.issues[0]?.message || 'Please check your inputs.'
-      setPasswordError(issue)
+      setPasswordError(translateError(parsed.error, 'Change Password'))
       return
     }
 
@@ -170,7 +173,7 @@ export function ProfileView() {
       })
 
       if (updateErr) {
-        setPasswordError(friendlyError(updateErr))
+        setPasswordError(translateError(updateErr, 'Change Password'))
         return
       }
 
@@ -179,7 +182,7 @@ export function ProfileView() {
       setConfirmPassword('')
       setTimeout(() => setPasswordSuccess(null), 4000)
     } catch (err) {
-      setPasswordError(friendlyError(err))
+      setPasswordError(translateError(err, 'Change Password'))
     } finally {
       setIsUpdatingPassword(false)
     }
@@ -331,9 +334,11 @@ export function ProfileView() {
 
               {/* Error Message */}
               {error && (
-                <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-600 dark:text-red-400 font-medium leading-relaxed">
-                  {error}
-                </div>
+                <ErrorMessage
+                  title={error.title}
+                  message={error.message}
+                  action={error.action}
+                />
               )}
 
               {/* Success Message */}
@@ -464,9 +469,11 @@ export function ProfileView() {
 
             {/* Password Error Message */}
             {passwordError && (
-              <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-600 dark:text-red-400 font-medium leading-relaxed">
-                {passwordError}
-              </div>
+              <ErrorMessage
+                title={passwordError.title}
+                message={passwordError.message}
+                action={passwordError.action}
+              />
             )}
 
             {/* Password Success Message */}

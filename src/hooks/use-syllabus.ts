@@ -7,7 +7,9 @@ import {
   setTopicDoneRpc,
   completeRevisionRpc,
   undoRevisionRpc,
+  importSyllabus as importSyllabusRpcCall,
 } from '@/lib/rpc/syllabus'
+import type { SyllabusUploadItem } from '@/lib/syllabus/upload-schema'
 
 export interface SubtopicItem {
   id: string
@@ -678,6 +680,135 @@ export function useSyllabus() {
     },
   })
 
+  // 8b. Mutation: delete entire paper with optimistic update & rollback
+  const deletePaperMutation = useMutation<
+    void,
+    Error,
+    { paper: string },
+    { previousTopics?: TopicItem[] }
+  >({
+    onMutate: async ({ paper }) => {
+      await queryClient.cancelQueries({ queryKey: ['syllabus'] })
+      const previousTopics = queryClient.getQueryData<TopicItem[]>(['syllabus'])
+
+      queryClient.setQueryData<TopicItem[]>(['syllabus'], (old = []) =>
+        old.filter(
+          (t) => t.paper.trim().toLowerCase() !== paper.trim().toLowerCase()
+        )
+      )
+
+      return { previousTopics }
+    },
+    mutationFn: async ({ paper }) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (!user) return
+
+      const { error } = await supabase
+        .from('topics')
+        .delete()
+        .eq('user_id', user.id)
+        .eq('paper', paper)
+
+      if (error) throw error
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousTopics) {
+        queryClient.setQueryData(['syllabus'], context.previousTopics)
+      }
+    },
+    onSettled: () => {
+      invalidateIfAuthenticated()
+    },
+  })
+  // 8c. Mutation: import syllabus items with optimistic update & rollback
+  const importSyllabusMutation = useMutation<
+    { topics_added: number; subtopics_added: number },
+    Error,
+    { items: SyllabusUploadItem[] },
+    { previousTopics?: TopicItem[] }
+  >({
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['syllabus'] })
+      const previousTopics = queryClient.getQueryData<TopicItem[]>(['syllabus'])
+      return { previousTopics }
+    },
+    mutationFn: async ({ items }) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (!user) {
+        // Preview / demo mode: simulate import into current cache with duplicate check
+        const currentTopics = queryClient.getQueryData<TopicItem[]>(['syllabus']) || []
+        const updated = [...currentTopics]
+        let topicsAdded = 0
+        let subtopicsAdded = 0
+
+        for (const it of items) {
+          const itemPaper = it.paper.trim()
+          const itemSubject = it.subject.trim()
+          const itemTopic = it.topic.trim()
+
+          const exists = updated.some(
+            (t) =>
+              t.paper.trim().toLowerCase() === itemPaper.toLowerCase() &&
+              t.subject.trim().toLowerCase() === itemSubject.toLowerCase() &&
+              t.topic.trim().toLowerCase() === itemTopic.toLowerCase()
+          )
+
+          if (!exists) {
+            const newTopicId = `demo-top-${Date.now()}-${Math.random()}`
+            const newSubs: SubtopicItem[] = (it.subtopics || []).map((name, sIdx) => ({
+              id: `demo-sub-${Date.now()}-${sIdx}`,
+              topic_id: newTopicId,
+              name,
+              done: false,
+              done_on: null,
+              created_at: new Date().toISOString(),
+            }))
+
+            const created = computeTopicProperties(
+              {
+                id: newTopicId,
+                user_id: 'demo-user',
+                paper: itemPaper,
+                subject: itemSubject,
+                topic: itemTopic,
+                archived: false,
+                completed_on: null,
+                revision_log: [],
+                next_due: null,
+                manual_done: false,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+              },
+              newSubs
+            )
+
+            updated.push(created)
+            topicsAdded++
+            subtopicsAdded += newSubs.length
+          }
+        }
+
+        queryClient.setQueryData(['syllabus'], updated)
+        return { topics_added: topicsAdded, subtopics_added: subtopicsAdded }
+      }
+
+      return importSyllabusRpcCall(supabase, items)
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousTopics) {
+        queryClient.setQueryData(['syllabus'], context.previousTopics)
+      }
+    },
+    onSettled: () => {
+      invalidateIfAuthenticated()
+    },
+  })
   // 9. Mutation: add subtopic with direct table access, optimistic update & rollback
   const addSubtopicMutation = useMutation<
     SubtopicItem,
@@ -871,5 +1002,10 @@ export function useSyllabus() {
     isUpdatingTopic: updateTopicMutation.isPending,
     deleteTopic: deleteTopicMutation.mutateAsync,
     isDeletingTopic: deleteTopicMutation.isPending,
+    deletePaper: deletePaperMutation.mutateAsync,
+    isDeletingPaper: deletePaperMutation.isPending,
+    importSyllabus: (items: SyllabusUploadItem[]) =>
+      importSyllabusMutation.mutateAsync({ items }),
+    isImportingSyllabus: importSyllabusMutation.isPending,
   }
 }

@@ -127,7 +127,7 @@ export function useFocusTimer() {
         p_start: startTime.toISOString(),
       })
 
-      if (error) throw new Error(error.message)
+      if (error) throw error
     },
     onMutate: async ({ activity, subject, topic }) => {
       await queryClient.cancelQueries({ queryKey: ['active_timer'] })
@@ -156,7 +156,7 @@ export function useFocusTimer() {
         p_end: endTime.toISOString(),
       })
 
-      if (error) throw new Error(error.message)
+      if (error) throw error
     },
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: ['active_timer'] })
@@ -173,7 +173,7 @@ export function useFocusTimer() {
   const deleteSessionMutation = useMutation<void, Error, { id: string }>({
     mutationFn: async ({ id }) => {
       const { error } = await supabase.from('time_log').delete().eq('id', id)
-      if (error) throw new Error(error.message)
+      if (error) throw error
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['time_sessions'] })

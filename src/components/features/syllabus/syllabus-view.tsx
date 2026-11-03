@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import {
   Search,
   Plus,
@@ -10,6 +10,9 @@ import {
   Folder,
   ChevronDown,
   ChevronUp,
+  CheckCircle2,
+  Trash2,
+  Upload,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard } from '@/components/ui/glass-card'
@@ -19,6 +22,14 @@ import { useSyllabus, type TopicItem } from '@/hooks/use-syllabus'
 import { TopicCard } from '@/components/features/syllabus/topic-card'
 import { AddTopicModal } from '@/components/features/syllabus/add-topic-modal'
 import { DeleteTopicModal } from '@/components/features/syllabus/delete-topic-modal'
+import { DeletePaperModal } from '@/components/features/syllabus/delete-paper-modal'
+import { UploadSyllabusModal } from '@/components/features/syllabus/upload-syllabus-modal'
+import {
+  FirstVisitCard,
+  START_OWN_TOPICS_STORAGE_KEY,
+} from '@/components/features/syllabus/first-visit-card'
+import { ErrorMessage, showError } from '@/components/shared/error-message'
+import { translateError } from '@/lib/errors/translate-error'
 
 export function SyllabusView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
@@ -40,14 +51,47 @@ export function SyllabusView() {
     updateTopic,
     deleteTopic,
     isDeletingTopic,
+    deletePaper,
+    isDeletingPaper,
+    importSyllabus,
   } = useSyllabus()
 
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedPaper, setSelectedPaper] = useState<string | null>(null)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
   const [topicToEdit, setTopicToEdit] = useState<TopicItem | null>(null)
   const [topicToDelete, setTopicToDelete] = useState<TopicItem | null>(null)
+  const [paperToDelete, setPaperToDelete] = useState<string | null>(null)
   const [collapsedSubjects, setCollapsedSubjects] = useState<Record<string, boolean>>({})
+  const [dismissedFirstVisit, setDismissedFirstVisit] = useState(false)
+  const [loadResult, setLoadResult] = useState<{
+    count: number
+    gsCount?: number
+    optionalCount?: number
+    note?: string
+  } | null>(null)
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(START_OWN_TOPICS_STORAGE_KEY)
+      if (stored === 'true') {
+        setDismissedFirstVisit(true)
+      }
+    } catch {
+      // Ignore localStorage restrictions
+    }
+  }, [])
+
+  const handleLoadSuccess = (result: {
+    count: number
+    gsCount?: number
+    optionalCount?: number
+    note?: string
+  }) => {
+    setLoadResult(result)
+    refetch()
+  }
 
   // Active (non-archived) topics
   const activeTopics = useMemo(() => {
@@ -68,6 +112,28 @@ export function SyllabusView() {
     }
     return papers.length > 0 ? papers[0] : null
   }, [selectedPaper, papers])
+
+  // Summary counts for paper pending deletion
+  const paperToDeleteStats = useMemo(() => {
+    if (!paperToDelete) {
+      return { subjectCount: 0, topicCount: 0, subtopicCount: 0 }
+    }
+    const paperTopics = activeTopics.filter(
+      (t) => t.paper.trim().toLowerCase() === paperToDelete.trim().toLowerCase()
+    )
+    const subjects = new Set(
+      paperTopics.map((t) => t.subject.trim().toLowerCase())
+    )
+    const subtopicsCount = paperTopics.reduce(
+      (sum, t) => sum + (t.subtopics?.length || 0),
+      0
+    )
+    return {
+      subjectCount: subjects.size,
+      topicCount: paperTopics.length,
+      subtopicCount: subtopicsCount,
+    }
+  }, [paperToDelete, activeTopics])
 
   // Counts and progress metrics per paper
   const { counts, progress, overallDone, overallTotal } = useMemo(() => {
@@ -198,6 +264,17 @@ export function SyllabusView() {
 
           <button
             type="button"
+            onClick={() => setIsUploadModalOpen(true)}
+            className="h-11 px-4 rounded-xl text-[14px] font-semibold inline-flex items-center gap-2 border border-black/10 dark:border-white/10 bg-white/70 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-white/95 dark:hover:bg-white/10 transition-all cursor-pointer shadow-xs shrink-0"
+            title="Upload syllabus from JSON or CSV"
+          >
+            <Upload className="size-4 text-slate-500 dark:text-slate-400 shrink-0" />
+            <span className="hidden sm:inline">Upload syllabus</span>
+            <span className="sm:hidden">Upload</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               setTopicToEdit(null)
               setIsAddModalOpen(true)
@@ -209,7 +286,8 @@ export function SyllabusView() {
             }}
           >
             <Plus className="size-4" />
-            <span>New topic</span>
+            <span className="hidden sm:inline">Add topic</span>
+            <span className="sm:hidden">Add</span>
           </button>
         </div>
 
@@ -232,37 +310,44 @@ export function SyllabusView() {
 
         {/* Error State with Retry */}
         {isError && (
-          <GlassCard className="p-6 border-red-500/30 bg-red-50/40 dark:bg-red-950/20">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div className="size-10 rounded-2xl bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
-                  <AlertCircle className="size-5" />
-                </div>
-                <div>
-                  <h3 className="text-base sm:text-lg font-semibold text-red-900 dark:text-red-200">
-                    Failed to load syllabus topics
-                  </h3>
-                  <p className="text-xs text-red-700 dark:text-red-300 mt-0.5">
-                    {error?.message || 'Error communicating with Supabase database.'}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => refetch()}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-red-600 text-white hover:bg-red-700 transition-colors shadow-sm cursor-pointer"
-              >
-                <RefreshCw className="size-3.5" />
-                <span>Retry</span>
-              </button>
-            </div>
-          </GlassCard>
+          <ErrorMessage
+            title="Couldn't load syllabus"
+            message={translateError(error, 'Syllabus load').message}
+            action={translateError(error, 'Syllabus load').action}
+            onRetry={() => refetch()}
+          />
         )}
 
         {/* Main Content */}
         {!isLoading && (
           <div className="space-y-6">
+            {/* Success / Status Note after loading */}
+            {loadResult && (
+              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 space-y-1">
+                <div className="flex items-center gap-2 font-semibold text-sm">
+                  <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>
+                    Successfully loaded {loadResult.count} topics into your syllabus
+                    {loadResult.gsCount !== undefined && loadResult.optionalCount !== undefined
+                      ? ` (${loadResult.gsCount} GS, ${loadResult.optionalCount} Optional)`
+                      : ''}!
+                  </span>
+                </div>
+                {loadResult.note && (
+                  <p
+                    className={
+                      loadResult.optionalCount === 0 &&
+                      loadResult.note.startsWith('No optional')
+                        ? 'text-xs text-amber-700 dark:text-amber-400 pl-6'
+                        : 'text-xs text-emerald-700 dark:text-emerald-300 pl-6'
+                    }
+                  >
+                    {loadResult.note}
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* 1. Filter Chips Row for Papers */}
             {papers.length > 0 && (
               <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
@@ -372,6 +457,19 @@ export function SyllabusView() {
                           <span className="text-xs font-medium text-slate-500 dark:text-slate-400 w-9 text-right tabular-nums">
                             {percent}%
                           </span>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setPaperToDelete(p)
+                            }}
+                            className="p-1 rounded-md text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0"
+                            title={`Delete ${p}`}
+                            aria-label={`Delete ${p}`}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
                         </div>
                       </div>
                     )
@@ -380,8 +478,13 @@ export function SyllabusView() {
               </GlassCard>
             )}
 
-            {/* 3. TOPICS LIST GROUPED BY SUBJECT */}
-            {sortedGroupKeys.length === 0 ? (
+            {/* 3. TOPICS LIST GROUPED BY SUBJECT OR FIRST-VISIT / EMPTY STATE */}
+            {activeTopics.length === 0 && !dismissedFirstVisit ? (
+              <FirstVisitCard
+                onSuccess={handleLoadSuccess}
+                onStartOwnTopics={() => setDismissedFirstVisit(true)}
+              />
+            ) : sortedGroupKeys.length === 0 ? (
               <GlassCard className="p-8 text-center space-y-3">
                 <div className="size-12 rounded-2xl bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-400 mx-auto">
                   <BookOpen className="size-6" />
@@ -389,7 +492,7 @@ export function SyllabusView() {
                 <h3 className="text-base sm:text-lg font-semibold text-slate-800 dark:text-slate-200">
                   {isSearching
                     ? 'No matching topics found'
-                    : 'Nothing to show yet'}
+                    : 'Nothing here yet'}
                 </h3>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
                   {isSearching
@@ -412,11 +515,24 @@ export function SyllabusView() {
             ) : (
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
-                    {isSearching
-                      ? 'SEARCH RESULTS'
-                      : (effectivePaper || 'TOPICS').toUpperCase()}
-                  </h3>
+                  <div className="flex items-center gap-2.5">
+                    <h3 className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
+                      {isSearching
+                        ? 'SEARCH RESULTS'
+                        : (effectivePaper || 'TOPICS').toUpperCase()}
+                    </h3>
+                    {!isSearching && effectivePaper && (
+                      <button
+                        type="button"
+                        onClick={() => setPaperToDelete(effectivePaper)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                        title={`Delete ${effectivePaper} and all its topics`}
+                      >
+                        <Trash2 className="size-3.5" />
+                        <span>Delete paper</span>
+                      </button>
+                    )}
+                  </div>
                   <span className="text-xs text-slate-400 font-medium tabular-nums">
                     {filteredTopics.length}{' '}
                     {filteredTopics.length === 1 ? 'topic' : 'topics'}
@@ -555,9 +671,51 @@ export function SyllabusView() {
           isDeleting={isDeletingTopic}
           onConfirm={async () => {
             if (topicToDelete) {
-              await deleteTopic({ id: topicToDelete.id })
-              setTopicToDelete(null)
+              try {
+                await deleteTopic({ id: topicToDelete.id })
+                setTopicToDelete(null)
+              } catch (err) {
+                showError(err, 'Delete topic')
+              }
             }
+          }}
+        />
+
+        {/* Delete Paper Confirmation Warning Modal */}
+        <DeletePaperModal
+          isOpen={Boolean(paperToDelete)}
+          paper={paperToDelete}
+          subjectCount={paperToDeleteStats.subjectCount}
+          topicCount={paperToDeleteStats.topicCount}
+          subtopicCount={paperToDeleteStats.subtopicCount}
+          onClose={() => setPaperToDelete(null)}
+          isDeleting={isDeletingPaper}
+          onConfirm={async () => {
+            if (paperToDelete) {
+              try {
+                const targetPaper = paperToDelete
+                await deletePaper({ paper: targetPaper })
+                setPaperToDelete(null)
+                if (selectedPaper === targetPaper) {
+                  setSelectedPaper(null)
+                }
+              } catch (err) {
+                showError(err, 'Delete paper')
+              }
+            }
+          }}
+        />
+
+        {/* Upload Syllabus Modal */}
+        <UploadSyllabusModal
+          isOpen={isUploadModalOpen}
+          onClose={() => setIsUploadModalOpen(false)}
+          onImport={async (items) => {
+            const res = await importSyllabus(items)
+            return res
+          }}
+          onSuccess={() => {
+            refetch()
           }}
         />
       </div>

@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build:sw": "node scripts/build-sw.js",
+    "build": "node scripts/build-sw.js && next build",
     "start": "next start",
     "lint": "eslint"
   },
@@ -15,6 +16,7 @@
     "@tanstack/react-query": "^5.105.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.1",
+    "firebase": "^13.2.0",
     "lucide-react": "^1.66.0",
     "next": "16.4.3",
     "react": "19.3.0",

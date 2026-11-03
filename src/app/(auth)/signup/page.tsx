@@ -6,7 +6,9 @@ import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { signUp, friendlyError } from '@/lib/auth'
+import { signUp } from '@/lib/auth'
+import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
+import { ErrorMessage } from '@/components/shared/error-message'
 
 interface SignupPageProps {
   onClose?: () => void
@@ -19,7 +21,7 @@ export default function SignupPage({ onClose }: SignupPageProps = {}) {
   const [password, setPassword] = useState('')
   const [obscure, setObscure] = useState(true)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<TranslatedError | null>(null)
   const [info, setInfo] = useState<string | null>(null)
 
   const handleBack = () => {
@@ -34,12 +36,20 @@ export default function SignupPage({ onClose }: SignupPageProps = {}) {
     e.preventDefault()
 
     if (!name.trim() || !identifier.trim()) {
-      setError('Fill in your name and email/phone.')
+      setError({
+        title: 'Missing information',
+        message: 'Fill in your name and email or phone number.',
+        action: 'Fill in all fields to create an account.',
+      })
       return
     }
 
     if (password.length < 6) {
-      setError('Password must be at least 6 characters.')
+      setError({
+        title: 'Password too short',
+        message: 'Use at least 6 characters.',
+        action: 'Use at least 6 characters.',
+      })
       return
     }
 
@@ -65,7 +75,7 @@ export default function SignupPage({ onClose }: SignupPageProps = {}) {
         }, 1500)
       }
     } catch (err) {
-      setError(friendlyError(err))
+      setError(translateError(err, 'Signup'))
     } finally {
       setLoading(false)
     }
@@ -169,9 +179,11 @@ export default function SignupPage({ onClose }: SignupPageProps = {}) {
           </div>
 
           {error && (
-            <p className="text-sm text-red-600 dark:text-red-400 font-medium">
-              {error}
-            </p>
+            <ErrorMessage
+              title={error.title}
+              message={error.message}
+              action={error.action}
+            />
           )}
 
           {info && (

@@ -17,6 +17,9 @@ import { useAppTheme } from '@/context/theme-context'
 import { useDashboardData } from '@/hooks/use-dashboard-data'
 import { usePtsDashboard } from '@/hooks/use-pts-data'
 import { daysOverdue } from '@/lib/revisions'
+import { translateError } from '@/lib/errors/translate-error'
+import { ErrorMessage } from '@/components/shared/error-message'
+import { TodoCard } from '@/components/features/todos/todo-card'
 
 export function TodayView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
@@ -107,32 +110,13 @@ export function TodayView() {
         {/* Error Message with Retry Button                           */}
         {/* ========================================================= */}
         {isError && (
-          <GlassCard className="p-6 border-red-500/30 bg-red-50/40 dark:bg-red-950/20">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div className="size-10 rounded-2xl bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
-                  <AlertCircle className="size-5" />
-                </div>
-                <div>
-                  <h3 className="text-base sm:text-lg font-semibold text-red-900 dark:text-red-200">
-                    Unable to load dashboard data
-                  </h3>
-                  <p className="text-xs text-red-700 dark:text-red-300 mt-0.5">
-                    {error?.message || 'Error communicating with Supabase database.'}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => refetch()}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-red-600 text-white hover:bg-red-700 transition-colors shadow-sm cursor-pointer"
-              >
-                <RefreshCw className="size-3.5" />
-                <span>Retry</span>
-              </button>
-            </div>
-          </GlassCard>
+          <ErrorMessage
+            title="Couldn't load today's schedule"
+            message={translateError(error, 'Today dashboard').message}
+            action={translateError(error, 'Today dashboard').action}
+            onRetry={() => refetch()}
+            className="mb-6"
+          />
         )}
 
         {/* ========================================================= */}
@@ -321,7 +305,7 @@ export function TodayView() {
                       <GraduationCap className="size-6" />
                     </div>
                     <p className="text-[15px] font-medium text-slate-600 dark:text-slate-400">
-                      No classes today.
+                      Nothing here yet
                     </p>
                     <p className="text-[14px] font-normal text-slate-400 max-w-xs">
                       All your class hours are free for self-study and revisions.
@@ -400,7 +384,7 @@ export function TodayView() {
                       <RotateCcw className="size-6" />
                     </div>
                     <p className="text-[15px] font-medium text-slate-600 dark:text-slate-400">
-                      Nothing due today.
+                      Nothing here yet
                     </p>
                     <p className="text-[14px] font-normal text-slate-400 max-w-xs">
                       Great job staying on top of your spaced repetition schedules!
@@ -446,7 +430,12 @@ export function TodayView() {
             </div>
 
             {/* ------------------------------------------------------- */}
-            {/* CARD 3: PRELIMS TEST SERIES (PTS) CARD                  */}
+            {/* CARD 4: TO-DO TOPICS                                    */}
+            {/* ------------------------------------------------------- */}
+            <TodoCard />
+
+            {/* ------------------------------------------------------- */}
+            {/* CARD 5: PRELIMS TEST SERIES (PTS) CARD                  */}
             {/* ------------------------------------------------------- */}
             <GlassCard className="p-[24px]">
               <div className="flex items-center justify-between mb-4 pb-3 border-b border-black/5 dark:border-white/10">
@@ -494,7 +483,7 @@ export function TodayView() {
                 </Link>
               ) : (
                 <div className="py-6 text-center text-[14px] font-normal text-slate-500 dark:text-slate-400">
-                  No upcoming tests scheduled.{' '}
+                  Nothing here yet.{' '}
                   <Link href="/pts" className="text-blue-500 font-medium hover:underline">
                     Create a test
                   </Link>{' '}

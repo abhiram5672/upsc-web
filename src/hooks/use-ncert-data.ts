@@ -77,7 +77,7 @@ export function useNcertData() {
     mutationFn: async ({ id, done }) => {
       const doneOn = done ? new Date().toISOString().substring(0, 10) : null
       const { error } = await toggleNcertChapter(supabase, id, done, doneOn)
-      if (error) throw new Error(error.message)
+      if (error) throw error
     },
     onMutate: async ({ id, done }) => {
       await queryClient.cancelQueries({ queryKey: ['ncert_chapters'] })
@@ -109,7 +109,7 @@ export function useNcertData() {
       }))
 
       const { error } = await supabase.from('ncert_chapters').insert(rows)
-      if (error) throw new Error(error.message)
+      if (error) throw error
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['ncert_chapters'] })
@@ -133,7 +133,7 @@ export function useNcertData() {
         .ilike('class_level', classLevel)
         .ilike('subject', subject)
 
-      if (error) throw new Error(error.message)
+      if (error) throw error
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['ncert_chapters'] })

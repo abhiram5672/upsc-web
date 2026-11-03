@@ -22,12 +22,17 @@ import {
   useGroupDetail,
   type StudyGroup,
 } from '@/hooks/use-groups-data'
+import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
+import { ErrorMessage, showError } from '@/components/shared/error-message'
 
 export function GroupsView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const {
     groups,
     isLoading,
+    isError,
+    error,
+    refetch,
     createGroup,
     isCreating,
     joinGroup,
@@ -44,7 +49,7 @@ export function GroupsView() {
   const [newGroupName, setNewGroupName] = useState('')
   const [isJoinOpen, setIsJoinOpen] = useState(false)
   const [inviteCodeInput, setInviteCodeInput] = useState('')
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [errorMsg, setErrorMsg] = useState<TranslatedError | null>(null)
 
   // Details data for selected group
   const { liveMembers, leaderboard } = useGroupDetail(
@@ -60,36 +65,52 @@ export function GroupsView() {
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newGroupName.trim()) return
+    if (!newGroupName.trim()) {
+      setErrorMsg({
+        title: 'Missing information',
+        message: 'Group name cannot be empty.',
+        action: 'Enter a group name.',
+      })
+      return
+    }
     setErrorMsg(null)
     try {
       await createGroup({ name: newGroupName.trim() })
       setNewGroupName('')
       setIsCreateOpen(false)
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to create group')
+      setErrorMsg(translateError(err, 'Create group'))
     }
   }
 
   const handleJoinSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!inviteCodeInput.trim()) return
+    if (!inviteCodeInput.trim()) {
+      setErrorMsg({
+        title: 'Missing information',
+        message: 'Invite code cannot be empty.',
+        action: 'Enter an 8-character invite code.',
+      })
+      return
+    }
     setErrorMsg(null)
     try {
       await joinGroup({ code: inviteCodeInput.trim() })
       setInviteCodeInput('')
       setIsJoinOpen(false)
     } catch (err: unknown) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Invalid invite code or group not found'
-      )
+      setErrorMsg(translateError(err, 'Join group'))
     }
   }
 
   const handleLeave = async (groupId: string) => {
     if (confirm('Are you sure you want to leave this study group?')) {
-      await leaveGroup({ groupId })
-      setSelectedGroup(null)
+      try {
+        await leaveGroup({ groupId })
+        setSelectedGroup(null)
+      } catch (err) {
+        showError(err, 'Leave group')
+      }
     }
   }
 
@@ -356,6 +377,17 @@ export function GroupsView() {
               </div>
             </div>
 
+            {/* Loading Failure */}
+            {isError && (
+              <ErrorMessage
+                title="Couldn't load groups"
+                message={translateError(error, 'Groups load').message}
+                action={translateError(error, 'Groups load').action}
+                onRetry={() => refetch()}
+                className="mb-6"
+              />
+            )}
+
             {/* Groups Grid */}
             {isLoading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-pulse">
@@ -368,7 +400,7 @@ export function GroupsView() {
                   <Users className="size-7" />
                 </div>
                 <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                  You haven&apos;t joined any study groups yet
+                  Nothing here yet
                 </h3>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
                   Create a new circle for your peer study group or enter an invite code to join an existing group.
@@ -458,7 +490,13 @@ export function GroupsView() {
                       disabled={isCreating}
                     />
                   </div>
-                  {errorMsg && <p className="text-xs text-red-500 font-semibold">{errorMsg}</p>}
+                  {errorMsg && (
+                    <ErrorMessage
+                      title={errorMsg.title}
+                      message={errorMsg.message}
+                      action={errorMsg.action}
+                    />
+                  )}
                   <div className="flex items-center justify-end gap-2 pt-2">
                     <button
                       type="button"
@@ -507,7 +545,13 @@ export function GroupsView() {
                       disabled={isJoining}
                     />
                   </div>
-                  {errorMsg && <p className="text-xs text-red-500 font-semibold">{errorMsg}</p>}
+                  {errorMsg && (
+                    <ErrorMessage
+                      title={errorMsg.title}
+                      message={errorMsg.message}
+                      action={errorMsg.action}
+                    />
+                  )}
                   <div className="flex items-center justify-end gap-2 pt-2">
                     <button
                       type="button"

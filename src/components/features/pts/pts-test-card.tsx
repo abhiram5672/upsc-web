@@ -20,6 +20,7 @@ import {
 import { type PtsCard, type PtsTopic } from '@/lib/pts'
 import { usePtsMutations } from '@/hooks/use-pts-data'
 import { cn } from '@/lib/utils'
+import { showError } from '@/components/shared/error-message'
 
 interface PtsTestCardProps {
   card: PtsCard
@@ -79,7 +80,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
     try {
       await setTestCompleted({ id: card.id, completed: !card.completed })
     } catch (e) {
-      console.error(e)
+      showError(e, 'Toggle test completed')
     }
   }
 
@@ -88,7 +89,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
       try {
         await deleteTest(card.id)
       } catch (e) {
-        console.error(e)
+        showError(e, 'Delete test')
       }
     }
   }
@@ -101,7 +102,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
       await addTopic({ testId: card.id, label: newTopicLabel.trim() })
       setNewTopicLabel('')
     } catch (e) {
-      console.error(e)
+      showError(e, 'Add test topic')
     } finally {
       setAddingTopic(false)
     }
@@ -113,7 +114,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
       await editTopic({ id: topicId, label: editingTopicLabel.trim() })
       setEditingTopicId(null)
     } catch (e) {
-      console.error(e)
+      showError(e, 'Edit test topic')
     }
   }
 
@@ -122,7 +123,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
       try {
         await deleteTopic(topicId)
       } catch (e) {
-        console.error(e)
+        showError(e, 'Delete test topic')
       }
     }
   }

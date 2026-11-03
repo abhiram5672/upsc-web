@@ -15,10 +15,12 @@ import { PtsTestCard } from '@/components/features/pts/pts-test-card'
 import { PtsTestModal } from '@/components/features/pts/pts-test-modal'
 import { type PtsCard } from '@/lib/pts'
 import { cn } from '@/lib/utils'
+import { ErrorMessage } from '@/components/shared/error-message'
+import { translateError } from '@/lib/errors/translate-error'
 
 export function PtsView() {
   const { currentAccentColor } = useAppTheme()
-  const { data: cards = [], isLoading, isFetching, refetch } = usePtsCards()
+  const { data: cards = [], isLoading, isFetching, isError, error, refetch } = usePtsCards()
   const { data: dashboard } = usePtsDashboard()
 
   const [activeFilter, setActiveFilter] = useState<'All' | 'Upcoming' | 'Pending' | 'Completed'>('All')
@@ -215,6 +217,17 @@ export function PtsView() {
           </div>
         </div>
 
+        {/* Error state */}
+        {isError && (
+          <ErrorMessage
+            title="Couldn't load PTS tests"
+            message={translateError(error, 'pts').message}
+            action="Check your connection or try again."
+            onRetry={() => refetch()}
+            retryLabel="Try again"
+          />
+        )}
+
         {/* Cards Grid */}
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-pulse">
@@ -227,12 +240,14 @@ export function PtsView() {
               <Award className="size-8" />
             </div>
             <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">
-              No tests match your filter
+              {cards.length === 0 ? 'Nothing here yet' : 'No tests match your filter'}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mb-6">
-              {searchQuery
+              {cards.length === 0
+                ? 'Create your first Prelims Test Series card to track topics and scheduled revisions.'
+                : searchQuery
                 ? `No tests found matching "${searchQuery}". Try a different keyword.`
-                : 'Create your first Prelims Test Series card to track topics and scheduled revisions.'}
+                : 'No tests found in this category. Try switching tabs.'}
             </p>
             <button
               type="button"

@@ -7,6 +7,7 @@ import {
   fetchClasses,
   updateClassStatus,
   insertClass,
+  updateClass,
   deleteClass,
 } from '@/lib/rpc/classes'
 
@@ -22,6 +23,8 @@ export interface ClassItem {
   teacher: string
   status: ClassStatus
   hours: number
+  sync_to_calendar?: boolean
+  calendar_event_id?: string | null
 }
 
 function timeStringToMinutes(hhmmss: string): number {
@@ -54,6 +57,8 @@ export function useClassesData() {
             teacher: 'Dr. M. Sharma',
             status: 'Attended',
             hours: 2.0,
+            sync_to_calendar: true,
+            calendar_event_id: null,
           },
           {
             id: 'c2',
@@ -65,6 +70,8 @@ export function useClassesData() {
             teacher: 'Prof. V. Rao',
             status: 'Pending',
             hours: 1.5,
+            sync_to_calendar: true,
+            calendar_event_id: null,
           },
           {
             id: 'c3',
@@ -76,6 +83,8 @@ export function useClassesData() {
             teacher: 'A. Verma',
             status: 'Attended',
             hours: 2.0,
+            sync_to_calendar: true,
+            calendar_event_id: null,
           },
         ]
       }
@@ -101,6 +110,8 @@ export function useClassesData() {
           teacher: c.teacher || '',
           status: c.status as ClassStatus,
           hours,
+          sync_to_calendar: c.sync_to_calendar ?? true,
+          calendar_event_id: c.calendar_event_id || null,
         }
       })
     },
@@ -114,7 +125,7 @@ export function useClassesData() {
   >({
     mutationFn: async ({ id, status }) => {
       const { error } = await updateClassStatus(supabase, id, status)
-      if (error) throw new Error(error.message)
+      if (error) throw error
     },
     onMutate: async ({ id, status }) => {
       await queryClient.cancelQueries({ queryKey: ['classes'] })
@@ -131,7 +142,7 @@ export function useClassesData() {
 
   // Add class mutation
   const addClassMutation = useMutation<
-    void,
+    ClassItem,
     Error,
     {
       date: string
@@ -139,13 +150,14 @@ export function useClassesData() {
       end: string
       subject: string
       teacher: string
+      sync_to_calendar?: boolean
     }
   >({
-    mutationFn: async ({ date, start, end, subject, teacher }) => {
+    mutationFn: async ({ date, start, end, subject, teacher, sync_to_calendar = true }) => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) throw new Error('Not authenticated')
 
-      const { error } = await insertClass(supabase, {
+      const { data, error } = await insertClass(supabase, {
         user_id: user.id,
         class_date: date,
         start_time: `${start}:00`,
@@ -153,9 +165,72 @@ export function useClassesData() {
         subject: subject.trim(),
         teacher: teacher.trim(),
         status: 'Pending',
+        sync_to_calendar,
       })
 
-      if (error) throw new Error(error.message)
+      if (error) throw error
+
+      return {
+        id: data.id,
+        user_id: data.user_id,
+        class_date: data.class_date,
+        start_time: start,
+        end_time: end,
+        subject: data.subject,
+        teacher: data.teacher || '',
+        status: data.status as ClassStatus,
+        hours: Math.max(0, (timeStringToMinutes(end) - timeStringToMinutes(start)) / 60),
+        sync_to_calendar: data.sync_to_calendar ?? sync_to_calendar,
+        calendar_event_id: data.calendar_event_id || null,
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['classes'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+
+  // Edit class mutation
+  const editClassMutation = useMutation<
+    ClassItem,
+    Error,
+    {
+      id: string
+      date: string
+      start: string
+      end: string
+      subject: string
+      teacher: string
+      sync_to_calendar?: boolean
+      calendar_event_id?: string | null
+    }
+  >({
+    mutationFn: async ({ id, date, start, end, subject, teacher, sync_to_calendar, calendar_event_id }) => {
+      const { data, error } = await updateClass(supabase, id, {
+        class_date: date,
+        start_time: `${start}:00`,
+        end_time: `${end}:00`,
+        subject: subject.trim(),
+        teacher: teacher.trim(),
+        sync_to_calendar,
+        calendar_event_id,
+      })
+
+      if (error) throw error
+
+      return {
+        id: data.id,
+        user_id: data.user_id,
+        class_date: data.class_date,
+        start_time: start,
+        end_time: end,
+        subject: data.subject,
+        teacher: data.teacher || '',
+        status: data.status as ClassStatus,
+        hours: Math.max(0, (timeStringToMinutes(end) - timeStringToMinutes(start)) / 60),
+        sync_to_calendar: data.sync_to_calendar ?? sync_to_calendar,
+        calendar_event_id: data.calendar_event_id || null,
+      }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['classes'] })
@@ -167,7 +242,7 @@ export function useClassesData() {
   const deleteClassMutation = useMutation<void, Error, { id: string }>({
     mutationFn: async ({ id }) => {
       const { error } = await deleteClass(supabase, id)
-      if (error) throw new Error(error.message)
+      if (error) throw error
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['classes'] })
@@ -180,6 +255,7 @@ export function useClassesData() {
     classes: query.data || [],
     setStatus: setStatusMutation.mutateAsync,
     addClass: addClassMutation.mutateAsync,
+    editClass: editClassMutation.mutateAsync,
     deleteClass: deleteClassMutation.mutateAsync,
   }
 }

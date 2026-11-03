@@ -17,10 +17,12 @@ import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
 import { useAppTheme } from '@/context/theme-context'
 import { useNcertData, CLASS_LEVELS, type NcertChapter } from '@/hooks/use-ncert-data'
+import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
+import { ErrorMessage, showError } from '@/components/shared/error-message'
 
 export function NcertView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
-  const { chapters, isLoading, toggleChapter, addBook, deleteBook } = useNcertData()
+  const { chapters, isLoading, isError, error, refetch, toggleChapter, addBook, deleteBook } = useNcertData()
 
   const [selectedClass, setSelectedClass] = useState<string>('Class 6')
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
@@ -31,7 +33,7 @@ export function NcertView() {
   const [modalSubject, setModalSubject] = useState('')
   const [modalCount, setModalCount] = useState('10')
   const [submitting, setSubmitting] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<TranslatedError | null>(null)
 
   // Distinct classes present in chapters
   const availableClasses = useMemo(() => {
@@ -70,7 +72,11 @@ export function NcertView() {
     e.preventDefault()
     const count = parseInt(modalCount, 10)
     if (!modalSubject.trim() || isNaN(count) || count < 1) {
-      setFormError('Please enter a subject and a valid chapter count (≥ 1).')
+      setFormError({
+        title: 'Invalid book details',
+        message: 'Please enter a subject and a valid chapter count (≥ 1).',
+        action: 'Fill in the subject and chapter count.',
+      })
       return
     }
 
@@ -88,9 +94,27 @@ export function NcertView() {
       setModalCount('10')
       setIsAddModalOpen(false)
     } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : 'Failed to add book')
+      setFormError(translateError(err, 'Add NCERT book'))
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const handleToggleChapter = async (id: string, done: boolean) => {
+    try {
+      await toggleChapter({ id, done })
+    } catch (err) {
+      showError(err, 'Toggle NCERT chapter')
+    }
+  }
+
+  const handleDeleteBook = async (classLevel: string, subject: string) => {
+    if (confirm(`Remove "${subject}" and all its chapters?`)) {
+      try {
+        await deleteBook({ classLevel, subject })
+      } catch (err) {
+        showError(err, 'Delete NCERT book')
+      }
     }
   }
 
@@ -182,6 +206,17 @@ export function NcertView() {
           })}
         </div>
 
+        {/* Loading Failure */}
+        {isError && (
+          <ErrorMessage
+            title="Couldn't load NCERT"
+            message={translateError(error, 'NCERT load').message}
+            action={translateError(error, 'NCERT load').action}
+            onRetry={() => refetch()}
+            className="mb-6"
+          />
+        )}
+
         {/* Loading */}
         {isLoading && (
           <div className="space-y-4 animate-pulse">
@@ -199,7 +234,7 @@ export function NcertView() {
                   <Library className="size-6" />
                 </div>
                 <h3 className="text-[20px] font-semibold text-slate-900 dark:text-white">
-                  No books added for {effectiveClass} yet
+                  Nothing here yet
                 </h3>
                 <p className="text-[15px] text-slate-500 max-w-sm mx-auto">
                   Add textbooks for {effectiveClass} to start checking off foundational chapters.
@@ -272,11 +307,9 @@ export function NcertView() {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation()
-                            if (confirm(`Remove "${subj}" and all its chapters?`)) {
-                              deleteBook({ classLevel: effectiveClass, subject: subj })
-                            }
+                            handleDeleteBook(effectiveClass, subj)
                           }}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
                           title="Delete book"
                         >
                           <Trash2 className="size-4" />
@@ -299,7 +332,7 @@ export function NcertView() {
                           {subjChapters.map((ch) => (
                             <GlassCardInner
                               key={ch.id}
-                              onClick={() => toggleChapter({ id: ch.id, done: !ch.done })}
+                              onClick={() => handleToggleChapter(ch.id, !ch.done)}
                               className="p-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors"
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
@@ -307,7 +340,7 @@ export function NcertView() {
                                    type="button"
                                    onClick={(e) => {
                                      e.stopPropagation()
-                                     toggleChapter({ id: ch.id, done: !ch.done })
+                                     handleToggleChapter(ch.id, !ch.done)
                                    }}
                                    className={`size-5 rounded-md flex items-center justify-center transition-all ${
                                      ch.done
@@ -415,9 +448,11 @@ export function NcertView() {
                    </div>
 
                    {formError && (
-                     <p className="text-xs text-red-600 dark:text-red-400 font-semibold">
-                       {formError}
-                     </p>
+                     <ErrorMessage
+                       title={formError.title}
+                       message={formError.message}
+                       action={formError.action}
+                     />
                    )}
 
                    <div className="pt-3 flex items-center justify-end gap-3">

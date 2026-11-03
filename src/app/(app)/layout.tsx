@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { TodoFab } from '@/components/features/todos/todo-fab'
 
 export default function AppLayoutGroup({
   children,
@@ -39,5 +40,10 @@ export default function AppLayoutGroup({
     }
   }, [router])
 
-  return <>{children}</>
+  return (
+    <>
+      {children}
+      <TodoFab />
+    </>
+  )
 }

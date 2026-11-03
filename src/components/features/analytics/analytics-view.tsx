@@ -14,10 +14,12 @@ import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard } from '@/components/ui/glass-card'
 import { useAppTheme } from '@/context/theme-context'
 import { useAnalyticsData } from '@/hooks/use-analytics-data'
+import { translateError } from '@/lib/errors/translate-error'
+import { ErrorMessage } from '@/components/shared/error-message'
 
 export function AnalyticsView() {
   const { currentAccentColor } = useAppTheme()
-  const { data } = useAnalyticsData()
+  const { data, isLoading, isError, error, refetch } = useAnalyticsData()
 
   const maxVal =
     data?.chartPoints.reduce((max, p) => (p.hours > max ? p.hours : max), 0) || 1
@@ -51,6 +53,17 @@ export function AnalyticsView() {
             </p>
           </div>
         </div>
+
+        {/* Loading Failure */}
+        {isError && (
+          <ErrorMessage
+            title="Couldn't load analytics"
+            message={translateError(error, 'Analytics load').message}
+            action={translateError(error, 'Analytics load').action}
+            onRetry={() => refetch()}
+            className="mb-6"
+          />
+        )}
 
         {/* 1. TOP METRIC TILES */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[16px] lg:gap-[20px] mb-[24px]">
@@ -269,9 +282,14 @@ export function AnalyticsView() {
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-slate-400 py-6 text-center">
-                No subject sessions recorded today yet.
-              </p>
+              <div className="py-6 text-center space-y-1">
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                  Nothing here yet
+                </p>
+                <p className="text-xs text-slate-400">
+                  Log study sessions to see your subject breakdown.
+                </p>
+              </div>
             )}
           </GlassCard>
         </div>
