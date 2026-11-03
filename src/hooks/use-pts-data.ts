@@ -1,7 +1,8 @@
 'use client'
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
+import { getKolkataTodayString } from '@/lib/kolkata-date'
 import {
   ptsCardsRpc,
   ptsDashboardRpc,
@@ -18,15 +19,25 @@ import {
 } from '@/lib/rpc/pts'
 import {
   type PtsCard,
+  type PtsCardState,
   type PtsTopic,
   type PtsRevisionItem,
   type PtsDashboardSummary,
   DEFAULT_PTS_DASHBOARD,
+  DEFAULT_PTS_REVISION_GAPS,
+  calculateRevisionNextDue,
+  calculateTopicFields,
+  generateNextTestNo,
+  computePtsDashboardSummary,
+  computePtsRevisionsDueList,
+  formatDueShort,
 } from '@/lib/pts'
 
-const DEMO_PTS_CARDS: PtsCard[] = [
+const LOCAL_STORAGE_KEY = 'upsc_pts_cards_v1'
+
+const INITIAL_DEMO_PTS_CARDS: PtsCard[] = [
   {
-    id: 'demo-pts-1',
+    id: 'pts-01',
     testNo: 'PTS 01',
     title: 'Polity & Constitution: Preamble, FR, DPSP & Parliament',
     type: 'PTS test',
@@ -43,7 +54,7 @@ const DEMO_PTS_CARDS: PtsCard[] = [
     progress: 0.5,
     topics: [
       {
-        id: 'demo-tp-1',
+        id: 'tp-1',
         label: 'Historical Underpinnings & Preamble',
         done: true,
         doneOn: '2026-10-30',
@@ -56,7 +67,7 @@ const DEMO_PTS_CARDS: PtsCard[] = [
         isDueToday: false,
       },
       {
-        id: 'demo-tp-2',
+        id: 'tp-2',
         label: 'Fundamental Rights (Art 14 - 32)',
         done: true,
         doneOn: '2026-10-28',
@@ -69,7 +80,7 @@ const DEMO_PTS_CARDS: PtsCard[] = [
         isDueToday: false,
       },
       {
-        id: 'demo-tp-3',
+        id: 'tp-3',
         label: 'Directive Principles & Fundamental Duties',
         done: false,
         doneOn: null,
@@ -82,7 +93,7 @@ const DEMO_PTS_CARDS: PtsCard[] = [
         isDueToday: false,
       },
       {
-        id: 'demo-tp-4',
+        id: 'tp-4',
         label: 'Parliament & State Legislatures',
         done: false,
         doneOn: null,
@@ -97,7 +108,7 @@ const DEMO_PTS_CARDS: PtsCard[] = [
     ],
   },
   {
-    id: 'demo-pts-2',
+    id: 'pts-02',
     testNo: 'PTS 02',
     title: 'Modern Indian History & National Movement (1857-1947)',
     type: 'PTS test',
@@ -114,20 +125,20 @@ const DEMO_PTS_CARDS: PtsCard[] = [
     progress: 0.33,
     topics: [
       {
-        id: 'demo-tp-5',
+        id: 'tp-5',
         label: 'Revolt of 1857 and Tribal/Peasant Movements',
         done: true,
         doneOn: '2026-11-01',
         revisionLog: [],
         revisionStage: 0,
         totalRevisions: 4,
-        nextDue: '2026-11-01',
-        statusText: 'Rev 1 of 4, due 01 Nov',
+        nextDue: '2026-11-02',
+        statusText: 'Rev 1 of 4, due 02 Nov',
         isOverdue: false,
-        isDueToday: true,
+        isDueToday: false,
       },
       {
-        id: 'demo-tp-6',
+        id: 'tp-6',
         label: 'Early Congress & Partition of Bengal (1905)',
         done: false,
         doneOn: null,
@@ -140,7 +151,7 @@ const DEMO_PTS_CARDS: PtsCard[] = [
         isDueToday: false,
       },
       {
-        id: 'demo-tp-7',
+        id: 'tp-7',
         label: 'Gandhian Era & Mass Movements',
         done: false,
         doneOn: null,
@@ -155,7 +166,7 @@ const DEMO_PTS_CARDS: PtsCard[] = [
     ],
   },
   {
-    id: 'demo-pts-3',
+    id: 'pts-03',
     testNo: 'ART 01',
     title: 'Revision Test 01 (Polity & History)',
     type: 'Revision (ART)',
@@ -173,7 +184,7 @@ const DEMO_PTS_CARDS: PtsCard[] = [
     topics: [],
   },
   {
-    id: 'demo-pts-4',
+    id: 'pts-04',
     testNo: 'PTS 00',
     title: 'Diagnostic Baseline Prelims Assessment',
     type: 'PTS test',
@@ -190,7 +201,7 @@ const DEMO_PTS_CARDS: PtsCard[] = [
     progress: 1.0,
     topics: [
       {
-        id: 'demo-tp-8',
+        id: 'tp-8',
         label: 'General Science & Environment Basics',
         done: true,
         doneOn: '2026-10-14',
@@ -203,7 +214,7 @@ const DEMO_PTS_CARDS: PtsCard[] = [
         isDueToday: false,
       },
       {
-        id: 'demo-tp-9',
+        id: 'tp-9',
         label: 'Indian Geography Mapping & Resources',
         done: true,
         doneOn: '2026-10-14',
@@ -219,40 +230,173 @@ const DEMO_PTS_CARDS: PtsCard[] = [
   },
 ]
 
-const DEMO_PTS_DASHBOARD: PtsDashboardSummary = {
-  nextTestId: 'demo-pts-1',
-  nextTestNo: 'PTS 01',
-  nextTestTitle: 'Polity & Constitution: Preamble, FR, DPSP & Parliament',
-  nextTestDate: '2026-11-04',
-  daysToNextTest: 3,
-  overdueCount: 1,
-  dueTodayCount: 1,
-  due7DaysCount: 1,
-  totalTests: 4,
-  completedTests: 1,
+function getStoredLocalCards(): PtsCard[] {
+  if (typeof window === 'undefined') return INITIAL_DEMO_PTS_CARDS
+  try {
+    const raw = localStorage.getItem(LOCAL_STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed as PtsCard[]
+      }
+    }
+  } catch {
+    // ignore json error
+  }
+  return INITIAL_DEMO_PTS_CARDS
 }
 
-export function usePtsCards() {
+function saveStoredLocalCards(cards: PtsCard[]): void {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(cards))
+  } catch {
+    // ignore quota/storage error
+  }
+}
+
+/**
+ * Recomputes dynamic card attributes (states, counts, progress) for a list of cards
+ */
+function refreshCardStates(cards: PtsCard[]): PtsCard[] {
+  const today = getKolkataTodayString()
+
+  // Find the single earliest uncompleted test on or after today
+  let upcomingId: string | null = null
+  const candidates = cards
+    .filter((c) => !c.completed && c.testDate && c.testDate >= today)
+    .sort((a, b) => (a.testDate! > b.testDate! ? 1 : a.testDate! < b.testDate! ? -1 : 0))
+
+  if (candidates.length > 0) {
+    upcomingId = candidates[0].id
+  }
+
+  return cards.map((c) => {
+    const isCompleted = Boolean(c.completed)
+    const cardState = isCompleted
+      ? 'completed'
+      : c.id === upcomingId
+      ? 'upcoming'
+      : 'pending'
+
+    let doneCount = 0
+    const refreshedTopics = (c.topics || []).map((tp) => {
+      const refreshed = calculateTopicFields(tp, isCompleted, today, DEFAULT_PTS_REVISION_GAPS)
+      if (refreshed.done) doneCount++
+      return refreshed
+    })
+
+    const total = refreshedTopics.length
+    const progress = total > 0 ? Number((doneCount / total).toFixed(2)) : 0
+
+    return {
+      ...c,
+      completed: isCompleted,
+      cardState,
+      topicsTotal: total,
+      topicsDone: doneCount,
+      progress,
+      topics: refreshedTopics,
+    }
+  })
+}
+
+/**
+ * Maps raw RPC returned JSON (in snake_case) to standard camelCase PtsCard[]
+ */
+function mapRawRpcCards(rawCards: Record<string, unknown>[]): PtsCard[] {
+  const today = getKolkataTodayString()
+
+  return rawCards.map((t) => {
+    const rawTopics = (t.topics || []) as Record<string, unknown>[]
+    let doneCount = 0
+
+    const topics: PtsTopic[] = rawTopics.map((tp) => {
+      const isDone = Boolean(tp.done)
+      if (isDone) doneCount++
+      const log = Array.isArray(tp.revision_log) ? tp.revision_log.map(String) : []
+      const stage = Number(tp.revision_stage ?? log.length)
+      const nextDueStr = tp.next_due ? String(tp.next_due) : null
+
+      return {
+        id: String(tp.id),
+        label: String(tp.label || ''),
+        done: isDone,
+        doneOn: tp.done_on ? String(tp.done_on) : null,
+        revisionLog: log,
+        revisionStage: stage,
+        totalRevisions: Number(tp.total_revisions ?? 4),
+        nextDue: nextDueStr,
+        statusText: String(tp.status_text || 'Not studied'),
+        isOverdue: Boolean(tp.is_overdue),
+        isDueToday: Boolean(tp.is_due_today),
+      }
+    })
+
+    const total = topics.length
+    const isCompleted = Boolean(t.completed)
+    const rawState = String(t.card_state || '')
+    const cardState: PtsCardState =
+      rawState === 'upcoming' || rawState === 'completed' || rawState === 'pending'
+        ? rawState
+        : isCompleted
+        ? 'completed'
+        : 'pending'
+
+    return {
+      id: String(t.id),
+      testNo: String(t.test_no || ''),
+      title: String(t.title || ''),
+      type: String(t.type || 'PTS test'),
+      testDate: t.test_date ? String(t.test_date) : null,
+      startTime: t.start_time ? String(t.start_time) : null,
+      endTime: t.end_time ? String(t.end_time) : null,
+      covers: Array.isArray(t.covers) ? t.covers.map(String) : [],
+      notes: String(t.notes || ''),
+      score: t.score != null ? Number(t.score) : null,
+      completed: isCompleted,
+      cardState,
+      topicsTotal: Number(t.topics_total ?? total),
+      topicsDone: Number(t.topics_done ?? doneCount),
+      progress: Number(t.progress ?? (total > 0 ? doneCount / total : 0)),
+      topics,
+    }
+  })
+}
+
+export function usePtsCards(): UseQueryResult<PtsCard[], Error> {
   const supabase = createClient()
 
   return useQuery<PtsCard[], Error>({
     queryKey: ['pts_cards'],
-    queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) {
-        return DEMO_PTS_CARDS
+    queryFn: async (): Promise<PtsCard[]> => {
+      const localCards = refreshCardStates(getStoredLocalCards())
+
+      // Check if user is signed in
+      let userId: string | null = null
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+        userId = user?.id || null
+      } catch {
+        // network or auth error
+      }
+
+      if (!userId) {
+        return localCards
       }
 
       // 1. Try Postgres RPC
       try {
         const { data, error } = await ptsCardsRpc(supabase)
         if (!error && Array.isArray(data) && data.length > 0) {
-          return data as PtsCard[]
+          const mapped = mapRawRpcCards(data as Record<string, unknown>[])
+          saveStoredLocalCards(mapped)
+          return mapped
         }
       } catch {
-        // Fallback to table queries
+        // Fallback
       }
 
       // 2. Direct table query fallback
@@ -260,12 +404,12 @@ export function usePtsCards() {
         const { data: tests, error } = await supabase
           .from('pts_tests')
           .select('*, pts_topics(*)')
-          .eq('user_id', user.id)
+          .eq('user_id', userId)
           .order('completed', { ascending: true })
           .order('test_date', { ascending: true })
 
         if (!error && Array.isArray(tests) && tests.length > 0) {
-          const today = new Date().toISOString().split('T')[0]
+          const today = getKolkataTodayString()
           let upcomingId: string | null = null
           for (const t of tests) {
             if (!t.completed && t.test_date && t.test_date >= today) {
@@ -274,51 +418,34 @@ export function usePtsCards() {
             }
           }
 
-          return tests.map((t: Record<string, unknown>) => {
+          const mapped: PtsCard[] = tests.map((t: Record<string, unknown>) => {
             const rawTopics = (t.pts_topics || []) as Record<string, unknown>[]
             let doneCount = 0
             const topics: PtsTopic[] = rawTopics.map((tp) => {
               const isDone = Boolean(tp.done)
               if (isDone) doneCount++
               const log = Array.isArray(tp.revision_log) ? tp.revision_log.map(String) : []
-              const stage = log.length
-              const nextDueStr = tp.next_due ? String(tp.next_due) : null
-              const isOverdue = isDone && !t.completed && Boolean(nextDueStr && nextDueStr < today)
-              const isDueToday = isDone && !t.completed && Boolean(nextDueStr && nextDueStr === today)
 
-              let statusText = 'Not studied'
-              if (t.completed) {
-                statusText = 'Paused, test completed'
-              } else if (!isDone) {
-                statusText = 'Not studied'
-              } else if (stage >= 4) {
-                statusText = 'All revisions done'
-              } else if (nextDueStr) {
-                statusText = `Rev ${stage + 1} of 4, due ${nextDueStr}`
-              }
-
-              return {
-                id: String(tp.id),
-                label: String(tp.label || ''),
-                done: isDone,
-                doneOn: tp.done_on ? String(tp.done_on) : null,
-                revisionLog: log,
-                revisionStage: stage,
-                totalRevisions: 4,
-                nextDue: nextDueStr,
-                statusText,
-                isOverdue,
-                isDueToday,
-              }
+              return calculateTopicFields(
+                {
+                  id: String(tp.id),
+                  label: String(tp.label || ''),
+                  done: isDone,
+                  doneOn: tp.done_on ? String(tp.done_on) : null,
+                  revisionLog: log,
+                },
+                Boolean(t.completed),
+                today
+              )
             })
 
             const total = topics.length
             const isCompleted = Boolean(t.completed)
-            const cardState = isCompleted
+            const cardState: PtsCardState = isCompleted
               ? 'completed'
               : t.id === upcomingId
-                ? 'upcoming'
-                : 'pending'
+              ? 'upcoming'
+              : 'pending'
 
             return {
               id: String(t.id),
@@ -335,104 +462,83 @@ export function usePtsCards() {
               cardState,
               topicsTotal: total,
               topicsDone: doneCount,
-              progress: total > 0 ? doneCount / total : 0,
+              progress: total > 0 ? Number((doneCount / total).toFixed(2)) : 0,
               topics,
             }
           })
+
+          saveStoredLocalCards(mapped)
+          return mapped
         }
       } catch {
-        // Fallback
+        // Fallback to local
       }
 
-      return DEMO_PTS_CARDS
+      return localCards
     },
   })
 }
 
 export function usePtsDashboard() {
   const supabase = createClient()
+  const { data: cards = [] } = usePtsCards()
+  const today = getKolkataTodayString()
 
   return useQuery<PtsDashboardSummary, Error>({
-    queryKey: ['pts_dashboard'],
+    queryKey: ['pts_dashboard', cards],
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) {
-        return DEMO_PTS_DASHBOARD
-      }
+      const fallbackSummary = computePtsDashboardSummary(cards, today)
 
       try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+        if (!user) return fallbackSummary
+
         const { data, error } = await ptsDashboardRpc(supabase)
         if (!error && data && typeof data === 'object') {
           const d = data as Record<string, unknown>
           return {
-            nextTestId: d.next_test_id ? String(d.next_test_id) : null,
-            nextTestNo: d.next_test_no ? String(d.next_test_no) : null,
-            nextTestTitle: d.next_test_title ? String(d.next_test_title) : null,
-            nextTestDate: d.next_test_date ? String(d.next_test_date) : null,
-            daysToNextTest: d.days_to_next_test != null ? Number(d.days_to_next_test) : null,
-            overdueCount: Number(d.overdue_count ?? 0),
-            dueTodayCount: Number(d.due_today_count ?? 0),
-            due7DaysCount: Number(d.due_7_days_count ?? 0),
-            totalTests: Number(d.total_tests ?? 0),
-            completedTests: Number(d.completed_tests ?? 0),
+            nextTestId: d.next_test_id ? String(d.next_test_id) : fallbackSummary.nextTestId,
+            nextTestNo: d.next_test_no ? String(d.next_test_no) : fallbackSummary.nextTestNo,
+            nextTestTitle: d.next_test_title ? String(d.next_test_title) : fallbackSummary.nextTestTitle,
+            nextTestDate: d.next_test_date ? String(d.next_test_date) : fallbackSummary.nextTestDate,
+            daysToNextTest:
+              d.days_to_next_test != null ? Number(d.days_to_next_test) : fallbackSummary.daysToNextTest,
+            overdueCount: Number(d.overdue_count ?? fallbackSummary.overdueCount),
+            dueTodayCount: Number(d.due_today_count ?? fallbackSummary.dueTodayCount),
+            due7DaysCount: Number(d.due_7_days_count ?? fallbackSummary.due7DaysCount),
+            totalTests: Number(d.total_tests ?? fallbackSummary.totalTests),
+            completedTests: Number(d.completed_tests ?? fallbackSummary.completedTests),
           }
         }
       } catch {
         // Fallback
       }
 
-      return DEMO_PTS_DASHBOARD
+      return fallbackSummary
     },
   })
 }
 
 export function usePtsRevisionsDue() {
   const supabase = createClient()
+  const { data: cards = [] } = usePtsCards()
+  const today = getKolkataTodayString()
 
   return useQuery<PtsRevisionItem[], Error>({
-    queryKey: ['pts_revisions_due'],
+    queryKey: ['pts_revisions_due', cards],
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) {
-        return [
-          {
-            topicId: 'demo-tp-2',
-            topicLabel: 'Fundamental Rights (Art 14 - 32)',
-            testId: 'demo-pts-1',
-            testNo: 'PTS 01',
-            testTitle: 'Polity & Constitution',
-            testType: 'PTS test',
-            doneOn: '2026-10-28',
-            revisionStage: 1,
-            totalRevisions: 4,
-            nextDue: '2026-10-29',
-            bucket: 'overdue',
-            daysDiff: -3,
-          },
-          {
-            topicId: 'demo-tp-5',
-            topicLabel: 'Revolt of 1857 and Tribal/Peasant Movements',
-            testId: 'demo-pts-2',
-            testNo: 'PTS 02',
-            testTitle: 'Modern Indian History',
-            testType: 'PTS test',
-            doneOn: '2026-11-01',
-            revisionStage: 1,
-            totalRevisions: 4,
-            nextDue: '2026-11-01',
-            bucket: 'today',
-            daysDiff: 0,
-          },
-        ]
-      }
+      const fallbackList = computePtsRevisionsDueList(cards, today)
 
       try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+        if (!user) return fallbackList
+
         const { data, error } = await ptsRevisionsDueRpc(supabase)
-        if (!error && Array.isArray(data)) {
+        if (!error && Array.isArray(data) && data.length > 0) {
           return data.map((item: Record<string, unknown>) => ({
             topicId: String(item.topic_id),
             topicLabel: String(item.topic_label),
@@ -452,7 +558,7 @@ export function usePtsRevisionsDue() {
         // Fallback
       }
 
-      return []
+      return fallbackList
     },
   })
 }
@@ -460,6 +566,7 @@ export function usePtsRevisionsDue() {
 export function usePtsMutations() {
   const supabase = createClient()
   const queryClient = useQueryClient()
+  const today = getKolkataTodayString()
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['pts_cards'] })
@@ -480,78 +587,126 @@ export function usePtsMutations() {
       notes?: string
       score?: number | null
     }) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) throw new Error('Please sign in to save test.')
-
-      const params: Record<string, unknown> = {
-        p_title: vars.title.trim(),
-        p_type: vars.type,
-        p_covers: vars.covers ?? [],
-        p_notes: vars.notes ?? '',
+      const trimmedTitle = vars.title.trim()
+      if (!trimmedTitle) {
+        throw new Error('Please enter a test title.')
       }
-      if (vars.id) params.p_id = vars.id
-      if (vars.testDate) params.p_date = vars.testDate
-      if (vars.startTime) params.p_start = vars.startTime
-      if (vars.endTime) params.p_end = vars.endTime
-      if (vars.score != null) params.p_score = vars.score
 
+      // Check current stored cards
+      const currentCards = getStoredLocalCards()
+      const isExisting = Boolean(vars.id && currentCards.some((c) => c.id === vars.id))
+
+      // Attempt Supabase sync if possible
       try {
-        const { error } = await ptsUpsertTestRpc(supabase, params)
-        if (!error) return
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+
+        if (user) {
+          const isRealUuid =
+            vars.id &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+              vars.id
+            )
+
+          const params: Record<string, unknown> = {
+            p_title: trimmedTitle,
+            p_type: vars.type,
+            p_covers: vars.covers ?? [],
+            p_notes: vars.notes ?? '',
+          }
+          if (isRealUuid) params.p_id = vars.id
+          if (vars.testDate) params.p_date = vars.testDate
+          if (vars.startTime) params.p_start = vars.startTime
+          if (vars.endTime) params.p_end = vars.endTime
+          if (vars.score != null) params.p_score = vars.score
+
+          const { error: rpcError } = await ptsUpsertTestRpc(supabase, params)
+
+          if (rpcError) {
+            // Direct table fallback
+            if (isRealUuid) {
+              await supabase
+                .from('pts_tests')
+                .update({
+                  title: trimmedTitle,
+                  type: vars.type,
+                  test_date: vars.testDate,
+                  start_time: vars.startTime,
+                  end_time: vars.endTime,
+                  covers: vars.covers ?? [],
+                  notes: vars.notes ?? '',
+                  score: vars.score,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq('id', vars.id)
+                .eq('user_id', user.id)
+            } else {
+              const testNo = generateNextTestNo(vars.type, currentCards)
+              await supabase.from('pts_tests').insert({
+                user_id: user.id,
+                test_no: testNo,
+                title: trimmedTitle,
+                type: vars.type,
+                test_date: vars.testDate,
+                start_time: vars.startTime,
+                end_time: vars.endTime,
+                covers: vars.covers ?? [],
+                notes: vars.notes ?? '',
+                score: vars.score,
+                completed: false,
+              })
+            }
+          }
+        }
       } catch {
-        // fallback to direct table
+        // Handled via local storage fallback
       }
 
-      // Direct fallback
-      if (vars.id) {
-        const { error } = await supabase
-          .from('pts_tests')
-          .update({
-            title: vars.title.trim(),
-            type: vars.type,
-            test_date: vars.testDate,
-            start_time: vars.startTime,
-            end_time: vars.endTime,
-            covers: vars.covers ?? [],
-            notes: vars.notes ?? '',
-            score: vars.score,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', vars.id)
-          .eq('user_id', user.id)
-        if (error) throw error
+      // Always commit to local state immediately for seamless UX
+      let updatedCards: PtsCard[]
+
+      if (isExisting && vars.id) {
+        updatedCards = currentCards.map((c) => {
+          if (c.id === vars.id) {
+            return {
+              ...c,
+              title: trimmedTitle,
+              type: vars.type,
+              testDate: vars.testDate || null,
+              startTime: vars.startTime || null,
+              endTime: vars.endTime || null,
+              covers: vars.covers ?? [],
+              notes: vars.notes ?? '',
+              score: vars.score ?? null,
+            }
+          }
+          return c
+        })
       } else {
-        let prefix = 'PTS'
-        if (vars.type === 'Own test' || vars.type === 'OWN') prefix = 'X'
-        else if (vars.type === 'CSAT test' || vars.type === 'CSAT') prefix = 'CSAT'
-        else if (vars.type === 'Revision (ART)' || vars.type === 'ART') prefix = 'ART'
-        else if (vars.type === 'Comprehensive test' || vars.type === 'COMP') prefix = 'COMP'
-        else if (vars.type === 'Mock test' || vars.type === 'MOCK') prefix = 'MOCK'
-
-        const { count } = await supabase
-          .from('pts_tests')
-          .select('id', { count: 'exact', head: true })
-          .eq('user_id', user.id)
-
-        const testNo = `${prefix} ${String((count || 0) + 1).padStart(2, '0')}`
-
-        const { error } = await supabase.from('pts_tests').insert({
-          user_id: user.id,
-          test_no: testNo,
-          title: vars.title.trim(),
+        const testNo = generateNextTestNo(vars.type, currentCards)
+        const newCard: PtsCard = {
+          id: `pts-${Date.now()}`,
+          testNo,
+          title: trimmedTitle,
           type: vars.type,
-          test_date: vars.testDate,
-          start_time: vars.startTime,
-          end_time: vars.endTime,
+          testDate: vars.testDate || null,
+          startTime: vars.startTime || null,
+          endTime: vars.endTime || null,
           covers: vars.covers ?? [],
           notes: vars.notes ?? '',
-          score: vars.score,
+          score: vars.score ?? null,
           completed: false,
-        })
-        if (error) throw error
+          cardState: 'pending',
+          topicsTotal: 0,
+          topicsDone: 0,
+          progress: 0,
+          topics: [],
+        }
+        updatedCards = [newCard, ...currentCards]
       }
+
+      saveStoredLocalCards(refreshCardStates(updatedCards))
     },
     onSuccess: invalidate,
   })
@@ -559,14 +714,23 @@ export function usePtsMutations() {
   // 2. Delete test
   const deleteTestMutation = useMutation({
     mutationFn: async (id: string) => {
-      try {
-        const { error } = await ptsDeleteTestRpc(supabase, { p_id: id })
-        if (!error) return
-      } catch {
-        // Fallback
+      const isRealUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+
+      if (isRealUuid) {
+        try {
+          const { error } = await ptsDeleteTestRpc(supabase, { p_id: id })
+          if (error) {
+            await supabase.from('pts_tests').delete().eq('id', id)
+          }
+        } catch {
+          // Fallback to local
+        }
       }
-      const { error } = await supabase.from('pts_tests').delete().eq('id', id)
-      if (error) throw error
+
+      const currentCards = getStoredLocalCards()
+      const filtered = currentCards.filter((c) => c.id !== id)
+      saveStoredLocalCards(refreshCardStates(filtered))
     },
     onSuccess: invalidate,
   })
@@ -574,20 +738,52 @@ export function usePtsMutations() {
   // 3. Set test completed
   const setTestCompletedMutation = useMutation({
     mutationFn: async ({ id, completed }: { id: string; completed: boolean }) => {
-      try {
-        const { error } = await ptsSetTestCompletedRpc(supabase, {
-          p_id: id,
-          p_completed: completed,
-        })
-        if (!error) return
-      } catch {
-        // Fallback
+      const isRealUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+
+      if (isRealUuid) {
+        try {
+          const { error } = await ptsSetTestCompletedRpc(supabase, {
+            p_id: id,
+            p_completed: completed,
+          })
+          if (error) {
+            await supabase
+              .from('pts_tests')
+              .update({ completed, updated_at: new Date().toISOString() })
+              .eq('id', id)
+          }
+        } catch {
+          // Fallback to local
+        }
       }
-      const { error } = await supabase
-        .from('pts_tests')
-        .update({ completed, updated_at: new Date().toISOString() })
-        .eq('id', id)
-      if (error) throw error
+
+      const currentCards = getStoredLocalCards()
+      const updated = currentCards.map((c) => {
+        if (c.id === id) {
+          const nextTopics = c.topics.map((tp) => {
+            if (!completed) {
+              // If reopened, keep topics but recalculate
+              return { ...tp }
+            }
+            // If completed, revisions are paused
+            return {
+              ...tp,
+              statusText: 'Paused, test completed',
+              isOverdue: false,
+              isDueToday: false,
+            }
+          })
+          return {
+            ...c,
+            completed,
+            topics: nextTopics,
+          }
+        }
+        return c
+      })
+
+      saveStoredLocalCards(refreshCardStates(updated))
     },
     onSuccess: invalidate,
   })
@@ -595,26 +791,60 @@ export function usePtsMutations() {
   // 4. Add topic
   const addTopicMutation = useMutation({
     mutationFn: async ({ testId, label }: { testId: string; label: string }) => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) throw new Error('Please sign in first.')
+      const trimmedLabel = label.trim()
+      if (!trimmedLabel) return
 
-      try {
-        const { error } = await ptsAddTopicRpc(supabase, {
-          p_test_id: testId,
-          p_label: label.trim(),
-        })
-        if (!error) return
-      } catch {
-        // Fallback
+      const isRealUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(testId)
+
+      if (isRealUuid) {
+        try {
+          const { error } = await ptsAddTopicRpc(supabase, {
+            p_test_id: testId,
+            p_label: trimmedLabel,
+          })
+          if (error) {
+            const {
+              data: { user },
+            } = await supabase.auth.getUser()
+            if (user) {
+              await supabase.from('pts_topics').insert({
+                test_id: testId,
+                user_id: user.id,
+                label: trimmedLabel,
+              })
+            }
+          }
+        } catch {
+          // Fallback to local
+        }
       }
-      const { error } = await supabase.from('pts_topics').insert({
-        test_id: testId,
-        user_id: user.id,
-        label: label.trim(),
+
+      const currentCards = getStoredLocalCards()
+      const updated = currentCards.map((c) => {
+        if (c.id === testId) {
+          const newTopic: PtsTopic = {
+            id: `tp-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+            label: trimmedLabel,
+            done: false,
+            doneOn: null,
+            revisionLog: [],
+            revisionStage: 0,
+            totalRevisions: 4,
+            nextDue: null,
+            statusText: 'Not studied',
+            isOverdue: false,
+            isDueToday: false,
+          }
+          return {
+            ...c,
+            topics: [...c.topics, newTopic],
+          }
+        }
+        return c
       })
-      if (error) throw error
+
+      saveStoredLocalCards(refreshCardStates(updated))
     },
     onSuccess: invalidate,
   })
@@ -622,20 +852,36 @@ export function usePtsMutations() {
   // 5. Edit topic
   const editTopicMutation = useMutation({
     mutationFn: async ({ id, label }: { id: string; label: string }) => {
-      try {
-        const { error } = await ptsEditTopicRpc(supabase, {
-          p_id: id,
-          p_label: label.trim(),
-        })
-        if (!error) return
-      } catch {
-        // Fallback
+      const trimmedLabel = label.trim()
+      if (!trimmedLabel) return
+
+      const isRealUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+
+      if (isRealUuid) {
+        try {
+          const { error } = await ptsEditTopicRpc(supabase, {
+            p_id: id,
+            p_label: trimmedLabel,
+          })
+          if (error) {
+            await supabase
+              .from('pts_topics')
+              .update({ label: trimmedLabel, updated_at: new Date().toISOString() })
+              .eq('id', id)
+          }
+        } catch {
+          // Fallback to local
+        }
       }
-      const { error } = await supabase
-        .from('pts_topics')
-        .update({ label: label.trim(), updated_at: new Date().toISOString() })
-        .eq('id', id)
-      if (error) throw error
+
+      const currentCards = getStoredLocalCards()
+      const updated = currentCards.map((c) => ({
+        ...c,
+        topics: c.topics.map((tp) => (tp.id === id ? { ...tp, label: trimmedLabel } : tp)),
+      }))
+
+      saveStoredLocalCards(refreshCardStates(updated))
     },
     onSuccess: invalidate,
   })
@@ -643,41 +889,81 @@ export function usePtsMutations() {
   // 6. Delete topic
   const deleteTopicMutation = useMutation({
     mutationFn: async (id: string) => {
-      try {
-        const { error } = await ptsDeleteTopicRpc(supabase, { p_id: id })
-        if (!error) return
-      } catch {
-        // Fallback
+      const isRealUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+
+      if (isRealUuid) {
+        try {
+          const { error } = await ptsDeleteTopicRpc(supabase, { p_id: id })
+          if (error) {
+            await supabase.from('pts_topics').delete().eq('id', id)
+          }
+        } catch {
+          // Fallback to local
+        }
       }
-      const { error } = await supabase.from('pts_topics').delete().eq('id', id)
-      if (error) throw error
+
+      const currentCards = getStoredLocalCards()
+      const updated = currentCards.map((c) => ({
+        ...c,
+        topics: c.topics.filter((tp) => tp.id !== id),
+      }))
+
+      saveStoredLocalCards(refreshCardStates(updated))
     },
     onSuccess: invalidate,
   })
 
-  // 7. Set topic done
+  // 7. Set topic done / undone
   const setTopicDoneMutation = useMutation({
     mutationFn: async ({ id, done }: { id: string; done: boolean }) => {
-      try {
-        const { error } = await ptsSetTopicDoneRpc(supabase, {
-          p_id: id,
-          p_done: done,
-        })
-        if (!error) return
-      } catch {
-        // Fallback
+      const isRealUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+
+      if (isRealUuid) {
+        try {
+          const { error } = await ptsSetTopicDoneRpc(supabase, {
+            p_id: id,
+            p_done: done,
+          })
+          if (error) {
+            const nextDue = done
+              ? calculateRevisionNextDue(today, [], DEFAULT_PTS_REVISION_GAPS)
+              : null
+            await supabase
+              .from('pts_topics')
+              .update({
+                done,
+                done_on: done ? today : null,
+                revision_log: '[]',
+                next_due: nextDue,
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', id)
+          }
+        } catch {
+          // Fallback to local
+        }
       }
-      const today = new Date().toISOString().split('T')[0]
-      const { error } = await supabase
-        .from('pts_topics')
-        .update({
-          done,
-          done_on: done ? today : null,
-          next_due: done ? today : null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', id)
-      if (error) throw error
+
+      const currentCards = getStoredLocalCards()
+      const updated = currentCards.map((c) => ({
+        ...c,
+        topics: c.topics.map((tp) => {
+          if (tp.id === id) {
+            return {
+              ...tp,
+              done,
+              doneOn: done ? today : null,
+              revisionLog: [],
+              revisionStage: 0,
+            }
+          }
+          return tp
+        }),
+      }))
+
+      saveStoredLocalCards(refreshCardStates(updated))
     },
     onSuccess: invalidate,
   })
@@ -685,10 +971,40 @@ export function usePtsMutations() {
   // 8. Complete revision
   const completeRevisionMutation = useMutation({
     mutationFn: async (topicId: string) => {
-      const { error } = await ptsCompleteRevisionRpc(supabase, {
-        p_topic_id: topicId,
-      })
-      if (error) throw error
+      const isRealUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(topicId)
+
+      if (isRealUuid) {
+        try {
+          const { error } = await ptsCompleteRevisionRpc(supabase, {
+            p_topic_id: topicId,
+          })
+          if (!error) {
+            // Success in Supabase
+          }
+        } catch {
+          // Fallback to local
+        }
+      }
+
+      const currentCards = getStoredLocalCards()
+      const updated = currentCards.map((c) => ({
+        ...c,
+        topics: c.topics.map((tp) => {
+          if (tp.id === topicId) {
+            if (!tp.done) return tp
+            const log = [...tp.revisionLog, today]
+            return {
+              ...tp,
+              revisionLog: log,
+              revisionStage: log.length,
+            }
+          }
+          return tp
+        }),
+      }))
+
+      saveStoredLocalCards(refreshCardStates(updated))
     },
     onSuccess: invalidate,
   })
@@ -696,10 +1012,39 @@ export function usePtsMutations() {
   // 9. Undo revision
   const undoRevisionMutation = useMutation({
     mutationFn: async (topicId: string) => {
-      const { error } = await ptsUndoRevisionRpc(supabase, {
-        p_topic_id: topicId,
-      })
-      if (error) throw error
+      const isRealUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(topicId)
+
+      if (isRealUuid) {
+        try {
+          const { error } = await ptsUndoRevisionRpc(supabase, {
+            p_topic_id: topicId,
+          })
+          if (!error) {
+            // Success in Supabase
+          }
+        } catch {
+          // Fallback to local
+        }
+      }
+
+      const currentCards = getStoredLocalCards()
+      const updated = currentCards.map((c) => ({
+        ...c,
+        topics: c.topics.map((tp) => {
+          if (tp.id === topicId && tp.revisionLog.length > 0) {
+            const log = tp.revisionLog.slice(0, -1)
+            return {
+              ...tp,
+              revisionLog: log,
+              revisionStage: log.length,
+            }
+          }
+          return tp
+        }),
+      }))
+
+      saveStoredLocalCards(refreshCardStates(updated))
     },
     onSuccess: invalidate,
   })

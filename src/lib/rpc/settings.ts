@@ -31,3 +31,41 @@ export async function updateUserSettings(
   }
   return supabase.from('settings').upsert(payload)
 }
+
+export interface MandatoryRuleDbItem {
+  from_hours: number
+  ca: number
+  aw: number
+  rev: number
+}
+
+export async function updateMandatoryRules(
+  supabase: SupabaseClient,
+  userId: string,
+  rules: MandatoryRuleDbItem[]
+) {
+  const { data, error } = await supabase
+    .from('settings')
+    .update({
+      mandatory_rules: rules,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('user_id', userId)
+    .select('user_id')
+
+  if (error) throw error
+
+  // Fallback if row does not exist yet
+  if (!data || data.length === 0) {
+    const { error: upsertErr } = await supabase.from('settings').upsert({
+      user_id: userId,
+      mandatory_rules: rules,
+      revision_gaps: [1, 7, 30],
+      pts_revision_gaps: [1, 2, 4, 7],
+      updated_at: new Date().toISOString(),
+    })
+    if (upsertErr) throw upsertErr
+  }
+
+  return { error: null }
+}

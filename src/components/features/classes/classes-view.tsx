@@ -81,7 +81,7 @@ export function ClassesView() {
   const [end, setEnd] = useState('11:00')
   const [subject, setSubject] = useState('')
   const [teacher, setTeacher] = useState('')
-  const [syncToCalendar, setSyncToCalendar] = useState(true)
+  const [syncToCalendar, setSyncToCalendar] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<TranslatedError | null>(null)
 
@@ -93,7 +93,7 @@ export function ClassesView() {
   const [editSubject, setEditSubject] = useState('')
   const [editTeacher, setEditTeacher] = useState('')
   const [editStatus, setEditStatus] = useState<ClassStatus>('Pending')
-  const [editSyncToCalendar, setEditSyncToCalendar] = useState(true)
+  const [editSyncToCalendar, setEditSyncToCalendar] = useState(false)
   const [editSubmitting, setEditSubmitting] = useState(false)
   const [editFormError, setEditFormError] = useState<TranslatedError | null>(null)
 
@@ -361,7 +361,7 @@ export function ClassesView() {
 
       setSubject('')
       setTeacher('')
-      setSyncToCalendar(true)
+      setSyncToCalendar(false)
       setIsAddModalOpen(false)
     } catch (err: unknown) {
       setFormError(translateError(err, 'Add class'))
@@ -535,136 +535,138 @@ export function ClassesView() {
           </button>
         </div>
 
-        {/* 1. Google Calendar Connection Status Card */}
-        {calendarStatus.status === 'needs_reconnect' ? (
-          <div
-            role="alert"
-            className="rounded-2xl border-[1.2px] border-amber-500/30 border-l-4 border-l-amber-500 bg-amber-50/80 dark:bg-amber-950/20 backdrop-blur-xl p-4 sm:p-5 mb-6 transition-all shadow-sm"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="size-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                  <AlertTriangle className="size-5" />
-                </div>
-                <div>
-                  <h4 className="font-semibold text-sm text-slate-900 dark:text-white">
-                    Google Calendar connection expired
-                  </h4>
-                  <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300">
-                    Your Google Calendar connection expired. Reconnect to keep syncing.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleConnectCalendar}
-                disabled={connectingCalendar}
-                className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-xl text-[13px] font-semibold bg-amber-500 hover:bg-amber-600 active:scale-95 text-white shadow-xs transition-all cursor-pointer shrink-0 self-start sm:self-auto"
-              >
-                {connectingCalendar ? (
-                  <>
-                    <Loader2 className="size-3.5 animate-spin" />
-                    <span>Reconnecting...</span>
-                  </>
-                ) : (
-                  <>
-                    <RefreshCw className="size-3.5" />
-                    <span>Reconnect</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        ) : calendarStatus.connected && calendarStatus.google_email ? (
-          <GlassCard className="p-4 sm:p-5 mb-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="size-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                  <CalendarCheck className="size-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="size-2 rounded-full bg-emerald-500 inline-block shrink-0" />
-                    <h3 className="text-[14px] font-semibold text-slate-900 dark:text-white">
-                      Connected as {calendarStatus.google_email}
-                    </h3>
-                  </div>
-                  <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    Classes scheduled with Google Calendar sync will automatically reflect in your calendar.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </GlassCard>
-        ) : (
-          <GlassCard className="p-4 sm:p-5 mb-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="size-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                  <Calendar className="size-5" />
-                </div>
-                <div>
-                  <h3 className="text-[15px] font-semibold text-slate-900 dark:text-white">
-                    Google Calendar
-                  </h3>
-                  <p className="text-[13px] text-slate-600 dark:text-slate-400">
-                    Connect your calendar to automatically sync lecture times and study slots
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleConnectCalendar}
-                disabled={connectingCalendar}
-                className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-xl text-[13px] font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 shadow-xs transition-all cursor-pointer shrink-0 self-start sm:self-auto"
-              >
-                {connectingCalendar ? (
-                  <>
-                    <Loader2 className="size-3.5 animate-spin" />
-                    <span>Connecting...</span>
-                  </>
-                ) : (
-                  <>
-                    <Calendar className="size-3.5 text-blue-500" />
-                    <span>Connect Google Calendar</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </GlassCard>
-        )}
-
-        {/* Notices & Alerts */}
-        {calendarNotice && (
-          <div
-            role="status"
-            className="rounded-2xl border-[1.2px] border-blue-500/30 border-l-4 border-l-blue-500 bg-blue-50/80 dark:bg-blue-950/20 backdrop-blur-xl p-4 mb-4 flex items-center justify-between gap-3 animate-in fade-in"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Calendar className="size-4 text-blue-600 dark:text-blue-400 shrink-0" />
-              <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                {calendarNotice}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setCalendarNotice(null)}
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+        {/* Google Calendar Connection Status Card (Hidden for now) */}
+        <div className="hidden">
+          {calendarStatus.status === 'needs_reconnect' ? (
+            <div
+              role="alert"
+              className="rounded-2xl border-[1.2px] border-amber-500/30 border-l-4 border-l-amber-500 bg-amber-50/80 dark:bg-amber-950/20 backdrop-blur-xl p-4 sm:p-5 mb-6 transition-all shadow-sm"
             >
-              <X className="size-4" />
-            </button>
-          </div>
-        )}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="size-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <AlertTriangle className="size-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-sm text-slate-900 dark:text-white">
+                      Google Calendar connection expired
+                    </h4>
+                    <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                      Your Google Calendar connection expired. Reconnect to keep syncing.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleConnectCalendar}
+                  disabled={connectingCalendar}
+                  className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-xl text-[13px] font-semibold bg-amber-500 hover:bg-amber-600 active:scale-95 text-white shadow-xs transition-all cursor-pointer shrink-0 self-start sm:self-auto"
+                >
+                  {connectingCalendar ? (
+                    <>
+                      <Loader2 className="size-3.5 animate-spin" />
+                      <span>Reconnecting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="size-3.5" />
+                      <span>Reconnect</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          ) : calendarStatus.connected && calendarStatus.google_email ? (
+            <GlassCard className="p-4 sm:p-5 mb-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="size-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <CalendarCheck className="size-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="size-2 rounded-full bg-emerald-500 inline-block shrink-0" />
+                      <h3 className="text-[14px] font-semibold text-slate-900 dark:text-white">
+                        Connected as {calendarStatus.google_email}
+                      </h3>
+                    </div>
+                    <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      Classes scheduled with Google Calendar sync will automatically reflect in your calendar.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </GlassCard>
+          ) : (
+            <GlassCard className="p-4 sm:p-5 mb-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="size-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <Calendar className="size-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-[15px] font-semibold text-slate-900 dark:text-white">
+                      Google Calendar
+                    </h3>
+                    <p className="text-[13px] text-slate-600 dark:text-slate-400">
+                      Connect your calendar to automatically sync lecture times and study slots
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleConnectCalendar}
+                  disabled={connectingCalendar}
+                  className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-xl text-[13px] font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 shadow-xs transition-all cursor-pointer shrink-0 self-start sm:self-auto"
+                >
+                  {connectingCalendar ? (
+                    <>
+                      <Loader2 className="size-3.5 animate-spin" />
+                      <span>Connecting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Calendar className="size-3.5 text-blue-500" />
+                      <span>Connect Google Calendar</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </GlassCard>
+          )}
 
-        {oAuthError && (
-          <ErrorMessage
-            title="Calendar Access"
-            message={oAuthError}
-            action="Try clicking 'Connect Google Calendar' again and grant calendar event permissions."
-            onDismiss={() => setOAuthError(null)}
-            className="mb-4"
-          />
-        )}
+          {/* Notices & Alerts */}
+          {calendarNotice && (
+            <div
+              role="status"
+              className="rounded-2xl border-[1.2px] border-blue-500/30 border-l-4 border-l-blue-500 bg-blue-50/80 dark:bg-blue-950/20 backdrop-blur-xl p-4 mb-4 flex items-center justify-between gap-3 animate-in fade-in"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Calendar className="size-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                  {calendarNotice}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCalendarNotice(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+          )}
+
+          {oAuthError && (
+            <ErrorMessage
+              title="Calendar Access"
+              message={oAuthError}
+              action="Try clicking 'Connect Google Calendar' again and grant calendar event permissions."
+              onDismiss={() => setOAuthError(null)}
+              className="mb-4"
+            />
+          )}
+        </div>
 
         {/* Filter Chips */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 mb-[24px] scrollbar-none">
@@ -945,8 +947,8 @@ export function ClassesView() {
                     />
                   </div>
 
-                  {/* 4. Add to Google Calendar Toggle (on by default) */}
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10">
+                  {/* 4. Add to Google Calendar Toggle (hidden for now) */}
+                  <div className="hidden items-center justify-between p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <Calendar className="size-4 text-blue-500" />
@@ -1131,8 +1133,8 @@ export function ClassesView() {
                     </select>
                   </div>
 
-                  {/* Sync to Calendar Toggle */}
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10">
+                  {/* Sync to Calendar Toggle (hidden for now) */}
+                  <div className="hidden items-center justify-between p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <Calendar className="size-4 text-blue-500" />

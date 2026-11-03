@@ -2,8 +2,8 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
-import { parseAppSettings, DEFAULT_APP_SETTINGS, type AppSettings } from '@/lib/settings'
-import { fetchUserSettings, updateUserSettings } from '@/lib/rpc/settings'
+import { parseAppSettings, DEFAULT_APP_SETTINGS, type AppSettings, type MandatoryRule } from '@/lib/settings'
+import { fetchUserSettings, updateUserSettings, updateMandatoryRules } from '@/lib/rpc/settings'
 
 export function useSettingsData() {
   const supabase = createClient()
@@ -19,8 +19,20 @@ export function useSettingsData() {
         data: { user },
       } = await supabase.auth.getUser()
       if (!user) {
+        let fallbackRules = DEFAULT_APP_SETTINGS.rules
+        if (typeof window !== 'undefined') {
+          const stored = localStorage.getItem('upsc_mandatory_rules_local')
+          if (stored) {
+            try {
+              fallbackRules = JSON.parse(stored)
+            } catch {}
+          }
+        }
         return {
-          settings: DEFAULT_APP_SETTINGS,
+          settings: {
+            ...DEFAULT_APP_SETTINGS,
+            rules: fallbackRules,
+          },
           userEmail: 'Aspirant',
         }
       }
@@ -69,6 +81,37 @@ export function useSettingsData() {
     },
   })
 
+  const updateMandatoryRulesMutation = useMutation<
+    void,
+    Error,
+    MandatoryRule[]
+  >({
+    mutationFn: async (rules) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) {
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('upsc_mandatory_rules_local', JSON.stringify(rules))
+        }
+        return
+      }
+
+      const dbRules = rules.map((r) => ({
+        from_hours: r.fromHours,
+        ca: r.ca,
+        aw: r.aw,
+        rev: r.rev,
+      }))
+
+      await updateMandatoryRules(supabase, user.id, dbRules)
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['settings'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+
   return {
     settings: query.data?.settings ?? DEFAULT_APP_SETTINGS,
     userEmail: query.data?.userEmail ?? null,
@@ -76,5 +119,7 @@ export function useSettingsData() {
     refetch: query.refetch,
     updateSettings: updateMutation.mutateAsync,
     isSaving: updateMutation.isPending,
+    saveMandatoryRules: updateMandatoryRulesMutation.mutateAsync,
+    isSavingRules: updateMandatoryRulesMutation.isPending,
   }
 }

@@ -12,6 +12,7 @@ import {
   Plus,
   X,
   Bell,
+  Clock,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard } from '@/components/ui/glass-card'
@@ -24,15 +25,40 @@ import { translateError, type TranslatedError } from '@/lib/errors/translate-err
 import { ErrorMessage } from '@/components/shared/error-message'
 import { EnableNotifications } from '@/components/features/notifications/enable-notifications'
 
+interface RuleInputRow {
+  fromHours: number | ''
+  ca: number | ''
+  aw: number | ''
+  rev: number | ''
+}
+
 export function SettingsView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
-  const { settings, userEmail, isLoading, updateSettings, isSaving, refetch } =
-    useSettingsData()
+  const {
+    settings,
+    userEmail,
+    isLoading,
+    updateSettings,
+    isSaving,
+    refetch,
+    saveMandatoryRules,
+    isSavingRules,
+  } = useSettingsData()
 
   const [savedSuccess, setSavedSuccess] = useState(false)
   const [syllabusGaps, setSyllabusGaps] = useState<(number | '')[]>([1, 7, 30])
   const [ptsGaps, setPtsGaps] = useState<(number | '')[]>([1, 2, 4, 7])
   const [error, setError] = useState<TranslatedError | null>(null)
+
+  // Mandatory time rules state
+  const [rules, setRules] = useState<RuleInputRow[]>([
+    { fromHours: 0, ca: 2.5, aw: 1.5, rev: 0.5 },
+    { fromHours: 4, ca: 1.5, aw: 1.0, rev: 0.5 },
+    { fromHours: 6, ca: 1.5, aw: 1.0, rev: 0.5 },
+    { fromHours: 8, ca: 1.0, aw: 0.5, rev: 0.5 },
+  ])
+  const [rulesSavedSuccess, setRulesSavedSuccess] = useState(false)
+  const [rulesError, setRulesError] = useState<TranslatedError | null>(null)
 
   useEffect(() => {
     if (settings?.revisionGaps && settings.revisionGaps.length > 0) {
@@ -40,6 +66,16 @@ export function SettingsView() {
     }
     if (settings?.ptsRevisionGaps && settings.ptsRevisionGaps.length > 0) {
       setPtsGaps(settings.ptsRevisionGaps)
+    }
+    if (settings?.rules && settings.rules.length > 0) {
+      setRules(
+        settings.rules.map((r) => ({
+          fromHours: r.fromHours,
+          ca: r.ca,
+          aw: r.aw,
+          rev: r.rev,
+        }))
+      )
     }
   }, [settings])
 
@@ -193,6 +229,137 @@ export function SettingsView() {
       setTimeout(() => setSavedSuccess(false), 3000)
     } catch (err) {
       setError(translateError(err, 'Settings'))
+    }
+  }
+
+  const handleRuleChange = (
+    index: number,
+    field: 'fromHours' | 'ca' | 'aw' | 'rev',
+    val: string
+  ) => {
+    setRulesError(null)
+    setRulesSavedSuccess(false)
+    setRules((prev) => {
+      const next = [...prev]
+      const parsed = val === '' ? '' : parseFloat(val)
+      next[index] = {
+        ...next[index],
+        [field]: parsed,
+      }
+      return next
+    })
+  }
+
+  const handleRemoveRule = (index: number) => {
+    setRulesError(null)
+    setRulesSavedSuccess(false)
+    setRules((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  const handleAddRule = () => {
+    setRulesError(null)
+    setRulesSavedSuccess(false)
+    setRules((prev) => {
+      let nextFrom = 0
+      if (prev.length > 0) {
+        const lastRow = prev[prev.length - 1]
+        const lastFrom = typeof lastRow.fromHours === 'number' ? lastRow.fromHours : 0
+        nextFrom = lastFrom + 2
+      }
+      return [
+        ...prev,
+        {
+          fromHours: nextFrom,
+          ca: 0,
+          aw: 0,
+          rev: 0,
+        },
+      ]
+    })
+  }
+
+  const handleSaveRules = async () => {
+    setRulesError(null)
+    setRulesSavedSuccess(false)
+
+    // At least one rule is required
+    if (rules.length === 0) {
+      setRulesError({
+        title: 'Missing rules',
+        message: 'Add at least one rule',
+        action: 'Click + Add rule to configure daily targets.',
+      })
+      return
+    }
+
+    // Every value must be a number of 0 or more
+    for (const r of rules) {
+      const values = [r.fromHours, r.ca, r.aw, r.rev]
+      for (const v of values) {
+        if (v === '' || v === null || v === undefined) {
+          setRulesError({
+            title: 'Invalid rule value',
+            message: 'Every value must be a number of 0 or more.',
+            action: 'Fill in all fields with numbers 0 or greater.',
+          })
+          return
+        }
+        const num = typeof v === 'number' ? v : parseFloat(String(v))
+        if (isNaN(num) || num < 0) {
+          setRulesError({
+            title: 'Invalid rule value',
+            message: 'Every value must be a number of 0 or more.',
+            action: 'Enter 0 or a positive number.',
+          })
+          return
+        }
+      }
+    }
+
+    // Rows must be sorted by From. Sort them on save, and remove duplicate From values.
+    const ruleMap = new Map<number, { fromHours: number; ca: number; aw: number; rev: number }>()
+    for (const r of rules) {
+      const fromVal = Number(r.fromHours)
+      ruleMap.set(fromVal, {
+        fromHours: fromVal,
+        ca: Number(r.ca),
+        aw: Number(r.aw),
+        rev: Number(r.rev),
+      })
+    }
+
+    const sortedRules = Array.from(ruleMap.values()).sort(
+      (a, b) => a.fromHours - b.fromHours
+    )
+
+    if (sortedRules.length === 0) {
+      setRulesError({
+        title: 'Missing rules',
+        message: 'Add at least one rule',
+        action: 'Click + Add rule to configure daily targets.',
+      })
+      return
+    }
+
+    try {
+      await saveMandatoryRules(sortedRules)
+      const refetched = await refetch()
+      if (refetched.data?.settings?.rules) {
+        setRules(
+          refetched.data.settings.rules.map((r) => ({
+            fromHours: r.fromHours,
+            ca: r.ca,
+            aw: r.aw,
+            rev: r.rev,
+          }))
+        )
+      } else {
+        setRules(sortedRules)
+      }
+      setRulesSavedSuccess(true)
+      setTimeout(() => setRulesSavedSuccess(false), 3000)
+    } catch (err) {
+      setRulesError(translateError(err, 'Mandatory time rules'))
     }
   }
 
@@ -421,7 +588,169 @@ export function SettingsView() {
           </div>
         </GlassCard>
 
-        {/* 3. Notifications */}
+        {/* 3. Mandatory time rules */}
+        <GlassCard className="p-[24px]">
+          <div className="flex items-center gap-2 mb-2 pb-3 border-b border-black/5 dark:border-white/10">
+            <Clock className="size-5" style={{ color: currentAccentColor }} />
+            <div>
+              <h3 className="font-semibold text-[20px] text-slate-900 dark:text-white">
+                Mandatory time rules
+              </h3>
+            </div>
+          </div>
+          <p className="text-[13px] font-normal text-slate-600 dark:text-slate-400 mb-6">
+            Daily targets for each activity, based on hours studied
+          </p>
+
+          <div>
+            {/* Table Column Labels */}
+            <div className="grid grid-cols-[1fr_1fr_1fr_1fr_32px] gap-2 sm:gap-3 items-center mb-2 px-1">
+              <div
+                className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate"
+                title="From (hours studied)"
+              >
+                From (hours studied)
+              </div>
+              <div
+                className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate"
+                title="Current affairs"
+              >
+                Current affairs
+              </div>
+              <div
+                className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate"
+                title="Answer writing"
+              >
+                Answer writing
+              </div>
+              <div
+                className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate"
+                title="Revision"
+              >
+                Revision
+              </div>
+              <div className="w-8 shrink-0" />
+            </div>
+
+            {/* List of rules */}
+            <div className="flex flex-col gap-[12px]">
+              {rules.map((rule, index) => (
+                <div
+                  key={index}
+                  className="grid grid-cols-[1fr_1fr_1fr_1fr_32px] gap-2 sm:gap-3 items-center"
+                >
+                  <div>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={rule.fromHours}
+                      onChange={(e) => handleRuleChange(index, 'fromHours', e.target.value)}
+                      placeholder="0"
+                      className="h-10 text-xs sm:text-sm text-center font-normal tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={rule.ca}
+                      onChange={(e) => handleRuleChange(index, 'ca', e.target.value)}
+                      placeholder="0"
+                      className="h-10 text-xs sm:text-sm text-center font-normal tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={rule.aw}
+                      onChange={(e) => handleRuleChange(index, 'aw', e.target.value)}
+                      placeholder="0"
+                      className="h-10 text-xs sm:text-sm text-center font-normal tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={rule.rev}
+                      onChange={(e) => handleRuleChange(index, 'rev', e.target.value)}
+                      placeholder="0"
+                      className="h-10 text-xs sm:text-sm text-center font-normal tabular-nums"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveRule(index)}
+                    aria-label={`Remove rule ${index + 1}`}
+                    title="Remove rule"
+                    className="size-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer shrink-0"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {/* + Add rule button */}
+            <div className="pt-3">
+              <button
+                type="button"
+                onClick={handleAddRule}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
+              >
+                <Plus className="size-3.5" />
+                <span>+ Add rule</span>
+              </button>
+            </div>
+
+            {/* Save Button at the bottom right of the card */}
+            <div className="pt-4 flex flex-col gap-3 border-t border-black/5 dark:border-white/10 mt-[24px]">
+              {rulesError && (
+                <ErrorMessage
+                  title={rulesError.title}
+                  message={rulesError.message}
+                  action={rulesError.action}
+                />
+              )}
+              {rulesSavedSuccess && (
+                <p className="text-xs font-medium text-green-600 dark:text-green-400 flex items-center gap-1.5">
+                  <CheckCircle2 className="size-3.5 shrink-0" />
+                  <span>Mandatory time rules saved</span>
+                </p>
+              )}
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={handleSaveRules}
+                  disabled={isSavingRules || isLoading}
+                  className="h-[38px] px-5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm hover:opacity-95 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                  style={{
+                    backgroundColor: currentAccentColor,
+                    color: currentAccentForeground,
+                  }}
+                >
+                  {isSavingRules ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : rulesSavedSuccess ? (
+                    <CheckCircle2 className="size-3.5" />
+                  ) : (
+                    <Save className="size-3.5" />
+                  )}
+                  <span>
+                    {isSavingRules ? 'Saving...' : rulesSavedSuccess ? 'Saved!' : 'Save'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </GlassCard>
+
+        {/* 4. Notifications */}
         <GlassCard className="p-[24px]">
           <div className="space-y-4">
             <div className="flex items-start gap-3">

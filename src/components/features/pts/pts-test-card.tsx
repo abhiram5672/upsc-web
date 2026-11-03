@@ -128,6 +128,30 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
     }
   }
 
+  const handleToggleTopicDone = async (topicId: string, currentDone: boolean) => {
+    try {
+      await setTopicDone({ id: topicId, done: !currentDone })
+    } catch (e) {
+      showError(e, 'Update topic status')
+    }
+  }
+
+  const handleCompleteRevision = async (topicId: string) => {
+    try {
+      await completeRevision(topicId)
+    } catch (e) {
+      showError(e, 'Complete revision')
+    }
+  }
+
+  const handleUndoRevision = async (topicId: string) => {
+    try {
+      await undoRevision(topicId)
+    } catch (e) {
+      showError(e, 'Undo revision')
+    }
+  }
+
   return (
     <div
       className={cn(
@@ -337,7 +361,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
                     <button
                       type="button"
                       disabled={card.completed}
-                      onClick={() => setTopicDone({ id: tp.id, done: !tp.done })}
+                      onClick={() => handleToggleTopicDone(tp.id, tp.done)}
                       className={cn(
                         'size-5 rounded-lg flex items-center justify-center border transition-all cursor-pointer',
                         tp.done
@@ -398,7 +422,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
                     {!card.completed && tp.done && tp.statusText !== 'All revisions done' && (
                       <button
                         type="button"
-                        onClick={() => completeRevision(tp.id)}
+                        onClick={() => handleCompleteRevision(tp.id)}
                         title="Complete revision cycle"
                         className="p-1 rounded-lg text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors"
                       >
@@ -409,7 +433,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
                     {!card.completed && tp.revisionStage > 0 && (
                       <button
                         type="button"
-                        onClick={() => undoRevision(tp.id)}
+                        onClick={() => handleUndoRevision(tp.id)}
                         title="Undo revision"
                         className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-colors"
                       >

@@ -290,14 +290,39 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10"
-          aria-label="Toggle menu"
-        >
-          {mobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/profile"
+            title="View Profile"
+            className="flex items-center transition-transform hover:scale-105"
+          >
+            {profile.avatarId ? (
+              <img
+                src={`/avatars/avatar-${profile.avatarId}.png`}
+                alt={profile.displayName}
+                width={32}
+                height={32}
+                className="size-8 rounded-full object-cover shadow-xs border border-white/40 dark:border-white/20"
+              />
+            ) : (
+              <div
+                className="size-8 rounded-full flex items-center justify-center font-bold text-xs text-white shadow-xs"
+                style={{ backgroundColor: currentAccentColor }}
+              >
+                {profile.displayName.trim().charAt(0).toUpperCase() || 'A'}
+              </div>
+            )}
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10"
+            aria-label="Toggle menu"
+          >
+            {mobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+        </div>
       </header>
 
       {/* Mobile Drawer (if expanded) */}
@@ -309,11 +334,44 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
               backgroundColor: isDark ? '#0B1220' : '#E6ECF5',
             }}
           >
+            {/* User Profile in Mobile Drawer */}
             <div className="flex items-center justify-between pb-4 border-b border-black/10 dark:border-white/10 mb-4">
-              <span className="font-bold text-base">Navigation</span>
-              <button
+              <Link
+                href="/profile"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-1 rounded-lg text-slate-500"
+                title="View Profile"
+                className="flex items-center gap-3 overflow-hidden group min-w-0 flex-1 hover:opacity-90 transition-opacity"
+              >
+                {profile.avatarId ? (
+                  <img
+                    src={`/avatars/avatar-${profile.avatarId}.png`}
+                    alt={profile.displayName}
+                    width={44}
+                    height={44}
+                    className="size-11 shrink-0 rounded-full object-cover shadow-sm transition-transform group-hover:scale-105"
+                  />
+                ) : (
+                  <div
+                    className="size-11 shrink-0 rounded-full flex items-center justify-center font-bold text-base text-white shadow-sm transition-transform group-hover:scale-105"
+                    style={{ backgroundColor: currentAccentColor }}
+                  >
+                    {profile.displayName.trim().charAt(0).toUpperCase() || 'A'}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <span className="font-bold text-base text-slate-900 dark:text-white truncate block">
+                    {profile.displayName}
+                  </span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                    View profile
+                  </span>
+                </div>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5 shrink-0 ml-2"
+                aria-label="Close menu"
               >
                 <X className="size-5" />
               </button>
