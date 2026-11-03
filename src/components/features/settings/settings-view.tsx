@@ -13,6 +13,7 @@ import {
   X,
   Bell,
   Clock,
+  Compass,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard } from '@/components/ui/glass-card'
@@ -24,6 +25,7 @@ import { signOut } from '@/lib/auth'
 import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
 import { ErrorMessage } from '@/components/shared/error-message'
 import { EnableNotifications } from '@/components/features/notifications/enable-notifications'
+import { useTour } from '@/context/tour-context'
 
 interface RuleInputRow {
   fromHours: number | ''
@@ -34,6 +36,7 @@ interface RuleInputRow {
 
 export function SettingsView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
+  const { replayTour, hasCompletedTour } = useTour()
   const {
     settings,
     userEmail,
@@ -169,12 +172,12 @@ export function SettingsView() {
       return
     }
 
-    // 2. Validate PTS tests list
+    // 2. Validate Exam tests list
     if (ptsGaps.length === 0) {
       setError({
-        title: 'Invalid PTS gaps',
-        message: 'Add at least one gap for PTS tests.',
-        action: 'Click + Add gap to set a test revision interval.',
+        title: 'Invalid Exam gaps',
+        message: 'Add at least one gap for Exam tests.',
+        action: 'Click + Add gap to set an exam revision interval.',
       })
       return
     }
@@ -204,9 +207,9 @@ export function SettingsView() {
     const validPts = Array.from(new Set(ptsNumbers)).sort((a, b) => a - b)
     if (validPts.length === 0) {
       setError({
-        title: 'Invalid PTS gaps',
-        message: 'Add at least one gap for PTS tests.',
-        action: 'Click + Add gap to set a test revision interval.',
+        title: 'Invalid Exam gaps',
+        message: 'Add at least one gap for Exam tests.',
+        action: 'Click + Add gap to set an exam revision interval.',
       })
       return
     }
@@ -494,14 +497,14 @@ export function SettingsView() {
             {/* Thin divider between sections (24px spacing) */}
             <div className="border-t border-black/5 dark:border-white/10 my-[24px]" />
 
-            {/* Section 2: PTS tests */}
+            {/* Section 2: Exam tests */}
             <div>
               <div className="mb-3">
                 <h4 className="font-semibold text-[16px] text-slate-900 dark:text-white">
-                  PTS tests
+                  Exam tests
                 </h4>
                 <p className="text-[13px] font-normal text-slate-600 dark:text-slate-400 mt-0.5">
-                  Days between each revision for Prelims Test Series topics
+                  Days between each revision for Exam topics
                 </p>
               </div>
 
@@ -523,7 +526,7 @@ export function SettingsView() {
                     <button
                       type="button"
                       onClick={() => handleRemovePtsGap(index)}
-                      aria-label={`Remove PTS gap ${index + 1}`}
+                      aria-label={`Remove Exam gap ${index + 1}`}
                       title="Remove gap"
                       className="size-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
                     >
@@ -774,6 +777,59 @@ export function SettingsView() {
             </div>
 
             <EnableNotifications />
+          </div>
+        </GlassCard>
+
+        {/* 5. Onboarding Walkthrough & Product Tour */}
+        <GlassCard className="p-[24px]">
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div
+                  className="size-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
+                  style={{
+                    backgroundColor: `${currentAccentColor}1A`,
+                    color: currentAccentColor,
+                  }}
+                >
+                  <Compass className="size-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      Product Walkthrough & Tour
+                    </h3>
+                    <span
+                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                        hasCompletedTour
+                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                      }`}
+                    >
+                      {hasCompletedTour ? 'Completed' : 'Pending'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Explore core features in priority order: Daily Focus Allocation, Active Spaced Revisions, Test Series & Analytics, and Syllabus.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1 sm:pt-0 shrink-0">
+                <button
+                  type="button"
+                  onClick={replayTour}
+                  className="h-9 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-all hover:opacity-95 active:scale-95 cursor-pointer"
+                  style={{
+                    backgroundColor: currentAccentColor,
+                    color: currentAccentForeground,
+                  }}
+                >
+                  <RotateCcw className="size-3.5" />
+                  <span>Replay Tour</span>
+                </button>
+              </div>
+            </div>
           </div>
         </GlassCard>
 

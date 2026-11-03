@@ -1,8 +1,9 @@
 'use client'
 
+import { useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
-import { getKolkataTodayString } from '@/lib/kolkata-date'
+import { getKolkataLeaderboardRanges } from '@/lib/kolkata-date'
 import {
   myGroupsRpc,
   createGroupRpc,
@@ -23,7 +24,9 @@ export interface StudyGroup {
 export interface LiveMemberStatus {
   user_id: string
   display_name: string
+  avatar_id?: number | null
   is_studying: boolean
+  is_paused?: boolean
   activity?: string | null
   subject?: string | null
   started_at?: string | null
@@ -32,6 +35,7 @@ export interface LiveMemberStatus {
 export interface LeaderboardEntry {
   user_id: string
   display_name: string
+  avatar_id?: number | null
   total_seconds: number
   is_me: boolean
 }
@@ -42,16 +46,121 @@ export const DEMO_GROUPS: StudyGroup[] = [
     name: 'UPSC CSE 2027 Aspirants Circle',
     invite_code: 'A9B8C7D6',
     role: 'admin',
-    member_count: 5,
+    member_count: 3,
   },
   {
     id: 'grp-2',
     name: 'Daily Answer Writing Club',
     invite_code: 'E5F4G3H2',
     role: 'member',
-    member_count: 12,
+    member_count: 8,
   },
 ]
+
+export const DEMO_MEMBERS: LiveMemberStatus[] = [
+  {
+    user_id: 'demo-user-1',
+    display_name: 'Priya Sharma',
+    avatar_id: 1,
+    is_studying: true,
+    is_paused: false,
+    activity: 'rev',
+    subject: 'Modern History',
+    started_at: new Date(Date.now() - 35 * 60 * 1000).toISOString(),
+  },
+  {
+    user_id: 'demo-user-2',
+    display_name: 'Rahul Verma',
+    avatar_id: 2,
+    is_studying: true,
+    is_paused: true,
+    activity: 'aw',
+    subject: 'Polity GS-II',
+    started_at: null,
+  },
+  {
+    user_id: 'demo-user-me',
+    display_name: 'Abhiram',
+    avatar_id: 3,
+    is_studying: false,
+    is_paused: false,
+    activity: null,
+    subject: null,
+    started_at: null,
+  },
+]
+
+export const DEMO_LEADERBOARDS: Record<'daily' | 'weekly' | 'monthly', LeaderboardEntry[]> = {
+  daily: [
+    {
+      user_id: 'demo-user-1',
+      display_name: 'Priya Sharma',
+      avatar_id: 1,
+      total_seconds: 7500, // 2h 5m
+      is_me: false,
+    },
+    {
+      user_id: 'demo-user-me',
+      display_name: 'Abhiram',
+      avatar_id: 3,
+      total_seconds: 4500, // 1h 15m
+      is_me: true,
+    },
+    {
+      user_id: 'demo-user-2',
+      display_name: 'Rahul Verma',
+      avatar_id: 2,
+      total_seconds: 1800, // 0h 30m
+      is_me: false,
+    },
+  ],
+  weekly: [
+    {
+      user_id: 'demo-user-1',
+      display_name: 'Priya Sharma',
+      avatar_id: 1,
+      total_seconds: 37800, // 10h 30m
+      is_me: false,
+    },
+    {
+      user_id: 'demo-user-me',
+      display_name: 'Abhiram',
+      avatar_id: 3,
+      total_seconds: 28800, // 8h 0m
+      is_me: true,
+    },
+    {
+      user_id: 'demo-user-2',
+      display_name: 'Rahul Verma',
+      avatar_id: 2,
+      total_seconds: 16200, // 4h 30m
+      is_me: false,
+    },
+  ],
+  monthly: [
+    {
+      user_id: 'demo-user-1',
+      display_name: 'Priya Sharma',
+      avatar_id: 1,
+      total_seconds: 154800, // 43h 0m
+      is_me: false,
+    },
+    {
+      user_id: 'demo-user-me',
+      display_name: 'Abhiram',
+      avatar_id: 3,
+      total_seconds: 115200, // 32h 0m
+      is_me: true,
+    },
+    {
+      user_id: 'demo-user-2',
+      display_name: 'Rahul Verma',
+      avatar_id: 2,
+      total_seconds: 75600, // 21h 0m
+      is_me: false,
+    },
+  ],
+}
 
 export function useGroupsData() {
   const supabase = createClient()
@@ -127,34 +236,37 @@ export function useGroupsData() {
 
 export function useGroupDetail(groupId: string | null, range: 'daily' | 'weekly' | 'monthly') {
   const supabase = createClient()
-  const todayStr = getKolkataTodayString()
+  const ranges = useMemo(() => getKolkataLeaderboardRanges(), [])
+  const activeRange = ranges[range]
 
-  // Calculate start & end dates based on range
-  const now = new Date()
-  let startDate = todayStr
-  if (range === 'weekly') {
-    const d = new Date(now)
-    const day = d.getDay()
-    const diff = d.getDate() - day + (day === 0 ? -6 : 1)
-    d.setDate(diff)
-    startDate = d.toISOString().split('T')[0]
-  } else if (range === 'monthly') {
-    startDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
-  }
-
-  // Live status
+  // Live status (refreshed every 15 seconds)
   const liveQuery = useQuery<LiveMemberStatus[]>({
     queryKey: ['group_live_status', groupId],
     enabled: Boolean(groupId),
     refetchInterval: 15000,
     queryFn: async () => {
       if (!groupId) return []
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user || groupId.startsWith('grp-')) {
+        return DEMO_MEMBERS
+      }
+
       const { data, error } = await groupLiveStatusRpc(supabase, { p_group_id: groupId })
-      if (error) return []
+      if (error) {
+        const errorText = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`.toLowerCase()
+        if (errorText.includes('avatar_id') || errorText.includes('is_paused')) {
+          throw new Error(
+            'Database update required: group_live_status is missing avatar_id or is_paused columns'
+          )
+        }
+        throw error
+      }
       return (data || []).map((m: Record<string, unknown>) => ({
         user_id: String(m.user_id),
         display_name: String(m.display_name || 'Aspirant'),
+        avatar_id: m.avatar_id != null ? Number(m.avatar_id) : null,
         is_studying: Boolean(m.is_studying),
+        is_paused: Boolean(m.is_paused),
         activity: m.activity ? String(m.activity) : null,
         subject: m.subject ? String(m.subject) : null,
         started_at: m.started_at ? String(m.started_at) : null,
@@ -162,30 +274,80 @@ export function useGroupDetail(groupId: string | null, range: 'daily' | 'weekly'
     },
   })
 
-  // Leaderboard
-  const leaderboardQuery = useQuery<LeaderboardEntry[]>({
-    queryKey: ['group_leaderboard', groupId, range],
+  // Daily leaderboard (always fetched to show "Studied today" for all members)
+  const dailyQuery = useQuery<LeaderboardEntry[]>({
+    queryKey: ['group_leaderboard', groupId, 'daily', ranges.daily.start],
     enabled: Boolean(groupId),
     queryFn: async () => {
       if (!groupId) return []
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user || groupId.startsWith('grp-')) {
+        return DEMO_LEADERBOARDS.daily
+      }
+
       const { data, error } = await groupLeaderboardRpc(supabase, {
         p_group_id: groupId,
-        p_start: startDate,
-        p_end: todayStr,
+        p_start: ranges.daily.start,
+        p_end: ranges.daily.end,
       })
-      if (error) return []
+      if (error) throw error
       return (data || []).map((m: Record<string, unknown>) => ({
         user_id: String(m.user_id),
         display_name: String(m.display_name || 'Aspirant'),
+        avatar_id: m.avatar_id != null ? Number(m.avatar_id) : null,
         total_seconds: Number(m.total_seconds) || 0,
         is_me: Boolean(m.is_me),
       }))
     },
   })
 
+  // Active tab leaderboard (Daily, Weekly, or Monthly)
+  const leaderboardQuery = useQuery<LeaderboardEntry[]>({
+    queryKey: ['group_leaderboard', groupId, range, activeRange.start, activeRange.end],
+    enabled: Boolean(groupId),
+    queryFn: async () => {
+      if (!groupId) return []
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user || groupId.startsWith('grp-')) {
+        return DEMO_LEADERBOARDS[range]
+      }
+
+      const { data, error } = await groupLeaderboardRpc(supabase, {
+        p_group_id: groupId,
+        p_start: activeRange.start,
+        p_end: activeRange.end,
+      })
+      if (error) throw error
+      return (data || []).map((m: Record<string, unknown>) => ({
+        user_id: String(m.user_id),
+        display_name: String(m.display_name || 'Aspirant'),
+        avatar_id: m.avatar_id != null ? Number(m.avatar_id) : null,
+        total_seconds: Number(m.total_seconds) || 0,
+        is_me: Boolean(m.is_me),
+      }))
+    },
+  })
+
+  // Map of daily studied seconds per user_id
+  const dailySecondsMap = useMemo(() => {
+    const map: Record<string, number> = {}
+    dailyQuery.data?.forEach((e) => {
+      map[e.user_id] = e.total_seconds
+    })
+    return map
+  }, [dailyQuery.data])
+
   return {
     liveMembers: liveQuery.data || [],
     leaderboard: leaderboardQuery.data || [],
+    dailySecondsMap,
     isLoading: liveQuery.isLoading || leaderboardQuery.isLoading,
+    isError: liveQuery.isError || leaderboardQuery.isError,
+    error: liveQuery.error || leaderboardQuery.error,
+    refetch: () => {
+      liveQuery.refetch()
+      dailyQuery.refetch()
+      leaderboardQuery.refetch()
+    },
   }
 }

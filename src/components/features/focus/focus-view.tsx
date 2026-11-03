@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import {
   Timer,
   Play,
@@ -11,11 +11,14 @@ import {
   PenTool,
   RotateCcw,
   Loader2,
+  Check,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { useAppTheme } from '@/context/theme-context'
 import { useFocusTimer, ACTIVITIES } from '@/hooks/use-focus-timer'
+import { useDashboardData } from '@/hooks/use-dashboard-data'
+import { allocationFor } from '@/lib/allocation'
 import { showError } from '@/components/shared/error-message'
 
 function formatSeconds(totalSeconds: number): string {
@@ -37,6 +40,23 @@ function formatMinutes(mins: number): string {
   return `${m}m`
 }
 
+function formatHoursToXhYm(hours: number): string {
+  const totalMinutes = Math.round(hours * 60)
+  if (totalMinutes <= 0) return '0m'
+  const h = Math.floor(totalMinutes / 60)
+  const m = totalMinutes % 60
+  if (h > 0) {
+    return `${h}h ${m}m`
+  }
+  return `0h ${m}m`
+}
+
+function formatHoursDec(h: number): string {
+  if (h <= 0) return '0'
+  const rounded = Math.round(h * 10) / 10
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
+}
+
 function formatTime(isoString: string): string {
   try {
     const d = new Date(isoString)
@@ -44,6 +64,115 @@ function formatTime(isoString: string): string {
   } catch {
     return isoString
   }
+}
+
+interface ActivityCardProps {
+  activity: 'ca' | 'aw' | 'rev'
+  title: string
+  desc: string
+  icon: React.ReactNode
+  loggedMinutes: number
+  targetHours: number
+  onStart: (activity: 'ca' | 'aw' | 'rev') => void
+  isStarting: boolean
+  startingActivity: string | null
+  currentAccentColor: string
+  currentAccentForeground: string
+}
+
+function ActivityCard({
+  activity,
+  title,
+  desc,
+  icon,
+  loggedMinutes,
+  targetHours,
+  onStart,
+  isStarting,
+  startingActivity,
+  currentAccentColor,
+  currentAccentForeground,
+}: ActivityCardProps) {
+  const loggedHours = loggedMinutes / 60
+  const isTargetMet = targetHours > 0 && loggedHours >= targetHours
+  const progressPercent =
+    targetHours > 0 ? Math.min(100, Math.round((loggedHours / targetHours) * 100)) : 0
+
+  const loggedTimeStr = formatHoursToXhYm(loggedHours)
+  const targetTimeStr = formatHoursToXhYm(targetHours)
+
+  return (
+    <GlassCard className="p-[24px] flex flex-col justify-between hover:border-black/20 dark:hover:border-white/20 transition-all duration-200">
+      <div className="flex flex-col">
+        {/* Icon & Target Row */}
+        <div className="flex items-start justify-between gap-2 mb-[12px]">
+          <div
+            className="size-11 rounded-2xl flex items-center justify-center shadow-xs shrink-0"
+            style={{
+              backgroundColor: `${currentAccentColor}1F`,
+              color: currentAccentColor,
+            }}
+          >
+            {icon}
+          </div>
+
+          <div className="text-right">
+            <span className="text-[13px] sm:text-[14px] font-medium text-slate-600 dark:text-slate-300 tabular-nums block">
+              Today: {loggedTimeStr} of {targetTimeStr}
+            </span>
+            {isTargetMet && (
+              <div className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                <Check className="size-3.5 stroke-[2.5]" />
+                <span>Target met</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Thin Progress Bar */}
+        <div className="w-full h-1.5 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden mb-[16px]">
+          <div
+            className="h-full rounded-full transition-all duration-500 ease-out"
+            style={{
+              width: `${progressPercent}%`,
+              backgroundColor: isTargetMet ? '#10B981' : currentAccentColor,
+            }}
+          />
+        </div>
+
+        {/* Title */}
+        <h3 className="text-[20px] font-semibold text-slate-900 dark:text-white leading-snug mb-[8px]">
+          {title}
+        </h3>
+
+        {/* Description */}
+        <p className="text-[15px] font-normal text-slate-600 dark:text-slate-400 leading-relaxed mb-[16px]">
+          {desc}
+        </p>
+      </div>
+
+      {/* Button */}
+      <div className="mt-auto">
+        <button
+          type="button"
+          onClick={() => onStart(activity)}
+          disabled={isStarting}
+          className="w-full h-[48px] rounded-full inline-flex items-center justify-center gap-2.5 text-[16px] font-semibold shadow-sm transition-all hover:opacity-95 active:scale-[0.98] cursor-pointer disabled:opacity-50"
+          style={{
+            backgroundColor: currentAccentColor,
+            color: currentAccentForeground,
+          }}
+        >
+          {startingActivity === activity ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Play className="size-4 fill-current" />
+          )}
+          <span>Start Session</span>
+        </button>
+      </div>
+    </GlassCard>
+  )
 }
 
 export function FocusView() {
@@ -61,7 +190,23 @@ export function FocusView() {
     deleteSession,
   } = useFocusTimer()
 
+  const { data: dashboardData } = useDashboardData()
+
   const [startingActivity, setStartingActivity] = useState<string | null>(null)
+
+  // Allocation & Class Hours logic matching Flutter allocation_logic.dart
+  const classHours = dashboardData?.classHoursAttended ?? 0
+  const rules = useMemo(
+    () => dashboardData?.settings?.rules ?? [],
+    [dashboardData?.settings?.rules]
+  )
+  const hasRules = rules.length > 0
+
+  const allocation = useMemo(() => {
+    return allocationFor(classHours, rules)
+  }, [classHours, rules])
+
+  const totalHoursStudied = totalMinutesToday / 60
 
   const handleStart = async (activity: 'ca' | 'aw' | 'rev') => {
     setStartingActivity(activity)
@@ -172,166 +317,68 @@ export function FocusView() {
         ) : (
           /* 2. ACTIVITY LAUNCH CARDS (WHEN IDLE) */
           <div className="mb-[24px]">
-            <h2 className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400 mb-[12px]">
-              Select Focus Activity
-            </h2>
+            {/* Header / Summary Line above cards */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mb-[12px]">
+              <h2 className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
+                Select Focus Activity
+              </h2>
+
+              {hasRules ? (
+                <p className="text-[13px] sm:text-[14px] font-medium text-slate-600 dark:text-slate-400 tabular-nums">
+                  Class hours today: <strong className="text-slate-900 dark:text-white font-semibold">{formatHoursDec(classHours)}h</strong>. Daily target: <strong className="text-slate-900 dark:text-white font-semibold">{formatHoursDec(allocation.total)}h</strong>. Studied so far: <strong className="text-slate-900 dark:text-white font-semibold">{formatHoursDec(totalHoursStudied)}h</strong>.
+                </p>
+              ) : (
+                <p className="text-[13px] sm:text-[14px] font-medium text-amber-600 dark:text-amber-400">
+                  No time rules set. Add them in Settings.
+                </p>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-[12px] md:gap-[16px] lg:gap-[20px]">
               {/* Current Affairs Card */}
-              <GlassCard className="p-[24px] flex flex-col justify-between hover:border-black/20 dark:hover:border-white/20 transition-all duration-200">
-                <div className="flex flex-col">
-                  {/* Icon Row */}
-                  <div className="flex items-center justify-between mb-[16px]">
-                    <div
-                      className="size-11 rounded-2xl flex items-center justify-center shadow-xs"
-                      style={{
-                        backgroundColor: `${currentAccentColor}1F`,
-                        color: currentAccentColor,
-                      }}
-                    >
-                      <BookOpen className="size-5" />
-                    </div>
-                    <span className="text-[14px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-                      Today: {formatMinutes(todayMinutesByActivity.ca)}
-                    </span>
-                  </div>
-
-                  {/* Title */}
-                  <h3 className="text-[20px] font-semibold text-slate-900 dark:text-white leading-snug mb-[16px]">
-                    Current Affairs
-                  </h3>
-
-                  {/* Description */}
-                  <p className="text-[15px] font-normal text-slate-600 dark:text-slate-400 leading-relaxed mb-[16px]">
-                    {ACTIVITIES.ca.desc}
-                  </p>
-                </div>
-
-                {/* Button */}
-                <div className="mt-auto">
-                  <button
-                    type="button"
-                    onClick={() => handleStart('ca')}
-                    disabled={isStarting}
-                    className="w-full h-[48px] rounded-full inline-flex items-center justify-center gap-2.5 text-[16px] font-semibold shadow-sm transition-all hover:opacity-95 active:scale-[0.98] cursor-pointer disabled:opacity-50"
-                    style={{
-                      backgroundColor: currentAccentColor,
-                      color: currentAccentForeground,
-                    }}
-                  >
-                    {startingActivity === 'ca' ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <Play className="size-4 fill-current" />
-                    )}
-                    <span>Start Session</span>
-                  </button>
-                </div>
-              </GlassCard>
+              <ActivityCard
+                activity="ca"
+                title="Current Affairs"
+                desc={ACTIVITIES.ca.desc}
+                icon={<BookOpen className="size-5" />}
+                loggedMinutes={todayMinutesByActivity.ca}
+                targetHours={allocation.ca}
+                onStart={handleStart}
+                isStarting={isStarting}
+                startingActivity={startingActivity}
+                currentAccentColor={currentAccentColor}
+                currentAccentForeground={currentAccentForeground}
+              />
 
               {/* Answer Writing Card */}
-              <GlassCard className="p-[24px] flex flex-col justify-between hover:border-black/20 dark:hover:border-white/20 transition-all duration-200">
-                <div className="flex flex-col">
-                  {/* Icon Row */}
-                  <div className="flex items-center justify-between mb-[16px]">
-                    <div
-                      className="size-11 rounded-2xl flex items-center justify-center shadow-xs"
-                      style={{
-                        backgroundColor: `${currentAccentColor}1F`,
-                        color: currentAccentColor,
-                      }}
-                    >
-                      <PenTool className="size-5" />
-                    </div>
-                    <span className="text-[14px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-                      Today: {formatMinutes(todayMinutesByActivity.aw)}
-                    </span>
-                  </div>
-
-                  {/* Title */}
-                  <h3 className="text-[20px] font-semibold text-slate-900 dark:text-white leading-snug mb-[16px]">
-                    Answer Writing
-                  </h3>
-
-                  {/* Description */}
-                  <p className="text-[15px] font-normal text-slate-600 dark:text-slate-400 leading-relaxed mb-[16px]">
-                    {ACTIVITIES.aw.desc}
-                  </p>
-                </div>
-
-                {/* Button */}
-                <div className="mt-auto">
-                  <button
-                    type="button"
-                    onClick={() => handleStart('aw')}
-                    disabled={isStarting}
-                    className="w-full h-[48px] rounded-full inline-flex items-center justify-center gap-2.5 text-[16px] font-semibold shadow-sm transition-all hover:opacity-95 active:scale-[0.98] cursor-pointer disabled:opacity-50"
-                    style={{
-                      backgroundColor: currentAccentColor,
-                      color: currentAccentForeground,
-                    }}
-                  >
-                    {startingActivity === 'aw' ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <Play className="size-4 fill-current" />
-                    )}
-                    <span>Start Session</span>
-                  </button>
-                </div>
-              </GlassCard>
+              <ActivityCard
+                activity="aw"
+                title="Answer Writing"
+                desc={ACTIVITIES.aw.desc}
+                icon={<PenTool className="size-5" />}
+                loggedMinutes={todayMinutesByActivity.aw}
+                targetHours={allocation.aw}
+                onStart={handleStart}
+                isStarting={isStarting}
+                startingActivity={startingActivity}
+                currentAccentColor={currentAccentColor}
+                currentAccentForeground={currentAccentForeground}
+              />
 
               {/* Revision Card */}
-              <GlassCard className="p-[24px] flex flex-col justify-between hover:border-black/20 dark:hover:border-white/20 transition-all duration-200">
-                <div className="flex flex-col">
-                  {/* Icon Row */}
-                  <div className="flex items-center justify-between mb-[16px]">
-                    <div
-                      className="size-11 rounded-2xl flex items-center justify-center shadow-xs"
-                      style={{
-                        backgroundColor: `${currentAccentColor}1F`,
-                        color: currentAccentColor,
-                      }}
-                    >
-                      <RotateCcw className="size-5" />
-                    </div>
-                    <span className="text-[14px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-                      Today: {formatMinutes(todayMinutesByActivity.rev)}
-                    </span>
-                  </div>
-
-                  {/* Title */}
-                  <h3 className="text-[20px] font-semibold text-slate-900 dark:text-white leading-snug mb-[16px]">
-                    Revision
-                  </h3>
-
-                  {/* Description */}
-                  <p className="text-[15px] font-normal text-slate-600 dark:text-slate-400 leading-relaxed mb-[16px]">
-                    {ACTIVITIES.rev.desc}
-                  </p>
-                </div>
-
-                {/* Button */}
-                <div className="mt-auto">
-                  <button
-                    type="button"
-                    onClick={() => handleStart('rev')}
-                    disabled={isStarting}
-                    className="w-full h-[48px] rounded-full inline-flex items-center justify-center gap-2.5 text-[16px] font-semibold shadow-sm transition-all hover:opacity-95 active:scale-[0.98] cursor-pointer disabled:opacity-50"
-                    style={{
-                      backgroundColor: currentAccentColor,
-                      color: currentAccentForeground,
-                    }}
-                  >
-                    {startingActivity === 'rev' ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <Play className="size-4 fill-current" />
-                    )}
-                    <span>Start Session</span>
-                  </button>
-                </div>
-              </GlassCard>
+              <ActivityCard
+                activity="rev"
+                title="Revision"
+                desc={ACTIVITIES.rev.desc}
+                icon={<RotateCcw className="size-5" />}
+                loggedMinutes={todayMinutesByActivity.rev}
+                targetHours={allocation.rev}
+                onStart={handleStart}
+                isStarting={isStarting}
+                startingActivity={startingActivity}
+                currentAccentColor={currentAccentColor}
+                currentAccentForeground={currentAccentForeground}
+              />
             </div>
           </div>
         )}

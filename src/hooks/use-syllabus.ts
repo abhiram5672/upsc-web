@@ -10,6 +10,10 @@ import {
   importSyllabus as importSyllabusRpcCall,
 } from '@/lib/rpc/syllabus'
 import type { SyllabusUploadItem } from '@/lib/syllabus/upload-schema'
+import { calculateRevisionNextDue } from '@/lib/revisions'
+import { getKolkataTodayString } from '@/lib/kolkata-date'
+import { scheduleRevisionNotification } from '@/lib/firebase/notifications'
+import { useSettingsData } from '@/hooks/use-settings'
 
 export interface SubtopicItem {
   id: string
@@ -188,6 +192,11 @@ export function computeTopicProperties(
 export function useSyllabus() {
   const supabase = createClient()
   const queryClient = useQueryClient()
+  const { settings } = useSettingsData()
+  const revisionGaps =
+    settings?.revisionGaps && settings.revisionGaps.length > 0
+      ? settings.revisionGaps
+      : [1, 7, 30]
 
   const invalidateIfAuthenticated = async () => {
     const {
@@ -196,6 +205,11 @@ export function useSyllabus() {
     if (user) {
       queryClient.invalidateQueries({ queryKey: ['syllabus'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      queryClient.invalidateQueries({ queryKey: ['revisions_data'] })
+      queryClient.invalidateQueries({ queryKey: ['today_classes'] })
+      queryClient.invalidateQueries({ queryKey: ['today_summary'] })
+      queryClient.invalidateQueries({ queryKey: ['pts_cards'] })
+      queryClient.invalidateQueries({ queryKey: ['pts_dashboard'] })
     }
   }
 
@@ -285,15 +299,78 @@ export function useSyllabus() {
         data: { user },
       } = await supabase.auth.getUser()
       if (!user) return
-      const { error } = await setSubtopicDoneRpc(supabase, {
-        p_subtopic_id: subtopicId,
-        p_done: done,
-      })
-      if (error) throw new Error(error.message)
+
+      const todayStr = getKolkataTodayString()
+
+      let rpcSucceeded = false
+      try {
+        const { error } = await setSubtopicDoneRpc(supabase, {
+          p_subtopic_id: subtopicId,
+          p_done: done,
+        })
+        if (!error) rpcSucceeded = true
+      } catch {
+        rpcSucceeded = false
+      }
+
+      // Persist fallback and update parent topic's completed_on & next_due in Supabase
+      const { data: subtopicRow } = await supabase
+        .from('subtopics')
+        .select('topic_id')
+        .eq('id', subtopicId)
+        .maybeSingle()
+
+      if (subtopicRow?.topic_id) {
+        const topicId = subtopicRow.topic_id
+
+        if (!rpcSucceeded) {
+          await supabase
+            .from('subtopics')
+            .update({ done, done_on: done ? todayStr : null })
+            .eq('id', subtopicId)
+        }
+
+        const { data: allSubs } = await supabase
+          .from('subtopics')
+          .select('*')
+          .eq('topic_id', topicId)
+
+        const { data: topicData } = await supabase
+          .from('topics')
+          .select('*')
+          .eq('id', topicId)
+          .maybeSingle()
+
+        if (topicData) {
+          const subsList = allSubs || []
+          const allDone = subsList.length > 0 && subsList.every((s) => s.done)
+          const revLog = Array.isArray(topicData.revision_log) ? topicData.revision_log.map(String) : []
+          let completedOn = topicData.completed_on
+          let nextDue = topicData.next_due
+
+          if (allDone) {
+            if (!completedOn) completedOn = todayStr
+            nextDue = calculateRevisionNextDue(completedOn, revLog, revisionGaps)
+          } else if (revLog.length === 0) {
+            completedOn = null
+            nextDue = null
+          }
+
+          await supabase
+            .from('topics')
+            .update({
+              completed_on: completedOn,
+              next_due: nextDue,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', topicId)
+        }
+      }
     },
     onMutate: async ({ subtopicId, done }) => {
       await queryClient.cancelQueries({ queryKey: ['syllabus'] })
       const previousTopics = queryClient.getQueryData<TopicItem[]>(['syllabus'])
+      const todayStr = getKolkataTodayString()
 
       queryClient.setQueryData<TopicItem[]>(['syllabus'], (old) => {
         if (!old) return []
@@ -306,11 +383,38 @@ export function useSyllabus() {
               ? {
                   ...s,
                   done,
-                  done_on: done ? new Date().toISOString().split('T')[0] : null,
+                  done_on: done ? todayStr : null,
                 }
               : s
           )
-          return computeTopicProperties(t, newSubs)
+
+          const allDone = newSubs.length > 0 && newSubs.every((s) => s.done)
+          let completed_on = t.completed_on
+          let next_due = t.next_due
+
+          if (allDone) {
+            if (!completed_on) completed_on = todayStr
+            next_due = calculateRevisionNextDue(completed_on, t.revision_log, revisionGaps)
+
+            scheduleRevisionNotification({
+              topicTitle: t.topic,
+              nextDueDate: next_due || todayStr,
+              stage: t.revision_log.length,
+              totalStages: revisionGaps.length,
+            })
+          } else if (t.revision_log.length === 0) {
+            completed_on = null
+            next_due = null
+          }
+
+          return computeTopicProperties(
+            {
+              ...t,
+              completed_on,
+              next_due,
+            },
+            newSubs
+          )
         })
       })
 
@@ -338,33 +442,98 @@ export function useSyllabus() {
         data: { user },
       } = await supabase.auth.getUser()
       if (!user) return
-      const { error } = await setTopicDoneRpc(supabase, {
-        p_topic_id: topicId,
-        p_done: done,
-      })
-      if (error) throw new Error(error.message)
+
+      const todayStr = getKolkataTodayString()
+
+      let rpcSucceeded = false
+      try {
+        const { error } = await setTopicDoneRpc(supabase, {
+          p_topic_id: topicId,
+          p_done: done,
+        })
+        if (!error) rpcSucceeded = true
+      } catch {
+        rpcSucceeded = false
+      }
+
+      const { data: topicData } = await supabase
+        .from('topics')
+        .select('*')
+        .eq('id', topicId)
+        .maybeSingle()
+
+      if (topicData) {
+        const revLog = Array.isArray(topicData.revision_log) ? topicData.revision_log.map(String) : []
+        let completedOn = topicData.completed_on
+        let nextDue = topicData.next_due
+
+        if (done) {
+          if (!completedOn) completedOn = todayStr
+          nextDue = calculateRevisionNextDue(completedOn, revLog, revisionGaps)
+        } else if (revLog.length === 0) {
+          completedOn = null
+          nextDue = null
+        }
+
+        await supabase
+          .from('topics')
+          .update({
+            manual_done: done,
+            completed_on: completedOn,
+            next_due: nextDue,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', topicId)
+
+        await supabase
+          .from('subtopics')
+          .update({
+            done,
+            done_on: done ? todayStr : null,
+          })
+          .eq('topic_id', topicId)
+      }
     },
     onMutate: async ({ topicId, done }) => {
       await queryClient.cancelQueries({ queryKey: ['syllabus'] })
       const previousTopics = queryClient.getQueryData<TopicItem[]>(['syllabus'])
+      const todayStr = getKolkataTodayString()
 
       queryClient.setQueryData<TopicItem[]>(['syllabus'], (old) => {
         if (!old) return []
         return old.map((t) => {
           if (t.id !== topicId) return t
 
-          const todayStr = new Date().toISOString().split('T')[0]
           const newSubs = t.subtopics.map((s) => ({
             ...s,
             done,
             done_on: done ? todayStr : null,
           }))
 
+          let completed_on = t.completed_on
+          let next_due = t.next_due
+
+          if (done) {
+            if (!completed_on) completed_on = todayStr
+            next_due = calculateRevisionNextDue(completed_on, t.revision_log, revisionGaps)
+
+            scheduleRevisionNotification({
+              topicTitle: t.topic,
+              nextDueDate: next_due || todayStr,
+              stage: t.revision_log.length,
+              totalStages: revisionGaps.length,
+            })
+          } else if (t.revision_log.length === 0) {
+            completed_on = null
+            next_due = null
+          }
+
           return computeTopicProperties(
             {
               ...t,
               manual_done: done,
-              completed_on: done ? t.completed_on || todayStr : null,
+              completed_on,
+              next_due,
             },
             newSubs
           )
@@ -395,25 +564,66 @@ export function useSyllabus() {
         data: { user },
       } = await supabase.auth.getUser()
       if (!user) return
-      const { error } = await completeRevisionRpc(supabase, {
-        p_topic_id: topicId,
-      })
-      if (error) throw new Error(error.message)
+
+      const todayStr = getKolkataTodayString()
+
+      let rpcSucceeded = false
+      try {
+        const { error } = await completeRevisionRpc(supabase, {
+          p_topic_id: topicId,
+        })
+        if (!error) rpcSucceeded = true
+      } catch {
+        rpcSucceeded = false
+      }
+
+      const { data: topicData } = await supabase
+        .from('topics')
+        .select('*')
+        .eq('id', topicId)
+        .maybeSingle()
+
+      if (topicData) {
+        const revLog = Array.isArray(topicData.revision_log) ? topicData.revision_log.map(String) : []
+        const newRevLog = rpcSucceeded ? revLog : [...revLog, todayStr]
+        const nextDue = calculateRevisionNextDue(topicData.completed_on || todayStr, newRevLog, revisionGaps)
+
+        await supabase
+          .from('topics')
+          .update({
+            revision_log: newRevLog,
+            next_due: nextDue,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', topicId)
+      }
     },
     onMutate: async ({ topicId }) => {
       await queryClient.cancelQueries({ queryKey: ['syllabus'] })
       const previousTopics = queryClient.getQueryData<TopicItem[]>(['syllabus'])
+      const todayStr = getKolkataTodayString()
 
-      const todayStr = new Date().toISOString().split('T')[0]
       queryClient.setQueryData<TopicItem[]>(['syllabus'], (old) => {
         if (!old) return []
         return old.map((t) => {
           if (t.id !== topicId) return t
           const newRevLog = [...t.revision_log, todayStr]
+          const nextDue = calculateRevisionNextDue(t.completed_on || todayStr, newRevLog, revisionGaps)
+
+          if (nextDue) {
+            scheduleRevisionNotification({
+              topicTitle: t.topic,
+              nextDueDate: nextDue,
+              stage: newRevLog.length,
+              totalStages: revisionGaps.length,
+            })
+          }
+
           return computeTopicProperties(
             {
               ...t,
               revision_log: newRevLog,
+              next_due: nextDue,
             },
             t.subtopics
           )

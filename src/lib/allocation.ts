@@ -1,4 +1,4 @@
-import { type AppSettings, DEFAULT_APP_SETTINGS } from './settings'
+import { type AppSettings, type MandatoryRule, DEFAULT_APP_SETTINGS } from './settings'
 
 /**
  * Ported from Dart class: Allocation
@@ -24,15 +24,25 @@ export class Allocation {
  * Ported from Dart function: allocationFor(double classHours, AppSettings settings)
  * in lib/core/allocation_logic.dart
  *
- * Scans the mandatory rules in order; the last rule whose fromHours
- * is <= classHours is selected as the allocation for the day.
+ * Rules: settings.mandatory_rules, sorted by from_hours ascending.
+ * allocationFor(classHours, rules): pick the last rule whose from_hours
+ * is less than or equal to classHours. If none matches, use the first rule.
  */
-export function allocationFor(classHours: number, settings: AppSettings = DEFAULT_APP_SETTINGS): Allocation {
-  if (!settings.rules || settings.rules.length === 0) {
+export function allocationFor(
+  classHours: number,
+  settingsOrRules: AppSettings | MandatoryRule[] = DEFAULT_APP_SETTINGS
+): Allocation {
+  const rules = Array.isArray(settingsOrRules)
+    ? settingsOrRules
+    : settingsOrRules?.rules ?? DEFAULT_APP_SETTINGS.rules
+
+  if (!rules || rules.length === 0) {
     return new Allocation(2.5, 1.5, 0.5)
   }
-  let pick = settings.rules[0]
-  for (const r of settings.rules) {
+
+  const sortedRules = [...rules].sort((a, b) => a.fromHours - b.fromHours)
+  let pick = sortedRules[0]
+  for (const r of sortedRules) {
     if (classHours >= r.fromHours) {
       pick = r
     }

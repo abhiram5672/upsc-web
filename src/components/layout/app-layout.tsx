@@ -23,8 +23,9 @@ import {
 import { useAppTheme } from '@/context/theme-context'
 import { signOut } from '@/lib/auth'
 import { cn } from '@/lib/utils'
-import { createClient } from '@/lib/supabase/client'
-import { fetchUserProfile } from '@/lib/rpc/profile'
+import { useUserProfile } from '@/hooks/use-user-profile'
+import { NotificationBellDropdown } from '@/components/notifications/NotificationBellDropdown'
+import { RealtimeNotificationListener } from '@/components/notifications/RealtimeNotificationListener'
 
 export interface NavItem {
   id: string
@@ -37,7 +38,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'today', label: 'Today', href: '/', icon: Calendar },
   { id: 'focus', label: 'Focus', href: '/focus', icon: Timer },
   { id: 'revise', label: 'Revise', href: '/revise', icon: RotateCcw },
-  { id: 'pts', label: 'PTS Tests', href: '/pts', icon: Award },
+  { id: 'pts', label: 'Exams', href: '/pts', icon: Award },
   { id: 'syllabus', label: 'Syllabus', href: '/syllabus', icon: BookOpen },
   { id: 'classes', label: 'Classes', href: '/classes', icon: GraduationCap },
   { id: 'ncert', label: 'NCERT', href: '/ncert', icon: Library },
@@ -59,44 +60,7 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
   const [signingOut, setSigningOut] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
   const [isPinned, setIsPinned] = useState(false)
-  const [profile, setProfile] = useState<{
-    displayName: string
-    avatarId: number | null
-  }>({
-    displayName: 'Aspirant',
-    avatarId: null,
-  })
-
-  useEffect(() => {
-    let mounted = true
-    const loadProfile = async () => {
-      try {
-        const supabase = createClient()
-        const {
-          data: { user },
-        } = await supabase.auth.getUser()
-        if (!user || !mounted) return
-
-        const { data } = await fetchUserProfile(supabase, user.id)
-        if (data && mounted) {
-          setProfile({
-            displayName: data.display_name || 'Aspirant',
-            avatarId:
-              data.avatar_id && data.avatar_id >= 1 && data.avatar_id <= 6
-                ? data.avatar_id
-                : null,
-          })
-        }
-      } catch {
-        // Fallback default
-      }
-    }
-
-    loadProfile()
-    return () => {
-      mounted = false
-    }
-  }, [pathname])
+  const { profile } = useUserProfile()
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -129,6 +93,9 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
 
   return (
     <div className="min-h-screen bg-[#E6ECF5] dark:bg-[#0B1220] text-slate-900 dark:text-slate-100 transition-colors duration-300">
+      {/* Realtime Notification Listener & 3-hour study break timer */}
+      <RealtimeNotificationListener />
+
       {/* ========================================================= */}
       {/* 1. LEFT SIDEBAR (Wide screens: 1024px and up)            */}
       {/* ========================================================= */}
@@ -183,22 +150,25 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
             </div>
           </Link>
 
-          {/* Pin Toggle */}
-          {isExpanded && (
-            <button
-              type="button"
-              onClick={() => setIsPinned(!isPinned)}
-              title={isPinned ? 'Unpin sidebar (collapse on leave)' : 'Pin sidebar (keep open)'}
-              className="size-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors shrink-0 ml-1"
-            >
-              <Pin
-                className={cn(
-                  'size-4 transition-transform',
-                  isPinned ? 'rotate-45 text-[var(--app-accent)] fill-current' : 'text-slate-400'
-                )}
-              />
-            </button>
-          )}
+          {/* Notification Bell & Pin Toggle */}
+          <div className="flex items-center gap-1 shrink-0">
+            {isExpanded && <NotificationBellDropdown />}
+            {isExpanded && (
+              <button
+                type="button"
+                onClick={() => setIsPinned(!isPinned)}
+                title={isPinned ? 'Unpin sidebar (collapse on leave)' : 'Pin sidebar (keep open)'}
+                className="size-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors shrink-0 ml-1"
+              >
+                <Pin
+                  className={cn(
+                    'size-4 transition-transform',
+                    isPinned ? 'rotate-45 text-[var(--app-accent)] fill-current' : 'text-slate-400'
+                  )}
+                />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Navigation Items (Today, Focus, Revise, PTS, Syllabus, Classes, NCERT, Groups, Analytics, Settings) */}
@@ -291,6 +261,7 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
         </div>
 
         <div className="flex items-center gap-2">
+          <NotificationBellDropdown />
           <Link
             href="/profile"
             title="View Profile"

@@ -1,0 +1,16 @@
+{
+  "crons": [
+    {
+      "path": "/api/notifications/cron?type=MORNING",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/notifications/cron?type=INACTIVITY_6PM",
+      "schedule": "30 12 * * *"
+    },
+    {
+      "path": "/api/notifications/cron?type=PENDING_8PM",
+      "schedule": "30 14 * * *"
+    }
+  ]
+}

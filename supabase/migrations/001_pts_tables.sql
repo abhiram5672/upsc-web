@@ -39,6 +39,15 @@ create table if not exists public.pts_tests (
 create index if not exists pts_tests_user_date_idx
   on public.pts_tests(user_id, test_date);
 
+-- Helper function for auto-updating updated_at timestamp
+create or replace function public.set_updated_at()
+returns trigger as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$ language plpgsql;
+
 -- Trigger for auto-updating updated_at on pts_tests
 drop trigger if exists pts_tests_set_updated_at on public.pts_tests;
 create trigger pts_tests_set_updated_at

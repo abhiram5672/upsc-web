@@ -89,14 +89,14 @@ export function PtsView() {
                   color: currentAccentColor,
                 }}
               >
-                PTS Module
+                Exam Module
               </span>
             </div>
             <h1 className="text-[28px] sm:text-[32px] font-bold tracking-[-0.02em] text-slate-900 dark:text-white leading-tight">
-              Prelims Test Series (PTS)
+              Exam Series &amp; Revisions
             </h1>
             <p className="text-[16px] font-normal leading-relaxed text-slate-600 dark:text-slate-400 mt-1">
-              Sectional test coverage, test syllabus breakdown, and 4-tier spaced repetitions
+              Sectional exam coverage, exam syllabus breakdown, and 4-tier spaced repetitions
             </p>
           </div>
 
@@ -117,7 +117,7 @@ export function PtsView() {
               className="h-[40px] px-4 rounded-xl text-[14px] font-semibold inline-flex items-center gap-2 shadow-md hover:opacity-95 active:scale-95 transition-all cursor-pointer bg-[#FFD93B] text-[#1B1A4B]"
             >
               <Plus className="size-4" />
-              <span>Create Test</span>
+              <span>Add Exam</span>
             </button>
           </div>
         </div>
@@ -133,15 +133,15 @@ export function PtsView() {
               </div>
               <div>
                 <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-white/70">
-                  PRELIMS TEST TRACKER
+                  EXAM TRACKER
                 </span>
                 <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.01em] mt-0.5 tabular-nums">
                   {dashboard?.nextTestNo
                     ? `Next: ${dashboard.nextTestNo} in ${dashboard.daysToNextTest ?? 0} days`
-                    : 'No upcoming tests scheduled'}
+                    : 'No upcoming exams scheduled'}
                 </h2>
                 <p className="text-[14px] font-normal text-white/80 mt-1 max-w-md line-clamp-1">
-                  {dashboard?.nextTestTitle || 'Schedule a test to start tracking syllabus and spaced revisions.'}
+                  {dashboard?.nextTestTitle || 'Schedule an exam to start tracking syllabus and spaced revisions.'}
                 </p>
               </div>
             </div>
@@ -209,7 +209,7 @@ export function PtsView() {
             <Search className="size-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search tests or topics..."
+              placeholder="Search exams or topics..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full h-[40px] pl-9 pr-4 rounded-xl text-[14px] bg-white/70 dark:bg-slate-900/70 border border-black/5 dark:border-white/10 backdrop-blur-md focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -220,7 +220,7 @@ export function PtsView() {
         {/* Error state */}
         {isError && (
           <ErrorMessage
-            title="Couldn't load PTS tests"
+            title="Couldn't load exams"
             message={translateError(error, 'pts').message}
             action="Check your connection or try again."
             onRetry={() => refetch()}
@@ -240,21 +240,21 @@ export function PtsView() {
               <Award className="size-8" />
             </div>
             <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">
-              {cards.length === 0 ? 'Nothing here yet' : 'No tests match your filter'}
+              {cards.length === 0 ? 'No exams yet' : 'No exams match your filter'}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mb-6">
               {cards.length === 0
-                ? 'Create your first Prelims Test Series card to track topics and scheduled revisions.'
+                ? 'Add your first exam to track topics and scheduled revisions.'
                 : searchQuery
-                ? `No tests found matching "${searchQuery}". Try a different keyword.`
-                : 'No tests found in this category. Try switching tabs.'}
+                ? `No exams found matching "${searchQuery}". Try a different keyword.`
+                : 'No exams found in this category. Try switching tabs.'}
             </p>
             <button
               type="button"
               onClick={handleOpenAdd}
               className="px-5 py-2.5 rounded-xl text-xs font-bold bg-[#FFD93B] text-[#1B1A4B] shadow-md hover:opacity-95"
             >
-              + Create Test
+              + Add Exam
             </button>
           </GlassCard>
         ) : (

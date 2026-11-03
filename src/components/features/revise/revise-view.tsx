@@ -22,6 +22,9 @@ import { daysOverdue, type TopicItem } from '@/lib/revisions'
 import { ErrorMessage, showError } from '@/components/shared/error-message'
 import { translateError } from '@/lib/errors/translate-error'
 import { TodoCard } from '@/components/features/todos/todo-card'
+import { scheduleRevisionNotification } from '@/lib/firebase/notifications'
+import { getKolkataTodayString } from '@/lib/kolkata-date'
+import { addDaysToDateString } from '@/lib/pts'
 
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return '-'
@@ -59,6 +62,29 @@ export function ReviseView() {
     setActiveActionId(t.id)
     try {
       await completeRevision({ topicId: t.id })
+      const todayStr = getKolkataTodayString()
+      const nextStage = t.stage + 1
+      const defaultGaps = [1, 7, 30]
+      if (nextStage < gapsCount) {
+        const gapDays = defaultGaps[nextStage] ?? 7
+        const nextDueDate = addDaysToDateString(todayStr, gapDays)
+        scheduleRevisionNotification({
+          topicTitle: t.topic,
+          nextDueDate,
+          stage: nextStage + 1,
+          totalStages: gapsCount,
+          paper: t.paper,
+          subject: t.subject,
+        })
+      } else {
+        scheduleRevisionNotification({
+          topicTitle: t.topic,
+          stage: gapsCount,
+          totalStages: gapsCount,
+          paper: t.paper,
+          subject: t.subject,
+        })
+      }
     } catch (err) {
       showError(err, 'complete revision')
     } finally {
@@ -77,12 +103,33 @@ export function ReviseView() {
     }
   }
 
-  const handleCompletePts = async (topicId: string) => {
-    setActiveActionId(topicId)
+  const handleCompletePts = async (item: (typeof ptsRevisions)[number]) => {
+    setActiveActionId(item.topicId)
     try {
-      await completePtsRevision(topicId)
+      await completePtsRevision(item.topicId)
+      const todayStr = getKolkataTodayString()
+      const nextStage = item.revisionStage + 1
+      const defaultPtsGaps = [1, 2, 4, 7]
+      if (nextStage < item.totalRevisions) {
+        const gapDays = defaultPtsGaps[nextStage] ?? 2
+        const nextDueDate = addDaysToDateString(todayStr, gapDays)
+        scheduleRevisionNotification({
+          topicTitle: `${item.topicLabel} (${item.testNo})`,
+          nextDueDate,
+          stage: nextStage,
+          totalStages: item.totalRevisions,
+          isExam: true,
+        })
+      } else {
+        scheduleRevisionNotification({
+          topicTitle: `${item.topicLabel} (${item.testNo})`,
+          stage: item.totalRevisions,
+          totalStages: item.totalRevisions,
+          isExam: true,
+        })
+      }
     } catch (err) {
-      showError(err, 'complete pts revision')
+      showError(err, 'complete exam revision')
     } finally {
       setActiveActionId(null)
     }
@@ -234,14 +281,14 @@ export function ReviseView() {
                   <div className="flex items-center gap-2">
                     <Award className="size-5 text-indigo-600 dark:text-indigo-400" />
                     <h3 className="font-semibold text-[13px] tracking-[0.08em] uppercase text-indigo-700 dark:text-indigo-300">
-                      Prelims Test Series (PTS) Revisions ({ptsRevisions.length})
+                      Exam Revisions ({ptsRevisions.length})
                     </h3>
                   </div>
                   <Link
                     href="/pts"
                     className="text-[13px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
                   >
-                    <span>View All Tests</span>
+                    <span>View All Exams</span>
                     <ChevronRight className="size-3.5" />
                   </Link>
                 </div>
@@ -279,7 +326,7 @@ export function ReviseView() {
 
                           <button
                             type="button"
-                            onClick={() => handleCompletePts(item.topicId)}
+                            onClick={() => handleCompletePts(item)}
                             disabled={isLoadingThis}
                             className="inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-xl text-[14px] font-semibold shadow-xs hover:opacity-90 active:scale-95 cursor-pointer disabled:opacity-50"
                             style={{

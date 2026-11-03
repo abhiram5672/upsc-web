@@ -17,10 +17,12 @@ import {
   Layers,
   Check,
 } from 'lucide-react'
-import { type PtsCard, type PtsTopic } from '@/lib/pts'
+import { type PtsCard, type PtsTopic, addDaysToDateString } from '@/lib/pts'
 import { usePtsMutations } from '@/hooks/use-pts-data'
 import { cn } from '@/lib/utils'
 import { showError } from '@/components/shared/error-message'
+import { scheduleRevisionNotification } from '@/lib/firebase/notifications'
+import { getKolkataTodayString } from '@/lib/kolkata-date'
 
 interface PtsTestCardProps {
   card: PtsCard
@@ -35,6 +37,8 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
   const [editingTopicLabel, setEditingTopicLabel] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const [topicMenuId, setTopicMenuId] = useState<string | null>(null)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   const {
     setTestCompleted,
@@ -80,17 +84,19 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
     try {
       await setTestCompleted({ id: card.id, completed: !card.completed })
     } catch (e) {
-      showError(e, 'Toggle test completed')
+      showError(e, 'Toggle exam completed')
     }
   }
 
-  const handleDeleteTest = async () => {
-    if (confirm(`Delete test "${card.testNo} - ${card.title}" and all its topics?`)) {
-      try {
-        await deleteTest(card.id)
-      } catch (e) {
-        showError(e, 'Delete test')
-      }
+  const handleConfirmDelete = async () => {
+    setIsDeleting(true)
+    try {
+      await deleteTest(card.id)
+      setDeleteDialogOpen(false)
+    } catch (e) {
+      showError(e, 'Delete exam')
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -102,7 +108,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
       await addTopic({ testId: card.id, label: newTopicLabel.trim() })
       setNewTopicLabel('')
     } catch (e) {
-      showError(e, 'Add test topic')
+      showError(e, 'Add exam topic')
     } finally {
       setAddingTopic(false)
     }
@@ -114,7 +120,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
       await editTopic({ id: topicId, label: editingTopicLabel.trim() })
       setEditingTopicId(null)
     } catch (e) {
-      showError(e, 'Edit test topic')
+      showError(e, 'Edit exam topic')
     }
   }
 
@@ -123,7 +129,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
       try {
         await deleteTopic(topicId)
       } catch (e) {
-        showError(e, 'Delete test topic')
+        showError(e, 'Delete exam topic')
       }
     }
   }
@@ -136,9 +142,30 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
     }
   }
 
-  const handleCompleteRevision = async (topicId: string) => {
+  const handleCompleteRevision = async (tp: PtsTopic) => {
     try {
-      await completeRevision(topicId)
+      await completeRevision(tp.id)
+      const todayStr = getKolkataTodayString()
+      const nextStage = tp.revisionStage + 1
+      const defaultPtsGaps = [1, 2, 4, 7]
+      if (nextStage < tp.totalRevisions) {
+        const gapDays = defaultPtsGaps[nextStage] ?? 2
+        const nextDueDate = addDaysToDateString(todayStr, gapDays)
+        scheduleRevisionNotification({
+          topicTitle: `${tp.label} (${card.testNo})`,
+          nextDueDate,
+          stage: nextStage,
+          totalStages: tp.totalRevisions,
+          isExam: true,
+        })
+      } else {
+        scheduleRevisionNotification({
+          topicTitle: `${tp.label} (${card.testNo})`,
+          stage: tp.totalRevisions,
+          totalStages: tp.totalRevisions,
+          isExam: true,
+        })
+      }
     } catch (e) {
       showError(e, 'Complete revision')
     }
@@ -176,7 +203,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
           </span>
           {/* Type Badge */}
           <span className="px-2.5 py-0.5 rounded-lg text-[13px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-            {card.type}
+            {card.type === 'PTS test' ? 'Exam test' : card.type}
           </span>
         </div>
 
@@ -217,7 +244,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
                         card.completed ? 'text-amber-500' : 'text-emerald-500'
                       )}
                     />
-                    <span>{card.completed ? 'Reopen test' : 'Mark completed'}</span>
+                    <span>{card.completed ? 'Reopen exam' : 'Mark completed'}</span>
                   </button>
                   <button
                     type="button"
@@ -228,18 +255,18 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
                     className="w-full px-4 py-2 text-left flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200"
                   >
                     <Edit2 className="size-4 text-slate-400" />
-                    <span>Edit test</span>
+                    <span>Edit exam</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       setMenuOpen(false)
-                      handleDeleteTest()
+                      setDeleteDialogOpen(true)
                     }}
                     className="w-full px-4 py-2 text-left flex items-center gap-2 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400"
                   >
                     <Trash2 className="size-4" />
-                    <span>Delete test</span>
+                    <span>Delete exam</span>
                   </button>
                 </div>
               </>
@@ -325,7 +352,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
             </p>
           ) : isArt ? (
             <p className="text-center py-3 text-xs text-slate-500 font-medium">
-              Topics inherited from covered tests ({card.covers.join(', ') || 'None specified'})
+              Topics inherited from covered exams ({card.covers.join(', ') || 'None specified'})
             </p>
           ) : card.topics.length === 0 ? (
             <p className="text-center py-3 text-xs text-slate-500 font-medium">
@@ -422,7 +449,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
                     {!card.completed && tp.done && tp.statusText !== 'All revisions done' && (
                       <button
                         type="button"
-                        onClick={() => handleCompleteRevision(tp.id)}
+                        onClick={() => handleCompleteRevision(tp)}
                         title="Complete revision cycle"
                         className="p-1 rounded-lg text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors"
                       >
@@ -513,6 +540,45 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
               </button>
             </form>
           )}
+        </div>
+      )}
+
+      {/* Delete Confirmation Dialog */}
+      {deleteDialogOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm animate-in fade-in duration-200">
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 overflow-hidden"
+          >
+            <h3 className="text-[18px] sm:text-[20px] font-semibold text-slate-900 dark:text-white">
+              Delete this exam?
+            </h3>
+            <p className="mt-2 text-[14px] font-semibold text-slate-800 dark:text-slate-200">
+              {card.testNo ? `${card.testNo} - ${card.title}` : card.title}
+            </p>
+            <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400">
+              This also removes its topics and revision schedule. This can&apos;t be undone.
+            </p>
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setDeleteDialogOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#FF5A5F] hover:bg-[#e0484d] transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
+              >
+                {isDeleting ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

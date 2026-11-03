@@ -435,7 +435,7 @@ export function TodayView() {
             <TodoCard />
 
             {/* ------------------------------------------------------- */}
-            {/* CARD 5: PRELIMS TEST SERIES (PTS) CARD                  */}
+            {/* CARD 5: EXAM SERIES CARD                              */}
             {/* ------------------------------------------------------- */}
             <GlassCard className="p-[24px]">
               <div className="flex items-center justify-between mb-4 pb-3 border-b border-black/5 dark:border-white/10">
@@ -445,7 +445,7 @@ export function TodayView() {
                     style={{ color: currentAccentColor }}
                   />
                   <h3 className="font-semibold text-[13px] tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300">
-                    Prelims Test Series (PTS)
+                    Exam Series
                   </h3>
                 </div>
                 <Link
@@ -472,7 +472,7 @@ export function TodayView() {
                           {ptsDashboard.nextTestNo} · {ptsDashboard.nextTestTitle}
                         </h4>
                         <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                          Next test in {ptsDashboard.daysToNextTest ?? 0} days{' '}
+                          Next exam in {ptsDashboard.daysToNextTest ?? 0} days{' '}
                           {ptsDashboard.dueTodayCount > 0 &&
                             `(${ptsDashboard.dueTodayCount} revisions due today)`}
                         </p>
@@ -485,9 +485,9 @@ export function TodayView() {
                 <div className="py-6 text-center text-[14px] font-normal text-slate-500 dark:text-slate-400">
                   Nothing here yet.{' '}
                   <Link href="/pts" className="text-blue-500 font-medium hover:underline">
-                    Create a test
+                    Add an exam
                   </Link>{' '}
-                  to start tracking test syllabus and spaced revisions.
+                  to start tracking exam syllabus and spaced revisions.
                 </div>
               )}
             </GlassCard>

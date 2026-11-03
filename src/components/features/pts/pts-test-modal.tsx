@@ -78,8 +78,8 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
     if (!trimmedTitle) {
       setError({
         title: 'Missing information',
-        message: 'Please enter a test title.',
-        action: 'Fill in the test title.',
+        message: 'Please enter an exam title.',
+        action: 'Fill in the exam title.',
       })
       return
     }
@@ -91,9 +91,9 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
 
     if (isArt && coversList.length === 0) {
       setError({
-        title: 'Invalid test configuration',
-        message: 'Revision (ART) test requires at least one covered test number (e.g. PTS 01, PTS 02).',
-        action: 'Enter covered test numbers.',
+        title: 'Invalid exam configuration',
+        message: 'Revision (ART) exam requires at least one covered exam number (e.g. PTS 01, PTS 02).',
+        action: 'Enter covered exam numbers.',
       })
       return
     }
@@ -125,7 +125,7 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
       })
       onClose()
     } catch (err) {
-      setError(translateError(err, 'PTS test save'))
+      setError(translateError(err, 'Exam save'))
     } finally {
       setSaving(false)
     }
@@ -138,10 +138,10 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
         <div className="p-6 pb-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div>
             <h2 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.01em] text-slate-900 dark:text-white">
-              {testToEdit ? 'Edit Prelims Test' : 'Add Prelims Test'}
+              {testToEdit ? 'Edit Exam' : 'Add Exam'}
             </h2>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-              Track mock series, sectional syllabus, and spaced topic revisions
+              Track exam series, sectional syllabus, and spaced topic revisions
             </p>
           </div>
           <button
@@ -166,7 +166,7 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
           {/* Test Title */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 mb-1.5">
-              Test Title *
+              Exam Title *
             </label>
             <input
               type="text"
@@ -181,7 +181,7 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
           {/* Type Dropdown */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 mb-1.5">
-              Test Type
+              Exam Type
             </label>
             <select
               value={type}
@@ -200,7 +200,7 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
           {isArt && (
             <div>
               <label className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 mb-1.5">
-                Covered Tests * (comma-separated)
+                Covered Exams * (comma-separated)
               </label>
               <input
                 type="text"
@@ -215,7 +215,7 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
           {/* Test Date */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 mb-1.5">
-              Scheduled Date
+              Exam Date
             </label>
             <input
               type="date"
@@ -295,7 +295,7 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
               disabled={saving}
               className="px-6 py-2 rounded-xl text-xs font-bold bg-[#1B1A4B] text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
             >
-              {saving ? 'Saving...' : testToEdit ? 'Save Changes' : 'Create Test'}
+              {saving ? 'Saving...' : testToEdit ? 'Save Exam' : 'Add Exam'}
             </button>
           </div>
         </form>

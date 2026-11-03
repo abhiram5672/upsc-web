@@ -43,6 +43,7 @@ export interface ProfileRow {
   time_zone: string
   avatar_id?: number | null
   optional_subject?: string | null
+  has_completed_tour?: boolean | null
   created_at: string
 }
 
@@ -261,7 +262,9 @@ export interface GroupLiveStatusArgs {
 export interface GroupLiveStatusReturnItem {
   user_id: string
   display_name: string
+  avatar_id?: number | null
   is_studying: boolean
+  is_paused?: boolean
   activity: string | null
   subject: string | null
   started_at: string | null
@@ -276,6 +279,7 @@ export interface GroupLeaderboardArgs {
 export interface GroupLeaderboardReturnItem {
   user_id: string
   display_name: string
+  avatar_id?: number | null
   total_seconds: number
   is_me: boolean
 }
@@ -492,6 +496,70 @@ export interface Database {
           created_at?: string
         }
         Update: Partial<TodoRow>
+      }
+      notifications: {
+        Row: {
+          id: string
+          user_id: string
+          sender_id: string | null
+          sender_name: string | null
+          type: string
+          title: string
+          body: string
+          action_route: string | null
+          priority: 'normal' | 'high' | 'urgent'
+          is_read: boolean
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          sender_id?: string | null
+          sender_name?: string | null
+          type: string
+          title: string
+          body: string
+          action_route?: string | null
+          priority?: 'normal' | 'high' | 'urgent'
+          is_read?: boolean
+          created_at?: string
+        }
+        Update: Partial<{
+          id: string
+          user_id: string
+          sender_id: string | null
+          sender_name: string | null
+          type: string
+          title: string
+          body: string
+          action_route: string | null
+          priority: 'normal' | 'high' | 'urgent'
+          is_read: boolean
+          created_at: string
+        }>
+      }
+      user_activity_logs: {
+        Row: {
+          id: string
+          user_id: string
+          activity_date: string
+          last_active_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          activity_date?: string
+          last_active_at?: string
+          updated_at?: string
+        }
+        Update: Partial<{
+          id: string
+          user_id: string
+          activity_date: string
+          last_active_at: string
+          updated_at: string
+        }>
       }
     }
     Functions: {

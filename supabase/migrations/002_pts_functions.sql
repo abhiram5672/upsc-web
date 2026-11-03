@@ -665,3 +665,26 @@ begin
   );
 end;
 $$;
+
+-- ------------------------------------------------------------
+-- PERMISSIONS & SCHEMA CACHE RELOAD
+-- ------------------------------------------------------------
+grant execute on function public.user_today() to authenticated, anon;
+grant execute on function public.pts_gaps() to authenticated, anon;
+grant execute on function public.revision_next_due(date, jsonb, int[]) to authenticated, anon;
+grant execute on function public.pts_upsert_test(uuid, text, text, date, timestamptz, timestamptz, text[], text, numeric, boolean) to authenticated, anon;
+grant execute on function public.pts_delete_test(uuid) to authenticated, anon;
+grant execute on function public.pts_set_test_completed(uuid, boolean) to authenticated, anon;
+grant execute on function public.pts_add_topic(uuid, text) to authenticated, anon;
+grant execute on function public.pts_edit_topic(uuid, text) to authenticated, anon;
+grant execute on function public.pts_delete_topic(uuid) to authenticated, anon;
+grant execute on function public.pts_set_topic_done(uuid, boolean) to authenticated, anon;
+grant execute on function public.pts_complete_revision(uuid) to authenticated, anon;
+grant execute on function public.pts_undo_revision(uuid) to authenticated, anon;
+grant execute on function public.pts_cards() to authenticated, anon;
+grant execute on function public.pts_revisions_due() to authenticated, anon;
+grant execute on function public.pts_dashboard() to authenticated, anon;
+
+-- Notify PostgREST to immediately refresh its schema cache
+notify pgrst, 'reload schema';
+

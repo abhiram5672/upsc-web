@@ -1,0 +1,84 @@
+{
+  "notification_templates": {
+    "MORNING_REVISION": [
+      {
+        "id": "morn_01",
+        "title": "☀️ Eda Mone, Happy Morning!",
+        "body": "Innu polikkanam! You have {{count}} revisions lined up today. Ormayundo ee mukham? Don't let those topics fade—start your Daily Focus now!",
+        "action_route": "/revisions",
+        "priority": "normal"
+      },
+      {
+        "id": "morn_02",
+        "title": "🎯 Savaari Giri Giri!",
+        "body": "New day, fresh targets! Your {{count}} scheduled revisions are waiting. Chumma irikkathe dive into your modules and clear the deck!",
+        "action_route": "/daily-focus",
+        "priority": "normal"
+      }
+    ],
+    "INACTIVITY_6PM": [
+      {
+        "id": "inact_01",
+        "title": "🕵️♂️ Enthokke bahalam aayirunnu!",
+        "body": "Time table idal, morning study, topper vibes... Ellaam poyo? It's 6 PM and you haven't logged in yet! Po mone Dinesha, open the app and hit at least one target!",
+        "action_route": "/dashboard",
+        "priority": "high"
+      },
+      {
+        "id": "inact_02",
+        "title": "📞 Sense, Sensibility, Consistency!",
+        "body": "Where are you hiding? The syllabus won't finish itself! Sense venam, sensibility venam, sensitivity venam—pinne kurachu consistency-um! Log in now.",
+        "action_route": "/dashboard",
+        "priority": "high"
+      }
+    ],
+    "PENDING_8PM": [
+      {
+        "id": "pend_01",
+        "title": "🔥 Ippol Sheriyaakki Tharaam!",
+        "body": "Clock hit 8 PM and {{task_name}} is still pending! Naale naale ennu parayathe finish this revision/exam before dinner.",
+        "action_route": "/tests",
+        "priority": "urgent"
+      },
+      {
+        "id": "pend_02",
+        "title": "⚡ Ithokke Oru Make-Belief Alle?",
+        "body": "Leaving {{task_name}} pending till 8 PM? You still have time to save your streak. Jump in and clear your backlog right now!",
+        "action_route": "/revisions",
+        "priority": "urgent"
+      }
+    ],
+    "STUDY_BREAK_3HR": [
+      {
+        "id": "brk_01",
+        "title": "☕ Thalararuthu Ramankutty, Thalararuthu!",
+        "body": "3 hours of non-stop grinding! Ente ponno, nee oru sambhavam thanne. Step away for 15 mins, grab a chaya, and recharge!",
+        "action_route": "/analytics",
+        "priority": "normal"
+      },
+      {
+        "id": "brk_02",
+        "title": "🧠 Over-Smart Aavalle! Take a Break!",
+        "body": "Your brain just ran a 3-hour marathon. Close the screen for 15 minutes so that active recall actually sticks!",
+        "action_route": "/dashboard",
+        "priority": "normal"
+      }
+    ],
+    "GROUP_WAKEUP_POKE": [
+      {
+        "id": "poke_01",
+        "title": "🔔 URANGIYO?! {{sender_name}} is calling!",
+        "body": "Ezhunnelkkeda! {{sender_name}} says: 'Ellavarum padikkukayaanu, nee maathram entha ingane?' Don't let your squad leave you behind—start studying now!",
+        "action_route": "/daily-focus",
+        "priority": "urgent"
+      },
+      {
+        "id": "poke_02",
+        "title": "📢 Squad Alert from {{sender_name}}!",
+        "body": "{{sender_name}} just poked you! 'Kalla, nee urangano?' Your study group is already clocking hours. Open the app and show them your mass entry!",
+        "action_route": "/daily-focus",
+        "priority": "urgent"
+      }
+    ]
+  }
+}

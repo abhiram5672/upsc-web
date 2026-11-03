@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { useAppTheme } from '@/context/theme-context'
 import { createClient } from '@/lib/supabase/client'
 import { fetchUserProfile, updateUserProfile } from '@/lib/rpc/profile'
+import { useUserProfile } from '@/hooks/use-user-profile'
 import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
 import { ErrorMessage } from '@/components/shared/error-message'
 
@@ -40,13 +41,27 @@ const changePasswordSchema = z
 
 export function ProfileView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
-  const [displayName, setDisplayName] = useState('')
-  const [selectedAvatar, setSelectedAvatar] = useState(1)
-  const [userEmail, setUserEmail] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [isSaving, setIsSaving] = useState(false)
+  const { profile, updateProfile, isUpdating } = useUserProfile()
+  const isSaving = isUpdating
+
+  const [displayName, setDisplayName] = useState(profile.displayName || '')
+  const [selectedAvatar, setSelectedAvatar] = useState(profile.avatarId || 1)
+  const [userEmail, setUserEmail] = useState<string | null>(profile.email || null)
   const [error, setError] = useState<TranslatedError | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
+
+  // Keep state synced when profile is refreshed from cache/network
+  useEffect(() => {
+    if (profile.displayName) {
+      setDisplayName((prev) => (prev ? prev : profile.displayName))
+    }
+    if (profile.avatarId) {
+      setSelectedAvatar((prev) => (prev ? prev : profile.avatarId || 1))
+    }
+    if (profile.email) {
+      setUserEmail(profile.email)
+    }
+  }, [profile.displayName, profile.avatarId, profile.email])
 
   // Change password states
   const [newPassword, setNewPassword] = useState('')
@@ -56,57 +71,6 @@ export function ProfileView() {
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false)
   const [passwordError, setPasswordError] = useState<TranslatedError | null>(null)
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null)
-
-  useEffect(() => {
-    let mounted = true
-
-    const loadProfile = async () => {
-      try {
-        setIsLoading(true)
-        const supabase = createClient()
-        const {
-          data: { user },
-        } = await supabase.auth.getUser()
-
-        if (!user) {
-          if (mounted) setIsLoading(false)
-          return
-        }
-
-        if (mounted) {
-          setUserEmail(user.email || user.phone || null)
-        }
-
-        const { data, error: fetchErr } = await fetchUserProfile(
-          supabase,
-          user.id
-        )
-
-        if (fetchErr) {
-          if (mounted) setError(translateError(fetchErr, 'Profile load'))
-        } else if (data && mounted) {
-          setDisplayName(data.display_name || '')
-          if (
-            data.avatar_id &&
-            data.avatar_id >= 1 &&
-            data.avatar_id <= 6
-          ) {
-            setSelectedAvatar(data.avatar_id)
-          }
-        }
-      } catch (err) {
-        if (mounted) setError(translateError(err, 'Profile load'))
-      } finally {
-        if (mounted) setIsLoading(false)
-      }
-    }
-
-    loadProfile()
-
-    return () => {
-      mounted = false
-    }
-  }, [])
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -121,31 +85,19 @@ export function ProfileView() {
       return
     }
 
-    setIsSaving(true)
     setError(null)
     setSuccess(null)
 
     try {
-      const supabase = createClient()
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-
-      if (!user) throw new Error('Not authenticated')
-
-      const { error: updateErr } = await updateUserProfile(supabase, user.id, {
-        display_name: trimmed,
-        avatar_id: selectedAvatar,
+      await updateProfile({
+        displayName: trimmed,
+        avatarId: selectedAvatar,
       })
-
-      if (updateErr) throw updateErr
 
       setSuccess('Profile updated successfully.')
       setTimeout(() => setSuccess(null), 3000)
     } catch (err) {
       setError(translateError(err, 'Profile update'))
-    } finally {
-      setIsSaving(false)
     }
   }
 
@@ -218,15 +170,7 @@ export function ProfileView() {
 
         {/* Profile Card */}
         <GlassCard className="p-[24px] sm:p-8">
-          {isLoading ? (
-            <div className="py-12 text-center">
-              <Loader2 className="size-8 mx-auto animate-spin text-slate-400 mb-3" />
-              <p className="text-sm font-medium text-slate-500">
-                Loading profile details…
-              </p>
-            </div>
-          ) : (
-            <form onSubmit={handleSave} className="space-y-8">
+          <form onSubmit={handleSave} className="space-y-8">
               {/* Current Avatar Display (96px) */}
               <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-6 border-b border-black/5 dark:border-white/10">
                 <div
@@ -369,7 +313,6 @@ export function ProfileView() {
                 </Button>
               </div>
             </form>
-          )}
         </GlassCard>
 
         {/* Change Password Card */}

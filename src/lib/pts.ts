@@ -81,7 +81,7 @@ export interface PtsDashboardSummary {
 }
 
 export const PTS_TEST_TYPES: { label: string; value: string }[] = [
-  { label: 'PTS test', value: 'PTS test' },
+  { label: 'Exam test', value: 'PTS test' },
   { label: 'CSAT test', value: 'CSAT test' },
   { label: 'Revision (ART)', value: 'Revision (ART)' },
   { label: 'Comprehensive test', value: 'Comprehensive test' },
@@ -179,7 +179,7 @@ export function calculateTopicFields(
   let isDueToday = false
 
   if (isTestCompleted) {
-    statusText = 'Paused, test completed'
+    statusText = 'Paused, exam completed'
   } else if (!isDone) {
     statusText = 'Not studied'
   } else if (stage >= totalRevisions) {

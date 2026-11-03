@@ -1,4 +1,5 @@
-import { getKolkataDateParts } from './kolkata-date'
+import { getKolkataDateParts, getKolkataTodayString } from './kolkata-date'
+import { addDaysToDateString } from './pts'
 
 export interface TopicItem {
   id: string
@@ -17,6 +18,27 @@ export interface RevisionBuckets {
   overdue: TopicItem[]
   dueToday: TopicItem[]
   upcoming: TopicItem[]
+}
+
+/**
+ * Calculates next due date for a topic based on settings revision gaps.
+ * E.g., gaps = [1, 7, 30]
+ * Stage 0 -> completedOn + 1 day
+ * Stage 1 -> log[0] + 7 days
+ * Stage 2 -> log[1] + 30 days
+ * Stage 3+ -> null (all revisions done)
+ */
+export function calculateRevisionNextDue(
+  completedOn: string | null,
+  revisionLog: string[] = [],
+  gaps: number[] = [1, 7, 30]
+): string | null {
+  if (!completedOn || !gaps || gaps.length === 0) return null
+  const stage = revisionLog.length
+  if (stage >= gaps.length) return null
+  const gapDays = gaps[stage]
+  const baseDate = stage === 0 ? completedOn : revisionLog[stage - 1]
+  return addDaysToDateString(baseDate, gapDays)
 }
 
 function parseDateOnly(dateStr: string): { year: number; month: number; day: number } {

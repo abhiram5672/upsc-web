@@ -5,6 +5,13 @@ import path from 'node:path'
 import { firebaseConfig, firebaseVapidKey } from './config'
 import { getFirebaseApp, getMessagingIfSupported } from './client'
 import { saveDeviceToken, deleteDeviceToken } from '../rpc/devices'
+import {
+  scheduleRevisionNotification,
+  triggerTestNotification,
+  getNotificationPermissionStatus,
+  requestNotificationPermission,
+  disableNotifications,
+} from './notifications'
 
 describe('Firebase Cloud Messaging & Device Token Setup', () => {
   it('1. config builds valid Firebase config without missing values', () => {
@@ -32,7 +39,7 @@ describe('Firebase Cloud Messaging & Device Token Setup', () => {
     assert.strictEqual(messaging, null)
   })
 
-  it('4. service worker file exists and contains inlined public web config only', () => {
+  it('4. service worker file exists and contains inlined public web config and notification handlers', () => {
     const swPath = path.resolve('public/firebase-messaging-sw.js')
     assert(fs.existsSync(swPath), 'public/firebase-messaging-sw.js must exist')
     const swContent = fs.readFileSync(swPath, 'utf8')
@@ -46,9 +53,10 @@ describe('Firebase Cloud Messaging & Device Token Setup', () => {
     assert(swContent.includes(firebaseConfig.projectId))
     assert(swContent.includes(firebaseConfig.apiKey))
 
-    // Must handle onBackgroundMessage
+    // Must handle onBackgroundMessage and notificationclick
     assert(swContent.includes('messaging.onBackgroundMessage'))
     assert(swContent.includes('self.registration.showNotification'))
+    assert(swContent.includes('notificationclick'))
 
     // Must NOT contain VAPID key or secret private keys
     assert(!swContent.includes(firebaseVapidKey), 'SW must not contain VAPID key')
@@ -57,5 +65,51 @@ describe('Firebase Cloud Messaging & Device Token Setup', () => {
   it('5. devices RPC functions saveDeviceToken and deleteDeviceToken are exported', () => {
     assert.strictEqual(typeof saveDeviceToken, 'function')
     assert.strictEqual(typeof deleteDeviceToken, 'function')
+  })
+
+  it('6. scheduleRevisionNotification constructs proper notification details for upcoming revision', () => {
+    const notif = scheduleRevisionNotification({
+      topicTitle: 'Fundamental Rights',
+      nextDueDate: '2026-11-10',
+      stage: 1,
+      totalStages: 3,
+      paper: 'GS 2',
+      subject: 'Polity',
+    })
+
+    assert.strictEqual(notif.title, 'Revision Scheduled 📅')
+    assert(notif.body.includes('Fundamental Rights'))
+    assert(notif.body.includes('Stage 1 of 3'))
+    assert.strictEqual(notif.type, 'revision_scheduled')
+  })
+
+  it('7. scheduleRevisionNotification constructs mastery notification for completed topic', () => {
+    const notif = scheduleRevisionNotification({
+      topicTitle: 'Fiscal Policy',
+      stage: 3,
+      totalStages: 3,
+      paper: 'GS 3',
+      subject: 'Economy',
+    })
+
+    assert.strictEqual(notif.title, 'Topic Mastered! 🎓')
+    assert(notif.body.includes('Fiscal Policy'))
+    assert(notif.body.includes('All 3 spaced revision stages completed'))
+  })
+
+  it('8. triggerTestNotification constructs test study reminder', () => {
+    const notif = triggerTestNotification()
+    assert.strictEqual(notif.title, 'Study Reminder Alert 🔔')
+    assert.strictEqual(notif.type, 'test')
+  })
+
+  it('9. getNotificationPermissionStatus returns unsupported in Node.js runtime', () => {
+    const status = getNotificationPermissionStatus()
+    assert.strictEqual(status, 'unsupported')
+  })
+
+  it('10. requestNotificationPermission and disableNotifications are exported functions', () => {
+    assert.strictEqual(typeof requestNotificationPermission, 'function')
+    assert.strictEqual(typeof disableNotifications, 'function')
   })
 })

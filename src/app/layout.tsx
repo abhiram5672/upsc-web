@@ -2,6 +2,9 @@ import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import { ThemeProvider } from '@/context/theme-context'
 import { QueryProvider } from '@/providers/query-provider'
+import { NotificationProvider } from '@/components/features/notifications/notification-provider'
+import { TourProvider } from '@/context/tour-context'
+import { ProductTourModal } from '@/components/features/onboarding/product-tour-modal'
 import './globals.css'
 
 const inter = Inter({
@@ -61,7 +64,14 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col font-sans">
         <QueryProvider>
-          <ThemeProvider>{children}</ThemeProvider>
+          <ThemeProvider>
+            <TourProvider>
+              <NotificationProvider>
+                {children}
+                <ProductTourModal />
+              </NotificationProvider>
+            </TourProvider>
+          </ThemeProvider>
         </QueryProvider>
       </body>
     </html>

@@ -41,3 +41,37 @@ export function isSameKolkataDay(
   }
   return getKolkataTodayString(dateOrStr) === kolkataTodayStr
 }
+
+export function getKolkataLeaderboardRanges(date: Date = new Date()): {
+  daily: { start: string; end: string }
+  weekly: { start: string; end: string }
+  monthly: { start: string; end: string }
+} {
+  const todayStr = getKolkataTodayString(date)
+  const { year, month, day } = getKolkataDateParts(date)
+
+  // Calendar date in UTC matching the current Kolkata day
+  const d = new Date(Date.UTC(year, month - 1, day))
+  const dayOfWeek = d.getUTCDay() // 0 = Sun, 1 = Mon, ..., 6 = Sat
+  const diffToMonday = (dayOfWeek + 6) % 7
+
+  const monday = new Date(d)
+  monday.setUTCDate(d.getUTCDate() - diffToMonday)
+
+  const sunday = new Date(monday)
+  sunday.setUTCDate(monday.getUTCDate() + 6)
+
+  const mondayStr = monday.toISOString().slice(0, 10)
+  const sundayStr = sunday.toISOString().slice(0, 10)
+
+  const monthStartStr = `${year}-${String(month).padStart(2, '0')}-01`
+  const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const monthEndStr = `${year}-${String(month).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`
+
+  return {
+    daily: { start: todayStr, end: todayStr },
+    weekly: { start: mondayStr, end: sundayStr },
+    monthly: { start: monthStartStr, end: monthEndStr },
+  }
+}
+

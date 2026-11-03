@@ -34,6 +34,7 @@ import {
 } from '@/lib/pts'
 
 const LOCAL_STORAGE_KEY = 'upsc_pts_cards_v1'
+const SEEDED_KEY = 'upsc_pts_seeded_v1'
 
 const INITIAL_DEMO_PTS_CARDS: PtsCard[] = [
   {
@@ -209,7 +210,7 @@ const INITIAL_DEMO_PTS_CARDS: PtsCard[] = [
         revisionStage: 4,
         totalRevisions: 4,
         nextDue: null,
-        statusText: 'Paused, test completed',
+        statusText: 'Paused, exam completed',
         isOverdue: false,
         isDueToday: false,
       },
@@ -222,7 +223,7 @@ const INITIAL_DEMO_PTS_CARDS: PtsCard[] = [
         revisionStage: 1,
         totalRevisions: 4,
         nextDue: null,
-        statusText: 'Paused, test completed',
+        statusText: 'Paused, exam completed',
         isOverdue: false,
         isDueToday: false,
       },
@@ -234,16 +235,24 @@ function getStoredLocalCards(): PtsCard[] {
   if (typeof window === 'undefined') return INITIAL_DEMO_PTS_CARDS
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_KEY)
-    if (raw) {
+    if (raw !== null) {
       const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed)) {
         return parsed as PtsCard[]
       }
+    }
+
+    // Only create defaults once if never opened/seeded before
+    const isSeeded = localStorage.getItem(SEEDED_KEY)
+    if (!isSeeded) {
+      localStorage.setItem(SEEDED_KEY, 'true')
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(INITIAL_DEMO_PTS_CARDS))
+      return INITIAL_DEMO_PTS_CARDS
     }
   } catch {
     // ignore json error
   }
-  return INITIAL_DEMO_PTS_CARDS
+  return []
 }
 
 function saveStoredLocalCards(cards: PtsCard[]): void {
@@ -390,7 +399,7 @@ export function usePtsCards(): UseQueryResult<PtsCard[], Error> {
       // 1. Try Postgres RPC
       try {
         const { data, error } = await ptsCardsRpc(supabase)
-        if (!error && Array.isArray(data) && data.length > 0) {
+        if (!error && Array.isArray(data)) {
           const mapped = mapRawRpcCards(data as Record<string, unknown>[])
           saveStoredLocalCards(mapped)
           return mapped
@@ -408,7 +417,11 @@ export function usePtsCards(): UseQueryResult<PtsCard[], Error> {
           .order('completed', { ascending: true })
           .order('test_date', { ascending: true })
 
-        if (!error && Array.isArray(tests) && tests.length > 0) {
+        if (!error && Array.isArray(tests)) {
+          if (tests.length === 0) {
+            saveStoredLocalCards([])
+            return []
+          }
           const today = getKolkataTodayString()
           let upcomingId: string | null = null
           for (const t of tests) {
@@ -589,7 +602,7 @@ export function usePtsMutations() {
     }) => {
       const trimmedTitle = vars.title.trim()
       if (!trimmedTitle) {
-        throw new Error('Please enter a test title.')
+        throw new Error('Please enter an exam title.')
       }
 
       // Check current stored cards
@@ -769,7 +782,7 @@ export function usePtsMutations() {
             // If completed, revisions are paused
             return {
               ...tp,
-              statusText: 'Paused, test completed',
+              statusText: 'Paused, exam completed',
               isOverdue: false,
               isDueToday: false,
             }

@@ -4,124 +4,38 @@ import React, { useState, useEffect } from 'react'
 import {
   Bell,
   CheckCircle2,
-  AlertTriangle,
   Loader2,
   ShieldAlert,
   Info,
-  RotateCcw,
+  Sparkles,
 } from 'lucide-react'
-import { getToken } from 'firebase/messaging'
-import { getMessagingIfSupported } from '@/lib/firebase/client'
-import { firebaseVapidKey } from '@/lib/firebase/config'
-import { saveDeviceToken, deleteDeviceToken } from '@/lib/rpc/devices'
+import {
+  getNotificationPermissionStatus,
+  requestNotificationPermission,
+  disableNotifications,
+  triggerTestNotification,
+  type NotificationPermissionStatus,
+} from '@/lib/firebase/notifications'
 import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
 import { ErrorMessage } from '@/components/shared/error-message'
 import { useAppTheme } from '@/context/theme-context'
 
-export type NotificationStatus =
-  | 'idle'
-  | 'unsupported'
-  | 'denied'
-  | 'enabled'
-
-const STORAGE_KEY = 'upsc_device_token'
-
 export function EnableNotifications() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
-  const [status, setStatus] = useState<NotificationStatus>('idle')
+  const [status, setStatus] = useState<NotificationPermissionStatus>(() =>
+    getNotificationPermissionStatus()
+  )
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<TranslatedError | null>(null)
-
-  useEffect(() => {
-    // Check initial browser capability and permission
-    if (
-      typeof window === 'undefined' ||
-      !('Notification' in window) ||
-      !('serviceWorker' in navigator)
-    ) {
-      setStatus('unsupported')
-      return
-    }
-
-    if (Notification.permission === 'denied') {
-      setStatus('denied')
-      return
-    }
-
-    if (Notification.permission === 'granted') {
-      const savedToken = localStorage.getItem(STORAGE_KEY)
-      if (savedToken) {
-        setStatus('enabled')
-      } else {
-        setStatus('idle')
-      }
-      return
-    }
-
-    setStatus('idle')
-  }, [])
+  const [testSent, setTestSent] = useState(false)
 
   const handleEnable = async () => {
     setIsLoading(true)
     setError(null)
 
     try {
-      // 1. Verify browser support
-      if (
-        typeof window === 'undefined' ||
-        !('Notification' in window) ||
-        !('serviceWorker' in navigator)
-      ) {
-        setStatus('unsupported')
-        return
-      }
-
-      // 2. Request browser permission
-      const permission = await Notification.requestPermission()
-      if (permission === 'denied') {
-        setStatus('denied')
-        return
-      }
-
-      if (permission !== 'granted') {
-        // User dismissed the permission dialog
-        return
-      }
-
-      // 3. Register service worker
-      const registration = await navigator.serviceWorker.register(
-        '/firebase-messaging-sw.js'
-      )
-      await navigator.serviceWorker.ready
-
-      // 4. Check Firebase messaging support and get instance
-      const messaging = await getMessagingIfSupported()
-      if (!messaging) {
-        setStatus('unsupported')
-        return
-      }
-
-      // 5. Get FCM device token using VAPID key
-      const token = await getToken(messaging, {
-        vapidKey: firebaseVapidKey,
-        serviceWorkerRegistration: registration,
-      })
-
-      if (!token) {
-        throw new Error('Failed to retrieve notification token from Firebase.')
-      }
-
-      // 6. Save device token to Supabase
-      await saveDeviceToken(token)
-
-      // Store token locally
-      try {
-        localStorage.setItem(STORAGE_KEY, token)
-      } catch {
-        // Ignore localStorage restrictions
-      }
-
-      setStatus('enabled')
+      const res = await requestNotificationPermission()
+      setStatus(res.status)
     } catch (err: unknown) {
       setError(translateError(err, 'Enable notifications'))
     } finally {
@@ -134,17 +48,19 @@ export function EnableNotifications() {
     setError(null)
 
     try {
-      const token = localStorage.getItem(STORAGE_KEY)
-      if (token) {
-        await deleteDeviceToken(token)
-      }
-      localStorage.removeItem(STORAGE_KEY)
-      setStatus(Notification.permission === 'denied' ? 'denied' : 'idle')
+      await disableNotifications()
+      setStatus(getNotificationPermissionStatus())
     } catch (err: unknown) {
       setError(translateError(err, 'Disable notifications'))
     } finally {
       setIsLoading(false)
     }
+  }
+
+  const handleTest = () => {
+    triggerTestNotification()
+    setTestSent(true)
+    setTimeout(() => setTestSent(false), 3000)
   }
 
   return (
@@ -210,15 +126,24 @@ export function EnableNotifications() {
             <CheckCircle2 className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" />
             <div>
               <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
-                Notifications enabled on this device
+                Firebase notifications enabled on this device
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                This browser is registered to receive study updates and revision reminders.
+                This device receives automated alerts whenever a revision schedule is created or updated.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 pt-1 sm:pt-0">
+          <div className="flex items-center gap-2 pt-1 sm:pt-0 shrink-0">
+            <button
+              type="button"
+              onClick={handleTest}
+              className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5"
+              title="Test notification"
+            >
+              <Sparkles className="size-3.5 text-amber-500" />
+              <span>{testSent ? 'Sent!' : 'Test alert'}</span>
+            </button>
             <button
               type="button"
               onClick={handleEnable}
@@ -245,10 +170,10 @@ export function EnableNotifications() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-0.5">
             <p className="text-xs sm:text-sm font-medium text-slate-900 dark:text-white">
-              Push notifications
+              Firebase Push Notifications
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Get timely alerts for daily study schedules and spaced revisions.
+              Get timely notifications whenever a revision is scheduled or due.
             </p>
           </div>
 
