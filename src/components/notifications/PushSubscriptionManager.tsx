@@ -1,141 +1,92 @@
 'use client'
 
-import React, { useState, useEffect, useCallback } from 'react'
-import { Bell, BellRing, Check, Loader2, X } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
+import React, { useState, useEffect } from 'react'
+import { usePathname } from 'next/navigation'
+import { Bell, BellRing, Loader2, X, AlertCircle } from 'lucide-react'
 import { useAppTheme } from '@/context/theme-context'
-
-function urlBase64ToUint8Array(base64String: string) {
-  const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
-  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
-  const rawData = window.atob(base64)
-  const outputArray = new Uint8Array(rawData.length)
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i)
-  }
-  return outputArray
-}
+import { createClient } from '@/lib/supabase/client'
+import {
+  requestNotificationPermission,
+  getNotificationPermissionStatus,
+  DEVICE_TOKEN_KEY,
+} from '@/lib/firebase/notifications'
+import { translateError } from '@/lib/errors/translate-error'
 
 export function PushSubscriptionManager() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
-  const [userId, setUserId] = useState<string | null>(null)
-  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>('default')
+  const pathname = usePathname()
+  const isDashboard = pathname === '/' || pathname === '/today'
+
+  const [mounted, setMounted] = useState(false)
   const [isSubscribed, setIsSubscribed] = useState(false)
   const [loading, setLoading] = useState(false)
   const [dismissed, setDismissed] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  // 1. Resolve current user
+  // 1. Listen for auth changes to reset once-per-login session dismissal on sign out
   useEffect(() => {
     const supabase = createClient()
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) setUserId(user.id)
-    })
-
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUserId(session?.user?.id ?? null)
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        sessionStorage.removeItem('upsc_push_prompt_dismissed')
+        setDismissed(false)
+        setIsSubscribed(false)
+      } else if (event === 'SIGNED_IN') {
+        const hasSavedToken = Boolean(localStorage.getItem(DEVICE_TOKEN_KEY))
+        if (hasSavedToken) {
+          setIsSubscribed(true)
+        }
+      }
     })
 
-    return () => {
-      subscription.unsubscribe()
-    }
+    return () => subscription.unsubscribe()
   }, [])
 
-  // 2. Register service worker and inspect existing subscription
+  // 2. Check existing device token and session dismissal on mount
   useEffect(() => {
-    if (typeof window === 'undefined') return
+    setMounted(true)
 
-    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-      setPermission('unsupported')
+    // Check if dismissed for this login session
+    const isDismissed = sessionStorage.getItem('upsc_push_prompt_dismissed') === 'true'
+    if (isDismissed) {
+      setDismissed(true)
       return
     }
 
-    setPermission(Notification.permission)
+    // Hide if device already has a saved token or is enabled
+    const hasSavedToken = Boolean(localStorage.getItem(DEVICE_TOKEN_KEY))
+    const status = getNotificationPermissionStatus()
 
-    // Check if dismissed in session
-    const isDismissed = sessionStorage.getItem('upsc_push_prompt_dismissed') === 'true'
-    if (isDismissed) setDismissed(true)
-
-    // Register service worker
-    navigator.serviceWorker
-      .register('/sw.js')
-      .then(async (registration) => {
-        try {
-          const sub = await registration.pushManager.getSubscription()
-          if (sub) {
-            setIsSubscribed(true)
-            // Sync to database if user is known
-            if (userId) {
-              const p256dh = sub.toJSON().keys?.p256dh
-              const auth = sub.toJSON().keys?.auth
-              if (sub.endpoint && p256dh && auth) {
-                const supabase = createClient()
-                await supabase.from('push_subscriptions').upsert(
-                  {
-                    user_id: userId,
-                    endpoint: sub.endpoint,
-                    p256dh,
-                    auth,
-                  },
-                  { onConflict: 'endpoint' }
-                )
-              }
-            }
-          }
-        } catch (err) {
-          console.warn('[WebPush] Error checking existing subscription:', err)
-        }
-      })
-      .catch((err) => {
-        console.warn('[WebPush] Service Worker registration failed:', err)
-      })
-  }, [userId])
-
-  const handleSubscribe = async () => {
-    if (typeof window === 'undefined') return
-    if (!('serviceWorker' in navigator) || !process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) return
-
-    setLoading(true)
-    try {
-      const perm = await Notification.requestPermission()
-      setPermission(perm)
-
-      if (perm !== 'granted') {
-        return
-      }
-
-      const registration = await navigator.serviceWorker.ready
-      const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
-      const convertedVapidKey = urlBase64ToUint8Array(vapidKey)
-
-      let sub = await registration.pushManager.getSubscription()
-      if (!sub) {
-        sub = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: convertedVapidKey,
-        })
-      }
-
-      const p256dh = sub.toJSON().keys?.p256dh
-      const auth = sub.toJSON().keys?.auth
-
-      if (sub.endpoint && p256dh && auth && userId) {
-        const supabase = createClient()
-        await supabase.from('push_subscriptions').upsert(
-          {
-            user_id: userId,
-            endpoint: sub.endpoint,
-            p256dh,
-            auth,
-          },
-          { onConflict: 'endpoint' }
-        )
-      }
-
+    if (hasSavedToken || status === 'enabled') {
       setIsSubscribed(true)
-    } catch (err) {
-      console.error('[WebPush] Failed to subscribe user to background alerts:', err)
+    }
+  }, [])
+
+  // Call the shared enable function from Settings Notifications toggle
+  const handleEnableAlerts = async () => {
+    setLoading(true)
+    setErrorMessage(null)
+
+    try {
+      const res = await requestNotificationPermission()
+      if (res.status === 'enabled') {
+        setIsSubscribed(true)
+      } else if (res.status === 'denied') {
+        setErrorMessage(
+          'Notifications are blocked by your browser. Please allow notifications in your browser site settings.'
+        )
+      } else if (res.status === 'unsupported') {
+        setErrorMessage('Push notifications are not supported on this browser.')
+      } else {
+        setErrorMessage('Notification permission was not granted.')
+      }
+    } catch (err: unknown) {
+      const translated = translateError(err, 'Enable notifications')
+      setErrorMessage(
+        translated.message || (err as Error).message || 'Failed to enable notifications.'
+      )
     } finally {
       setLoading(false)
     }
@@ -148,9 +99,16 @@ export function PushSubscriptionManager() {
     }
   }
 
-  // Only render banner if logged in, push is supported, permission is 'default' (not yet prompted), and not dismissed
-  if (!userId || permission !== 'default' || isSubscribed || dismissed) {
+  // Only render on dashboard for users without a device token, once per login
+  if (!mounted || !isDashboard || dismissed || isSubscribed) {
     return null
+  }
+
+  if (typeof window !== 'undefined') {
+    const hasSavedToken = Boolean(localStorage.getItem(DEVICE_TOKEN_KEY))
+    if (hasSavedToken) {
+      return null
+    }
   }
 
   return (
@@ -178,10 +136,18 @@ export function PushSubscriptionManager() {
             Get Manglish study reminders, 6 PM / 8 PM check-ins, and squad wake-up pokes even when the app is closed!
           </p>
 
+          {/* Error Message Display on Failure */}
+          {errorMessage && (
+            <div className="mt-2.5 p-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-700 dark:text-red-300 text-xs flex items-start gap-2">
+              <AlertCircle className="size-4 shrink-0 text-red-600 dark:text-red-400 mt-0.5" />
+              <span className="leading-snug">{errorMessage}</span>
+            </div>
+          )}
+
           <div className="mt-3 flex items-center gap-2">
             <button
               type="button"
-              onClick={handleSubscribe}
+              onClick={handleEnableAlerts}
               disabled={loading}
               className="px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
               style={{

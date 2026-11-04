@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import confetti from 'canvas-confetti'
 import {
   ArrowLeft,
   Users,
@@ -70,6 +69,52 @@ function getLiveSeconds(startedAt: string | null | undefined, now: number): numb
   return Math.max(0, Math.floor((now - start) / 1000))
 }
 
+interface MemberStudiedBadgeProps {
+  completedSec: number
+  isStudying: boolean
+  startedAt: string | null | undefined
+  isUserOnline: boolean
+  isPaused: boolean
+}
+
+function MemberStudiedBadge({
+  completedSec,
+  isStudying,
+  startedAt,
+  isUserOnline,
+  isPaused,
+}: MemberStudiedBadgeProps) {
+  const [nowMs, setNowMs] = useState(() => Date.now())
+
+  useEffect(() => {
+    if (!isStudying) return
+
+    setNowMs(Date.now())
+    const timer = setInterval(() => setNowMs(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [isStudying, startedAt])
+
+  const liveSec = isStudying ? getLiveSeconds(startedAt, nowMs) : 0
+  const memberTotalSec = completedSec + liveSec
+
+  return (
+    <span
+      className={cn(
+        'text-[12px] sm:text-[13px] tabular-nums shrink-0 text-right',
+        isStudying
+          ? 'text-emerald-600 dark:text-emerald-400 font-bold'
+          : isUserOnline
+          ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+          : isPaused
+          ? 'text-amber-600 dark:text-amber-400 font-semibold'
+          : 'text-slate-700 dark:text-slate-300 font-semibold'
+      )}
+    >
+      {formatTotalStudiedTime(memberTotalSec, isStudying)}
+    </span>
+  )
+}
+
 export function GroupDetailView({ groupId }: { groupId: string }) {
   const router = useRouter()
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
@@ -81,13 +126,6 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [memberFilter, setMemberFilter] = useState<'all' | 'online' | 'offline'>('all')
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set())
-
-  // Local ticking clock for live timer (ticks every second without refetching)
-  const [nowMs, setNowMs] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNowMs(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
 
   const topRowRef = useRef<HTMLDivElement | null>(null)
 
@@ -225,17 +263,18 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
       const gB = getGroupWeight(b)
       if (gA !== gB) return gA - gB
 
+      const now = Date.now()
       const totalA =
         (dailySecondsMap[a.user_id] || 0) +
-        (gA === 1 ? getLiveSeconds(a.started_at, nowMs) : 0)
+        (gA === 1 ? getLiveSeconds(a.started_at, now) : 0)
       const totalB =
         (dailySecondsMap[b.user_id] || 0) +
-        (gB === 1 ? getLiveSeconds(b.started_at, nowMs) : 0)
+        (gB === 1 ? getLiveSeconds(b.started_at, now) : 0)
       if (totalA !== totalB) return totalB - totalA
 
       return a.display_name.localeCompare(b.display_name)
     })
-  }, [liveMembers, dailySecondsMap, nowMs, onlineUserIds, currentUserId])
+  }, [liveMembers, dailySecondsMap, onlineUserIds, currentUserId])
 
   // Count online/studying members
   const onlineCount = useMemo(() => {
@@ -275,12 +314,13 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
 
   // Total studied today across the group (daily completed + live elapsed for online members)
   const groupTotalSeconds = useMemo(() => {
+    const now = Date.now()
     return liveMembers.reduce((sum, m) => {
       const completed = dailySecondsMap[m.user_id] || 0
-      const live = m.is_studying && !m.is_paused ? getLiveSeconds(m.started_at, nowMs) : 0
+      const live = m.is_studying && !m.is_paused ? getLiveSeconds(m.started_at, now) : 0
       return sum + completed + live
     }, 0)
-  }, [liveMembers, dailySecondsMap, nowMs])
+  }, [liveMembers, dailySecondsMap])
 
   // Check if any study time was logged in current leaderboard period
   const hasLoggedTime = useMemo(() => {
@@ -307,12 +347,14 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
     }
   }, [])
 
-  const fireCelebration = useCallback((targetEl?: HTMLElement | null) => {
+  const fireCelebration = useCallback(async (targetEl?: HTMLElement | null) => {
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     if (prefersReducedMotion) return
+
+    const confetti = (await import('canvas-confetti')).default
 
     let origin = { x: 0.5, y: 0.35 }
     const el = targetEl || topRowRef.current
@@ -598,8 +640,6 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
                     const isPaused = Boolean(m.is_paused)
 
                     const completedSec = dailySecondsMap[m.user_id] || 0
-                    const liveSec = isStudying ? getLiveSeconds(m.started_at, nowMs) : 0
-                    const memberTotalSec = completedSec + liveSec
 
                     return (
                       <GlassCardInner
@@ -692,20 +732,13 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
                             </button>
                           )}
 
-                          <span
-                            className={cn(
-                              'text-[12px] sm:text-[13px] tabular-nums shrink-0 text-right',
-                              isStudying
-                                ? 'text-emerald-600 dark:text-emerald-400 font-bold'
-                                : isUserOnline
-                                ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
-                                : isPaused
-                                ? 'text-amber-600 dark:text-amber-400 font-semibold'
-                                : 'text-slate-700 dark:text-slate-300 font-semibold'
-                            )}
-                          >
-                            {formatTotalStudiedTime(memberTotalSec, isStudying)}
-                          </span>
+                          <MemberStudiedBadge
+                            completedSec={completedSec}
+                            isStudying={isStudying}
+                            startedAt={m.started_at}
+                            isUserOnline={isUserOnline}
+                            isPaused={isPaused}
+                          />
                         </div>
                       </GlassCardInner>
                     )

@@ -220,10 +220,11 @@ export function ProfileView() {
                   }}
                 >
                   <img
-                    src={`/avatars/avatar-${selectedAvatar}.png`}
+                    src={`/avatars/avatar-${selectedAvatar}.webp`}
                     alt={`Selected avatar ${selectedAvatar}`}
                     width={96}
                     height={96}
+                    loading="lazy"
                     className="size-[96px] rounded-full object-cover shadow-md"
                   />
                 </div>
@@ -280,10 +281,11 @@ export function ProfileView() {
                         aria-label={`Select avatar ${id}`}
                       >
                         <img
-                          src={`/avatars/avatar-${id}.png`}
+                          src={`/avatars/avatar-${id}.webp`}
                           alt={`Avatar ${id}`}
                           width={64}
                           height={64}
+                          loading="lazy"
                           className="size-16 rounded-full object-cover transition-transform group-hover:scale-105"
                         />
                         <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-2">

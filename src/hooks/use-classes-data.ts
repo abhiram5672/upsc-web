@@ -42,6 +42,7 @@ export function useClassesData() {
   // Fetch all classes
   const query = useQuery<ClassItem[]>({
     queryKey: ['classes'],
+    staleTime: 60 * 1000,
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) {

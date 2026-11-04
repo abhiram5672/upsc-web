@@ -41,19 +41,7 @@ export function subjectToSlug(subject: string): string {
     .replace(/(^-|-$)/g, '')
 }
 
-export async function setSubtopicDoneRpc(
-  supabase: SupabaseClient,
-  params: { p_subtopic_id: string; p_done: boolean }
-) {
-  return supabase.rpc('set_subtopic_done', params)
-}
-
-export async function setTopicDoneRpc(
-  supabase: SupabaseClient,
-  params: { p_topic_id: string; p_done: boolean }
-) {
-  return supabase.rpc('set_topic_done', params)
-}
+export { setSubtopicDoneRpc, setTopicDoneRpc } from './syllabus-mutations'
 
 export async function completeRevisionRpc(
   supabase: SupabaseClient,

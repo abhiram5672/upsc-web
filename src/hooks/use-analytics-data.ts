@@ -24,6 +24,7 @@ export function useAnalyticsData() {
 
   return useQuery({
     queryKey: ['analytics_data'],
+    staleTime: 60 * 1000,
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser()
 

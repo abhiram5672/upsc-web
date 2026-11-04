@@ -222,22 +222,26 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
         completed = false
         localStorage.removeItem('upsc_trigger_tour_on_login')
       } else if (user) {
-        const userSpecificKey = `upsc_tour_completed_${user.id}`
-        const userLocal = localStorage.getItem(userSpecificKey)
+        // Check profiles table in database (has_completed_tour defaults to false for new users)
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('has_completed_tour')
+          .eq('id', user.id)
+          .maybeSingle()
 
-        if (userLocal === 'true' || user.user_metadata?.has_completed_tour === true) {
-          completed = true
+        if (profile && profile.has_completed_tour !== null && profile.has_completed_tour !== undefined) {
+          completed = Boolean(profile.has_completed_tour)
         } else {
-          // Check profiles table
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('has_completed_tour')
-            .eq('id', user.id)
-            .maybeSingle()
+          completed = user.user_metadata?.has_completed_tour === true
+        }
 
-          if (profile && (profile as Record<string, unknown>).has_completed_tour === true) {
-            completed = true
-          }
+        const userSpecificKey = `upsc_tour_completed_${user.id}`
+        if (completed) {
+          localStorage.setItem(userSpecificKey, 'true')
+          localStorage.setItem(TOUR_STORAGE_KEY, 'true')
+        } else {
+          localStorage.removeItem(userSpecificKey)
+          localStorage.removeItem(TOUR_STORAGE_KEY)
         }
       }
 

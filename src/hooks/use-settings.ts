@@ -14,6 +14,7 @@ export function useSettingsData() {
     userEmail: string | null
   }>({
     queryKey: ['settings'],
+    staleTime: 60 * 1000,
     queryFn: async () => {
       const {
         data: { user },

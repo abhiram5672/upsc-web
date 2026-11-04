@@ -76,6 +76,7 @@ export function TodoPopup({ isOpen, onClose, initialDate }: TodoPopupProps) {
   } = useQuery<TopicOption[]>({
     queryKey: ['todos-topic-options'],
     enabled: isOpen,
+    staleTime: 60 * 1000,
     queryFn: async () => {
       const supabase = createClient()
       const {

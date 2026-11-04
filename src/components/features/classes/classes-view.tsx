@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import {
   GraduationCap,
   Plus,
@@ -55,7 +55,7 @@ const STATUS_SELECT_OPTIONS: SelectOption[] = STATUS_OPTIONS.map((opt) => ({
 }))
 
 export function ClassesView() {
-  const supabase = createClient()
+  const supabase = useMemo(() => createClient(), [])
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const {
     classes,
@@ -275,7 +275,7 @@ export function ClassesView() {
       isMounted = false
       subscription.unsubscribe()
     }
-  }, [supabase])
+  }, [])
 
   const handleConnectCalendar = async () => {
     setConnectingCalendar(true)

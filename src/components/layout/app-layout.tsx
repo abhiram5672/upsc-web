@@ -131,10 +131,11 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
             {profile.avatarId ? (
               <img
                 suppressHydrationWarning
-                src={`/avatars/avatar-${profile.avatarId}.png`}
+                src={`/avatars/avatar-${profile.avatarId}.webp`}
                 alt={profile.displayName}
                 width={48}
                 height={48}
+                loading="lazy"
                 className="size-12 shrink-0 rounded-full object-cover shadow-sm transition-transform group-hover:scale-105"
               />
             ) : (
@@ -301,7 +302,7 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
             {profile.avatarId ? (
               <img
                 suppressHydrationWarning
-                src={`/avatars/avatar-${profile.avatarId}.png`}
+                src={`/avatars/avatar-${profile.avatarId}.webp`}
                 alt={profile.displayName}
                 width={32}
                 height={32}
@@ -349,10 +350,11 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
                 {profile.avatarId ? (
                   <img
                     suppressHydrationWarning
-                    src={`/avatars/avatar-${profile.avatarId}.png`}
+                    src={`/avatars/avatar-${profile.avatarId}.webp`}
                     alt={profile.displayName}
                     width={44}
                     height={44}
+                    loading="lazy"
                     className="size-11 shrink-0 rounded-full object-cover shadow-sm transition-transform group-hover:scale-105"
                   />
                 ) : (

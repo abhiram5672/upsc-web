@@ -755,8 +755,8 @@ export function SettingsView() {
 
         {/* 4. Notifications */}
         <GlassCard className="p-[24px]">
-          <div className="space-y-4">
-            <div className="flex items-start gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
               <div
                 className="size-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
                 style={{
@@ -766,14 +766,9 @@ export function SettingsView() {
               >
                 <Bell className="size-5" />
               </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Notifications
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Allow push notifications on this device for study reminders and revision alerts.
-                </p>
-              </div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Notifications
+              </h3>
             </div>
 
             <EnableNotifications />

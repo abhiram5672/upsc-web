@@ -58,6 +58,7 @@ export function SyllabusView() {
 
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedPaper, setSelectedPaper] = useState<string | null>(null)
+  const [visibleSubjectsCount, setVisibleSubjectsCount] = useState(20)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
   const [topicToEdit, setTopicToEdit] = useState<TopicItem | null>(null)
@@ -186,6 +187,19 @@ export function SyllabusView() {
   const sortedGroupKeys = useMemo(() => {
     return Object.keys(groupedBySubject).sort()
   }, [groupedBySubject])
+
+  // Reset pagination to 20 when search query or paper tab changes
+  useEffect(() => {
+    setVisibleSubjectsCount(20)
+  }, [searchQuery, effectivePaper])
+
+  // Slice visible subjects to avoid massive DOM trees (show 20 at a time)
+  const visibleGroupKeys = useMemo(() => {
+    return sortedGroupKeys.slice(0, visibleSubjectsCount)
+  }, [sortedGroupKeys, visibleSubjectsCount])
+
+  const hasMoreSubjects = sortedGroupKeys.length > visibleSubjectsCount
+  const remainingSubjectsCount = sortedGroupKeys.length - visibleSubjectsCount
 
   const toggleSubjectCollapsed = (key: string) => {
     setCollapsedSubjects((prev) => ({
@@ -539,7 +553,7 @@ export function SyllabusView() {
                   </span>
                 </div>
 
-                {sortedGroupKeys.map((key) => {
+                {visibleGroupKeys.map((key) => {
                   const subjectTopics = groupedBySubject[key] || []
                   const subjectDone = subjectTopics.filter((t) => t.isDone).length
                   const subjectTotal = subjectTopics.length
@@ -634,6 +648,25 @@ export function SyllabusView() {
                     </div>
                   )
                 })}
+
+                {/* Pagination: Show more button when subjects exceed 20 */}
+                {hasMoreSubjects && (
+                  <div className="pt-2 flex flex-col items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleSubjectsCount((prev) => prev + 20)}
+                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border border-black/10 dark:border-white/10 bg-white/80 dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 transition-all shadow-xs cursor-pointer text-slate-800 dark:text-slate-200"
+                    >
+                      <ChevronDown className="size-4" />
+                      <span>
+                        Show more ({Math.min(20, remainingSubjectsCount)} of {remainingSubjectsCount} remaining)
+                      </span>
+                    </button>
+                    <span className="text-xs text-slate-400 tabular-nums">
+                      Showing {visibleGroupKeys.length} of {sortedGroupKeys.length} subjects
+                    </span>
+                  </div>
+                )}
               </div>
             )}
           </div>

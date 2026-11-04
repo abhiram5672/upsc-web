@@ -500,7 +500,8 @@ export function usePtsDashboard() {
   const today = getKolkataTodayString()
 
   return useQuery<PtsDashboardSummary, Error>({
-    queryKey: ['pts_dashboard', cards],
+    queryKey: ['pts_dashboard'],
+    staleTime: 60 * 1000,
     queryFn: async () => {
       const fallbackSummary = computePtsDashboardSummary(cards, today)
 
@@ -542,7 +543,8 @@ export function usePtsRevisionsDue() {
   const today = getKolkataTodayString()
 
   return useQuery<PtsRevisionItem[], Error>({
-    queryKey: ['pts_revisions_due', cards],
+    queryKey: ['pts_revisions_due'],
+    staleTime: 60 * 1000,
     queryFn: async () => {
       const fallbackList = computePtsRevisionsDueList(cards, today)
 

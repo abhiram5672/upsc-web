@@ -1,6 +1,5 @@
 'use client'
 
-import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
@@ -100,16 +99,9 @@ export function useFocusTimer() {
     },
   })
 
-  // 3. Local ticking seconds timer
-  const [now, setNow] = useState<Date>(new Date())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-
   const running = runningQuery.data
   const elapsedSeconds = running
-    ? Math.max(0, Math.floor((now.getTime() - running.start.getTime()) / 1000))
+    ? Math.max(0, Math.floor((Date.now() - running.start.getTime()) / 1000))
     : 0
 
   // 4. Mutation: Start timer

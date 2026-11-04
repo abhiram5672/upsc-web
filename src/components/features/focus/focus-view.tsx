@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useMemo } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import {
   Timer,
   Play,
@@ -31,6 +31,24 @@ function formatSeconds(totalSeconds: number): string {
   const ss = String(s).padStart(2, '0')
 
   return `${hh}:${mm}:${ss}`
+}
+
+function ActiveTimerClock({ startTime }: { startTime: Date }) {
+  const [elapsed, setElapsed] = useState(() =>
+    Math.max(0, Math.floor((Date.now() - startTime.getTime()) / 1000))
+  )
+
+  useEffect(() => {
+    setElapsed(Math.max(0, Math.floor((Date.now() - startTime.getTime()) / 1000)))
+
+    const timer = setInterval(() => {
+      setElapsed(Math.max(0, Math.floor((Date.now() - startTime.getTime()) / 1000)))
+    }, 1000)
+
+    return () => clearInterval(timer)
+  }, [startTime])
+
+  return <>{formatSeconds(elapsed)}</>
 }
 
 function formatSecondsDetailed(totalSeconds: number): string {
@@ -191,7 +209,6 @@ export function FocusView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const {
     running,
-    elapsedSeconds,
     sessions,
     todayMinutesByActivity,
     totalMinutesToday,
@@ -309,7 +326,7 @@ export function FocusView() {
                 </div>
 
                 <div className="text-5xl sm:text-7xl font-bold tracking-tight text-slate-900 dark:text-white py-2 tabular-nums">
-                  {formatSeconds(elapsedSeconds)}
+                  <ActiveTimerClock startTime={running.start} />
                 </div>
 
                 <button

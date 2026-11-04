@@ -226,45 +226,30 @@ export function useSyllabus() {
         return DEMO_TOPICS
       }
 
-      // Fetch topics belonging to current user ordered by created_at (mirrors SyllabusService.fetchAll)
+      // Fetch topics belonging to current user with nested subtopics in a single query
       const { data: rawTopics, error: tErr } = await supabase
         .from('topics')
-        .select('*')
+        .select('*, subtopics(*)')
         .eq('user_id', user.id)
         .order('created_at')
 
       if (tErr) throw new Error(tErr.message)
       if (!rawTopics || rawTopics.length === 0) return []
 
-      const topicIds = rawTopics.map((t) => t.id)
-
-      // Fetch subtopics matching topic IDs
-      const { data: rawSubs, error: sErr } = await supabase
-        .from('subtopics')
-        .select('*')
-        .in('topic_id', topicIds)
-        .order('created_at')
-
-      if (sErr) throw new Error(sErr.message)
-
-      const subsByTopic: Record<string, SubtopicItem[]> = {}
-      for (const s of rawSubs || []) {
-        if (!subsByTopic[s.topic_id]) {
-          subsByTopic[s.topic_id] = []
-        }
-        subsByTopic[s.topic_id].push({
+      return rawTopics.map((t: any) => {
+        const revLog = Array.isArray(t.revision_log) ? t.revision_log.map(String) : []
+        const rawSubs = Array.isArray(t.subtopics) ? t.subtopics : []
+        const sortedSubs = [...rawSubs].sort((a: any, b: any) =>
+          String(a.created_at || '').localeCompare(String(b.created_at || ''))
+        )
+        const subs: SubtopicItem[] = sortedSubs.map((s: any) => ({
           id: s.id,
           topic_id: s.topic_id,
           name: s.name,
           done: Boolean(s.done),
           done_on: s.done_on,
           created_at: s.created_at,
-        })
-      }
-
-      return rawTopics.map((t) => {
-        const revLog = Array.isArray(t.revision_log) ? t.revision_log.map(String) : []
-        const subs = subsByTopic[t.id] || []
+        }))
 
         return computeTopicProperties(
           {

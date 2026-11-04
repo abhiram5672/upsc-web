@@ -290,10 +290,10 @@ export function useGroupDetail(groupId: string | null, range: 'daily' | 'weekly'
     },
   })
 
-  // Daily leaderboard (always fetched to show "Studied today" for all members)
+  // Daily leaderboard (only fetched separately when active tab is weekly/monthly)
   const dailyQuery = useQuery<LeaderboardEntry[]>({
     queryKey: ['group_leaderboard', groupId, 'daily', ranges.daily.start],
-    enabled: Boolean(groupId),
+    enabled: Boolean(groupId) && range !== 'daily',
     staleTime: 60000,
     gcTime: 5 * 60 * 1000,
     queryFn: async () => {
@@ -359,11 +359,12 @@ export function useGroupDetail(groupId: string | null, range: 'daily' | 'weekly'
   // Map of daily studied seconds per user_id
   const dailySecondsMap = useMemo(() => {
     const map: Record<string, number> = {}
-    dailyQuery.data?.forEach((e) => {
+    const entries = range === 'daily' ? leaderboardQuery.data : dailyQuery.data
+    entries?.forEach((e) => {
       map[e.user_id] = e.total_seconds
     })
     return map
-  }, [dailyQuery.data])
+  }, [range, leaderboardQuery.data, dailyQuery.data])
 
   return {
     liveMembers: liveQuery.data || [],
@@ -374,7 +375,9 @@ export function useGroupDetail(groupId: string | null, range: 'daily' | 'weekly'
     error: liveQuery.error || leaderboardQuery.error,
     refetch: () => {
       liveQuery.refetch()
-      dailyQuery.refetch()
+      if (range !== 'daily') {
+        dailyQuery.refetch()
+      }
       leaderboardQuery.refetch()
     },
   }

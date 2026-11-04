@@ -17,6 +17,7 @@ export function useRevisionsData() {
     gapsCount: number
   }>({
     queryKey: ['revisions_data'],
+    staleTime: 60 * 1000,
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) {
@@ -68,8 +69,8 @@ export function useRevisionsData() {
       }
 
       const [settingsRes, topicsRes] = await Promise.all([
-        supabase.from('settings').select('*').eq('user_id', user.id).maybeSingle(),
-        supabase.from('topics').select('*').eq('user_id', user.id).order('created_at'),
+        supabase.from('settings').select('revision_gaps, pts_revision_gaps, mandatory_rules').eq('user_id', user.id).maybeSingle(),
+        supabase.from('topics').select('id, paper, subject, topic, archived, completed_on, revision_log, next_due, manual_done').eq('user_id', user.id).order('created_at'),
       ])
 
       if (topicsRes.error) throw topicsRes.error

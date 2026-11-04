@@ -59,6 +59,7 @@ export function useDashboardData() {
 
   return useQuery<DashboardData, Error>({
     queryKey: ['dashboard'],
+    staleTime: 60 * 1000,
     queryFn: async () => {
       const todayStr = getKolkataTodayString()
       // 1. Get current authenticated user
@@ -92,9 +93,10 @@ export function useDashboardData() {
       const [classesRes, settingsRes, topicsRes, timeLogRes] = await Promise.all([
         supabase
           .from('classes')
-          .select('*')
+          .select('id, user_id, class_date, start_time, end_time, subject, teacher, status')
           .eq('user_id', uid)
-          .order('class_date'),
+          .eq('class_date', todayStr)
+          .order('start_time'),
         supabase
           .from('settings')
           .select('*')

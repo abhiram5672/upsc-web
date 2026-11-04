@@ -7,7 +7,7 @@ import {
   deleteTodo,
   type TodoItem,
 } from '@/lib/rpc/todos'
-import { setTopicDoneRpc, setSubtopicDoneRpc } from '@/lib/rpc/syllabus'
+import { setTopicDoneRpc, setSubtopicDoneRpc } from '@/lib/rpc/syllabus-mutations'
 import { createClient } from '@/lib/supabase/client'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
 import { showError } from '@/components/shared/error-message'
