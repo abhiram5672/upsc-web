@@ -5,6 +5,7 @@ import {
   getNotificationPayload,
   type NotificationType,
 } from '@/lib/utils/notificationHelper'
+import { sendWebPushToUser } from '@/lib/utils/sendWebPush'
 
 export type CronNotificationType = 'MORNING' | 'INACTIVITY_6PM' | 'PENDING_8PM'
 
@@ -14,41 +15,26 @@ const VALID_TYPES: CronNotificationType[] = [
   'PENDING_8PM',
 ]
 
-/**
- * Creates Supabase client using SUPABASE_SERVICE_ROLE_KEY if available,
- * or existing NEXT_PUBLIC_SUPABASE_ANON_KEY / PUBLISHABLE_KEY fallback.
- */
-function getSupabaseClient(req: NextRequest) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const supabaseKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-
-  if (!supabaseUrl || !supabaseKey) {
-    throw new Error(
-      'Missing Supabase credentials (NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY or anon key)'
-    )
-  }
-
-  const authHeader = req.headers.get('authorization')
-
-  return createClient(supabaseUrl, supabaseKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-    global: {
-      headers: authHeader ? { Authorization: authHeader } : {},
-    },
-  })
-}
-
 async function handleCronRequest(req: NextRequest) {
   try {
+    const cronSecret = process.env.CRON_SECRET
+    if (!cronSecret) {
+      return new NextResponse('Cron not configured', { status: 500 })
+    }
+
+    const authHeader = req.headers.get('authorization')
+    if (authHeader !== `Bearer ${cronSecret}`) {
+      return new NextResponse('Unauthorized', { status: 401 })
+    }
+
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    if (!serviceRoleKey || !supabaseUrl) {
+      return new NextResponse('Missing SUPABASE_SERVICE_ROLE_KEY', { status: 500 })
+    }
+
     const { searchParams } = new URL(req.url)
     const rawType = searchParams.get('type')?.toUpperCase()
-    const targetUserIdParam = searchParams.get('user_id')
 
     if (!rawType || !VALID_TYPES.includes(rawType as CronNotificationType)) {
       return NextResponse.json(
@@ -62,28 +48,35 @@ async function handleCronRequest(req: NextRequest) {
     }
 
     const type = rawType as CronNotificationType
-    const supabase = getSupabaseClient(req)
+    const supabase = createClient(supabaseUrl, serviceRoleKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    })
     const today = getKolkataTodayString()
 
-    // Query profiles to distribute notification to users (or specific target user)
-    let profilesQuery = supabase
+    // Query profiles to distribute notification to all users
+    const { data: profiles, error: profileErr } = await supabase
       .from('profiles')
       .select('id, display_name, email, time_zone')
 
-    if (targetUserIdParam) {
-      profilesQuery = profilesQuery.eq('id', targetUserIdParam)
+    if (profileErr) {
+      return NextResponse.json(
+        { success: false, error: profileErr.message },
+        { status: 500 }
+      )
     }
 
-    const { data: profiles, error: profileErr } = await profilesQuery
-    const targetUsers = profiles && profiles.length > 0 ? profiles : [{ id: targetUserIdParam || 'system-user', display_name: 'Aspirant' }]
-
-    const results = []
+    const targetUsers = profiles || []
+    let usersProcessed = 0
 
     for (const profile of targetUsers) {
       const userId = profile.id
+      if (!userId) continue
+
       let templateType: NotificationType
       let variables: Record<string, string | number> = {}
-      let metrics: Record<string, unknown> = {}
 
       // -------------------------------------------------------------
       // 1. MORNING -> MORNING_REVISION
@@ -116,19 +109,11 @@ async function handleCronRequest(req: NextRequest) {
           .eq('completed', false)
 
         const revsCount = topics?.length || 0
-        const classesCount = classes?.length || 0
-        const testsCount = tests?.length || 0
 
         variables = {
           count: revsCount,
           task_name: topics?.[0]?.topic || 'Daily Revision Targets',
           sender_name: 'Study Squad',
-        }
-
-        metrics = {
-          revisionsDue: revsCount,
-          classesToday: classesCount,
-          testsToday: testsCount,
         }
       }
 
@@ -158,17 +143,10 @@ async function handleCronRequest(req: NextRequest) {
           .eq('user_id', userId)
           .eq('activity_date', today)
 
-        const hasActivity = (activityLogs && activityLogs.length > 0) || totalMinutes > 0
-
         variables = {
           count: hours.toFixed(1),
           task_name: 'Evening Target',
           sender_name: 'Study Buddy',
-        }
-
-        metrics = {
-          hoursStudied: Number(hours.toFixed(2)),
-          hasLoggedActivity: hasActivity,
         }
       }
 
@@ -206,49 +184,46 @@ async function handleCronRequest(req: NextRequest) {
           task_name: topTask,
           sender_name: 'Tracker Bot',
         }
-
-        metrics = {
-          pendingRevisions: pendingRevs.length,
-          pendingClasses: (pendingClasses || []).length,
-          topPendingTask: topTask,
-        }
       }
 
       // Generate pop-culture Malayalam template payload
       const payload = getNotificationPayload(templateType, variables)
 
       // Persist to notifications table so Realtime listener & bell dropdown pick it up
-      if (userId && userId !== 'system-user') {
-        try {
-          await supabase.from('notifications').insert({
-            user_id: userId,
-            type: payload.type,
+      try {
+        await supabase.from('notifications').insert({
+          user_id: userId,
+          type: payload.type,
+          title: payload.title,
+          body: payload.body,
+          action_route: payload.action_route,
+          priority: payload.priority,
+          is_read: false,
+          created_at: new Date().toISOString(),
+        })
+
+        // Dispatch background Web Push to user's registered devices
+        await sendWebPushToUser(
+          userId,
+          {
             title: payload.title,
             body: payload.body,
             action_route: payload.action_route,
-            priority: payload.priority,
-            is_read: false,
-            created_at: new Date().toISOString(),
-          })
-        } catch (insertErr) {
-          console.warn('Could not persist cron notification to notifications table:', insertErr)
-        }
+          },
+          supabase
+        ).catch((pushErr) => console.warn('[WebPush] Cron push failed:', pushErr))
+      } catch (insertErr) {
+        console.warn('Could not persist cron notification to notifications table:', insertErr)
       }
 
-      results.push({
-        userId,
-        metrics,
-        notification: payload,
-      })
+      usersProcessed++
     }
 
     return NextResponse.json({
       success: true,
       type,
       date: today,
-      timeZone: 'Asia/Kolkata',
-      usersProcessed: results.length,
-      notifications: results,
+      usersProcessed,
     })
   } catch (err: unknown) {
     const error = err as Error
