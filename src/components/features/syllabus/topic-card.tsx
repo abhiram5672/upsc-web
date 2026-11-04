@@ -32,6 +32,8 @@ interface TopicCardProps {
   onDeleteSubtopic: (subtopicId: string, topicId: string) => Promise<void>
   onCompleteRevision: (topicId: string) => Promise<void>
   onUndoRevision: (topicId: string) => Promise<void>
+  onCompleteSubtopicRevision?: (subtopicId: string, topicId: string) => Promise<void>
+  onUndoSubtopicRevision?: (subtopicId: string, topicId: string) => Promise<void>
   onEditTopic?: (topic: TopicItem) => void
   onDeleteTopic?: (topic: TopicItem) => void
 }
@@ -59,6 +61,8 @@ export function TopicCard({
   onDeleteSubtopic,
   onCompleteRevision,
   onUndoRevision,
+  onCompleteSubtopicRevision,
+  onUndoSubtopicRevision,
   onEditTopic,
   onDeleteTopic,
 }: TopicCardProps) {
@@ -80,11 +84,11 @@ export function TopicCard({
   // Status string logic mirroring Flutter TopicTile._status
   let statusText = 'Not finished'
   if (topic.completed_on != null && topic.next_due == null) {
-    statusText = 'All revisions done'
-  } else if (topic.completed_on != null) {
+    statusText = hasSubtopics ? `Completed · ${subsTotal} subtopics mapped` : 'All revisions done'
+  } else if (topic.completed_on != null && !hasSubtopics) {
     statusText = `Revision ${stage + 1} · next ${formatDate(topic.next_due)}`
   } else if (hasSubtopics) {
-    statusText = `${subsDone}/${subsTotal} subtopics done`
+    statusText = isDone ? `All ${subsTotal} subtopics done` : `${subsDone}/${subsTotal} subtopics done`
   }
 
   const handleToggleDone = async (e: React.MouseEvent) => {
@@ -319,8 +323,8 @@ export function TopicCard({
             </div>
 
             <div className="flex items-center gap-2">
-              {/* Complete Revision Action */}
-              {isDone && (
+              {/* Complete Revision Action (standalone topic mode) */}
+              {isDone && !hasSubtopics && (
                 <button
                   type="button"
                   onClick={handleCompleteRev}
@@ -339,8 +343,8 @@ export function TopicCard({
                 </button>
               )}
 
-              {/* Undo Revision Action */}
-              {stage > 0 && (
+              {/* Undo Revision Action (standalone topic mode) */}
+              {stage > 0 && !hasSubtopics && (
                 <button
                   type="button"
                   onClick={handleUndoRev}
@@ -459,11 +463,78 @@ export function TopicCard({
                     </div>
 
                     {editingSubtopicId !== sub.id && (
-                      <div className="flex items-center gap-1 shrink-0">
-                        {sub.done && sub.done_on && (
-                          <span className="text-[10px] text-slate-400 font-medium tabular-nums mr-1">
-                            {formatDate(sub.done_on)}
-                          </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {sub.done && (
+                          <div className="flex items-center gap-1 mr-1">
+                            {sub.next_due ? (
+                              <span
+                                className="text-[10px] px-2 py-0.5 rounded-full font-semibold tabular-nums"
+                                style={{
+                                  backgroundColor: `${currentAccentColor}1A`,
+                                  color: currentAccentColor,
+                                }}
+                                title={`Next revision due on ${formatDate(sub.next_due)}`}
+                              >
+                                Rev {(sub.stage ?? 0) + 1} · {formatDate(sub.next_due)}
+                              </span>
+                            ) : sub.stage && sub.stage > 0 ? (
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">
+                                All revs done
+                              </span>
+                            ) : sub.done_on ? (
+                              <span className="text-[10px] text-slate-400 font-medium tabular-nums">
+                                {formatDate(sub.done_on)}
+                              </span>
+                            ) : null}
+
+                            {onCompleteSubtopicRevision && sub.next_due && (
+                              <button
+                                type="button"
+                                onClick={async (e) => {
+                                  e.stopPropagation()
+                                  setSubtopicActionId(sub.id)
+                                  try {
+                                    await onCompleteSubtopicRevision(sub.id, topic.id)
+                                  } catch (err) {
+                                    showError(err, 'Complete subtopic revision')
+                                  } finally {
+                                    setSubtopicActionId(null)
+                                  }
+                                }}
+                                disabled={subtopicActionId === sub.id}
+                                title="Log next revision for this subtopic"
+                                className="p-1 rounded-md text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                              >
+                                {subtopicActionId === sub.id ? (
+                                  <Loader2 className="size-3 animate-spin" />
+                                ) : (
+                                  <RotateCcw className="size-3" />
+                                )}
+                              </button>
+                            )}
+
+                            {onUndoSubtopicRevision && (sub.stage ?? 0) > 0 && (
+                              <button
+                                type="button"
+                                onClick={async (e) => {
+                                  e.stopPropagation()
+                                  setSubtopicActionId(sub.id)
+                                  try {
+                                    await onUndoSubtopicRevision(sub.id, topic.id)
+                                  } catch (err) {
+                                    showError(err, 'Undo subtopic revision')
+                                  } finally {
+                                    setSubtopicActionId(null)
+                                  }
+                                }}
+                                disabled={subtopicActionId === sub.id}
+                                title="Undo last revision for this subtopic"
+                                className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                              >
+                                <Undo2 className="size-3" />
+                              </button>
+                            )}
+                          </div>
                         )}
 
                         <button

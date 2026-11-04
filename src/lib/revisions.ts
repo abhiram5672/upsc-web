@@ -1,23 +1,30 @@
 import { getKolkataDateParts, getKolkataTodayString } from './kolkata-date'
 import { addDaysToDateString } from './pts'
 
-export interface TopicItem {
+export interface RevisionItem {
   id: string
+  topicId: string
+  subtopicId?: string
+  isSubtopic?: boolean
+  title?: string
+  topic: string
   paper: string
   subject: string
-  topic: string
-  archived: boolean
+  archived?: boolean
   completedOn: string | null
   revisionLog: string[]
   nextDue: string | null
-  manualDone: boolean
+  manualDone?: boolean
   stage: number
 }
 
+// Backwards compatibility alias
+export type TopicItem = RevisionItem
+
 export interface RevisionBuckets {
-  overdue: TopicItem[]
-  dueToday: TopicItem[]
-  upcoming: TopicItem[]
+  overdue: RevisionItem[]
+  dueToday: RevisionItem[]
+  upcoming: RevisionItem[]
 }
 
 /**

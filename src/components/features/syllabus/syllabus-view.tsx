@@ -47,6 +47,8 @@ export function SyllabusView() {
     setTopicDone,
     completeRevision,
     undoRevision,
+    completeSubtopicRevision,
+    undoSubtopicRevision,
     addTopic,
     updateTopic,
     deleteTopic,
@@ -633,6 +635,12 @@ export function SyllabusView() {
                               }}
                               onUndoRevision={async (topicId) => {
                                 await undoRevision({ topicId })
+                              }}
+                              onCompleteSubtopicRevision={async (subtopicId, topicId) => {
+                                await completeSubtopicRevision({ subtopicId, topicId })
+                              }}
+                              onUndoSubtopicRevision={async (subtopicId, topicId) => {
+                                await undoSubtopicRevision({ subtopicId, topicId })
                               }}
                               onEditTopic={(t) => {
                                 setTopicToEdit(t)

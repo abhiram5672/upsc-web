@@ -65,6 +65,7 @@ export interface PtsRevisionItem {
   nextDue: string | null
   bucket: 'overdue' | 'today' | 'next_7_days'
   daysDiff: number
+  revisionLog?: string[]
 }
 
 export interface PtsDashboardSummary {
@@ -353,6 +354,7 @@ export function computePtsRevisionsDueList(
           nextDue: tp.nextDue,
           bucket,
           daysDiff,
+          revisionLog: tp.revisionLog || [],
         })
       }
     }

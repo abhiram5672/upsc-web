@@ -6,7 +6,9 @@ import {
   setSubtopicDoneRpc,
   setTopicDoneRpc,
   completeRevisionRpc,
+  completeSubtopicRevisionRpc,
   undoRevisionRpc,
+  undoSubtopicRevisionRpc,
   importSyllabus as importSyllabusRpcCall,
 } from '@/lib/rpc/syllabus'
 import type { SyllabusUploadItem } from '@/lib/syllabus/upload-schema'
@@ -22,6 +24,9 @@ export interface SubtopicItem {
   done: boolean
   done_on: string | null
   created_at: string
+  revision_log?: string[]
+  next_due?: string | null
+  stage?: number
 }
 
 export interface TopicItem {
@@ -242,14 +247,20 @@ export function useSyllabus() {
         const sortedSubs = [...rawSubs].sort((a: any, b: any) =>
           String(a.created_at || '').localeCompare(String(b.created_at || ''))
         )
-        const subs: SubtopicItem[] = sortedSubs.map((s: any) => ({
-          id: s.id,
-          topic_id: s.topic_id,
-          name: s.name,
-          done: Boolean(s.done),
-          done_on: s.done_on,
-          created_at: s.created_at,
-        }))
+        const subs: SubtopicItem[] = sortedSubs.map((s: any) => {
+          const revLog = Array.isArray(s.revision_log) ? s.revision_log.map(String) : []
+          return {
+            id: s.id,
+            topic_id: s.topic_id,
+            name: s.name,
+            done: Boolean(s.done),
+            done_on: s.done_on,
+            created_at: s.created_at,
+            revision_log: revLog,
+            next_due: s.next_due,
+            stage: revLog.length,
+          }
+        })
 
         return computeTopicProperties(
           {
@@ -298,20 +309,37 @@ export function useSyllabus() {
         rpcSucceeded = false
       }
 
-      // Persist fallback and update parent topic's completed_on & next_due in Supabase
+      // Persist fallback and update parent topic's completed_on & subtopic next_due in Supabase
       const { data: subtopicRow } = await supabase
         .from('subtopics')
-        .select('topic_id')
+        .select('*')
         .eq('id', subtopicId)
         .maybeSingle()
 
-      if (subtopicRow?.topic_id) {
-        const topicId = subtopicRow.topic_id
+      if (subtopicRow && 'topic_id' in (subtopicRow as any)) {
+        const topicId = (subtopicRow as any).topic_id
 
         if (!rpcSucceeded) {
+          const hasSubRev = 'revision_log' in (subtopicRow as any)
+          const revLog = hasSubRev && Array.isArray((subtopicRow as any).revision_log)
+            ? (subtopicRow as any).revision_log.map(String)
+            : []
+          const nextDue = done
+            ? calculateRevisionNextDue(todayStr, revLog, revisionGaps)
+            : null
+
+          const updatePayload: Record<string, any> = {
+            done,
+            done_on: done ? todayStr : null,
+          }
+          if (hasSubRev) {
+            updatePayload.revision_log = done ? revLog : []
+            updatePayload.next_due = nextDue
+          }
+
           await supabase
             .from('subtopics')
-            .update({ done, done_on: done ? todayStr : null })
+            .update(updatePayload)
             .eq('id', subtopicId)
         }
 
@@ -328,24 +356,23 @@ export function useSyllabus() {
 
         if (topicData) {
           const subsList = allSubs || []
-          const allDone = subsList.length > 0 && subsList.every((s) => s.done)
-          const revLog = Array.isArray(topicData.revision_log) ? topicData.revision_log.map(String) : []
+          const allDone =
+            subsList.length > 0 &&
+            subsList.every((s) => (s.id === subtopicId ? done : s.done))
           let completedOn = topicData.completed_on
-          let nextDue = topicData.next_due
 
           if (allDone) {
             if (!completedOn) completedOn = todayStr
-            nextDue = calculateRevisionNextDue(completedOn, revLog, revisionGaps)
-          } else if (revLog.length === 0) {
+          } else {
             completedOn = null
-            nextDue = null
           }
 
+          // Topic with subtopics: revision is scheduled per subtopic, not on parent topic
           await supabase
             .from('topics')
             .update({
               completed_on: completedOn,
-              next_due: nextDue,
+              next_due: null,
               updated_at: new Date().toISOString(),
             })
             .eq('id', topicId)
@@ -363,34 +390,41 @@ export function useSyllabus() {
           const hasSub = t.subtopics.some((s) => s.id === subtopicId)
           if (!hasSub) return t
 
-          const newSubs = t.subtopics.map((s) =>
-            s.id === subtopicId
-              ? {
-                  ...s,
-                  done,
-                  done_on: done ? todayStr : null,
-                }
-              : s
-          )
+          const newSubs = t.subtopics.map((s) => {
+            if (s.id !== subtopicId) return s
+            const nextDue = done
+              ? calculateRevisionNextDue(todayStr, s.revision_log || [], revisionGaps)
+              : null
+            return {
+              ...s,
+              done,
+              done_on: done ? todayStr : null,
+              next_due: nextDue,
+              stage: done ? (s.revision_log?.length || 0) : 0,
+            }
+          })
 
           const allDone = newSubs.length > 0 && newSubs.every((s) => s.done)
-          let completed_on = t.completed_on
-          let next_due = t.next_due
+          const targetSub = t.subtopics.find((s) => s.id === subtopicId)
 
-          if (allDone) {
-            if (!completed_on) completed_on = todayStr
-            next_due = calculateRevisionNextDue(completed_on, t.revision_log, revisionGaps)
-
+          if (done) {
+            const subNextDue = calculateRevisionNextDue(
+              todayStr,
+              targetSub?.revision_log || [],
+              revisionGaps
+            )
             scheduleRevisionNotification({
-              topicTitle: t.topic,
-              nextDueDate: next_due || todayStr,
-              stage: t.revision_log.length,
+              topicTitle: `${targetSub?.name || 'Subtopic'} (${t.topic})`,
+              nextDueDate: subNextDue || todayStr,
+              stage: 1,
               totalStages: revisionGaps.length,
+              paper: t.paper,
+              subject: t.subject,
             })
-          } else if (t.revision_log.length === 0) {
-            completed_on = null
-            next_due = null
           }
+
+          const completed_on = allDone ? (t.completed_on || todayStr) : null
+          const next_due = null
 
           return computeTopicProperties(
             {
@@ -452,12 +486,24 @@ export function useSyllabus() {
         let completedOn = topicData.completed_on
         let nextDue = topicData.next_due
 
-        if (done) {
-          if (!completedOn) completedOn = todayStr
-          nextDue = calculateRevisionNextDue(completedOn, revLog, revisionGaps)
-        } else if (revLog.length === 0) {
-          completedOn = null
-          nextDue = null
+        const { data: allSubs } = await supabase
+          .from('subtopics')
+          .select('id')
+          .eq('topic_id', topicId)
+
+        const hasSubtopics = (allSubs || []).length > 0
+
+        if (hasSubtopics) {
+          completedOn = done ? (completedOn || todayStr) : null
+          nextDue = null // per-subtopic revision
+        } else {
+          if (done) {
+            if (!completedOn) completedOn = todayStr
+            nextDue = calculateRevisionNextDue(completedOn, revLog, revisionGaps)
+          } else if (revLog.length === 0) {
+            completedOn = null
+            nextDue = null
+          }
         }
 
         await supabase
@@ -470,13 +516,22 @@ export function useSyllabus() {
           })
           .eq('id', topicId)
 
-        await supabase
-          .from('subtopics')
-          .update({
+        if (hasSubtopics) {
+          const hasSubRev = allSubs && allSubs.length > 0 && 'revision_log' in (allSubs[0] as any)
+          const subNextDue = done ? calculateRevisionNextDue(todayStr, [], revisionGaps) : null
+          const subUpdatePayload: Record<string, any> = {
             done,
             done_on: done ? todayStr : null,
-          })
-          .eq('topic_id', topicId)
+          }
+          if (hasSubRev) {
+            subUpdatePayload.revision_log = []
+            subUpdatePayload.next_due = subNextDue
+          }
+          await supabase
+            .from('subtopics')
+            .update(subUpdatePayload)
+            .eq('topic_id', topicId)
+        }
       }
     },
     onMutate: async ({ topicId, done }) => {
@@ -493,24 +548,32 @@ export function useSyllabus() {
             ...s,
             done,
             done_on: done ? todayStr : null,
+            revision_log: [],
+            next_due: done ? calculateRevisionNextDue(todayStr, [], revisionGaps) : null,
+            stage: 0,
           }))
 
           let completed_on = t.completed_on
-          let next_due = t.next_due
+          let next_due: string | null = null
 
-          if (done) {
-            if (!completed_on) completed_on = todayStr
-            next_due = calculateRevisionNextDue(completed_on, t.revision_log, revisionGaps)
-
-            scheduleRevisionNotification({
-              topicTitle: t.topic,
-              nextDueDate: next_due || todayStr,
-              stage: t.revision_log.length,
-              totalStages: revisionGaps.length,
-            })
-          } else if (t.revision_log.length === 0) {
-            completed_on = null
+          if (t.hasSubtopics) {
+            completed_on = done ? (completed_on || todayStr) : null
             next_due = null
+          } else {
+            if (done) {
+              if (!completed_on) completed_on = todayStr
+              next_due = calculateRevisionNextDue(completed_on, t.revision_log, revisionGaps)
+
+              scheduleRevisionNotification({
+                topicTitle: t.topic,
+                nextDueDate: next_due || todayStr,
+                stage: t.revision_log.length,
+                totalStages: revisionGaps.length,
+              })
+            } else if (t.revision_log.length === 0) {
+              completed_on = null
+              next_due = null
+            }
           }
 
           return computeTopicProperties(
@@ -660,6 +723,199 @@ export function useSyllabus() {
             },
             t.subtopics
           )
+        })
+      })
+
+      return { previousTopics }
+    },
+    onError: (err, variables, context) => {
+      if (context?.previousTopics) {
+        queryClient.setQueryData(['syllabus'], context.previousTopics)
+      }
+    },
+    onSettled: () => {
+      invalidateIfAuthenticated()
+    },
+  })
+
+  // 5b. Mutation: complete_subtopic_revision with optimistic update & rollback
+  const completeSubtopicRevisionMutation = useMutation<
+    void,
+    Error,
+    { subtopicId: string; topicId: string },
+    { previousTopics?: TopicItem[] }
+  >({
+    mutationFn: async ({ subtopicId }) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) return
+
+      const todayStr = getKolkataTodayString()
+      let rpcSucceeded = false
+      try {
+        const { error } = await completeSubtopicRevisionRpc(supabase, {
+          p_subtopic_id: subtopicId,
+        })
+        if (!error) rpcSucceeded = true
+      } catch {
+        rpcSucceeded = false
+      }
+
+      if (!rpcSucceeded) {
+        const { data: subData } = await supabase
+          .from('subtopics')
+          .select('done_on, revision_log')
+          .eq('id', subtopicId)
+          .maybeSingle()
+
+        if (subData) {
+          const revLog = Array.isArray(subData.revision_log)
+            ? subData.revision_log.map(String)
+            : []
+          const newRevLog = [...revLog, todayStr]
+          const nextDue = calculateRevisionNextDue(
+            subData.done_on || todayStr,
+            newRevLog,
+            revisionGaps
+          )
+
+          await supabase
+            .from('subtopics')
+            .update({
+              revision_log: newRevLog,
+              next_due: nextDue,
+            })
+            .eq('id', subtopicId)
+        }
+      }
+    },
+    onMutate: async ({ subtopicId, topicId }) => {
+      await queryClient.cancelQueries({ queryKey: ['syllabus'] })
+      const previousTopics = queryClient.getQueryData<TopicItem[]>(['syllabus'])
+      const todayStr = getKolkataTodayString()
+
+      queryClient.setQueryData<TopicItem[]>(['syllabus'], (old) => {
+        if (!old) return []
+        return old.map((t) => {
+          if (t.id !== topicId) return t
+          const newSubs = t.subtopics.map((s) => {
+            if (s.id !== subtopicId) return s
+            const newRevLog = [...(s.revision_log || []), todayStr]
+            const nextDue = calculateRevisionNextDue(
+              s.done_on || todayStr,
+              newRevLog,
+              revisionGaps
+            )
+
+            if (nextDue) {
+              scheduleRevisionNotification({
+                topicTitle: `${s.name} (${t.topic})`,
+                nextDueDate: nextDue,
+                stage: newRevLog.length,
+                totalStages: revisionGaps.length,
+                paper: t.paper,
+                subject: t.subject,
+              })
+            }
+
+            return {
+              ...s,
+              revision_log: newRevLog,
+              next_due: nextDue,
+              stage: newRevLog.length,
+            }
+          })
+
+          return computeTopicProperties(t, newSubs)
+        })
+      })
+
+      return { previousTopics }
+    },
+    onError: (err, variables, context) => {
+      if (context?.previousTopics) {
+        queryClient.setQueryData(['syllabus'], context.previousTopics)
+      }
+    },
+    onSettled: () => {
+      invalidateIfAuthenticated()
+    },
+  })
+
+  // 5c. Mutation: undo_subtopic_revision with optimistic update & rollback
+  const undoSubtopicRevisionMutation = useMutation<
+    void,
+    Error,
+    { subtopicId: string; topicId: string },
+    { previousTopics?: TopicItem[] }
+  >({
+    mutationFn: async ({ subtopicId }) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) return
+
+      let rpcSucceeded = false
+      try {
+        const { error } = await undoSubtopicRevisionRpc(supabase, {
+          p_subtopic_id: subtopicId,
+        })
+        if (!error) rpcSucceeded = true
+      } catch {
+        rpcSucceeded = false
+      }
+
+      if (!rpcSucceeded) {
+        const { data: subData } = await supabase
+          .from('subtopics')
+          .select('done_on, revision_log')
+          .eq('id', subtopicId)
+          .maybeSingle()
+
+        if (subData && Array.isArray(subData.revision_log) && subData.revision_log.length > 0) {
+          const newRevLog = subData.revision_log.slice(0, -1).map(String)
+          const nextDue = calculateRevisionNextDue(
+            subData.done_on,
+            newRevLog,
+            revisionGaps
+          )
+
+          await supabase
+            .from('subtopics')
+            .update({
+              revision_log: newRevLog,
+              next_due: nextDue,
+            })
+            .eq('id', subtopicId)
+        }
+      }
+    },
+    onMutate: async ({ subtopicId, topicId }) => {
+      await queryClient.cancelQueries({ queryKey: ['syllabus'] })
+      const previousTopics = queryClient.getQueryData<TopicItem[]>(['syllabus'])
+
+      queryClient.setQueryData<TopicItem[]>(['syllabus'], (old) => {
+        if (!old) return []
+        return old.map((t) => {
+          if (t.id !== topicId) return t
+          const newSubs = t.subtopics.map((s) => {
+            if (s.id !== subtopicId) return s
+            const newRevLog = (s.revision_log || []).slice(0, -1)
+            const nextDue = calculateRevisionNextDue(
+              s.done_on,
+              newRevLog,
+              revisionGaps
+            )
+            return {
+              ...s,
+              revision_log: newRevLog,
+              next_due: nextDue,
+              stage: newRevLog.length,
+            }
+          })
+
+          return computeTopicProperties(t, newSubs)
         })
       })
 
@@ -1191,6 +1447,10 @@ export function useSyllabus() {
     isCompletingRevision: completeRevisionMutation.isPending,
     undoRevision: undoRevisionMutation.mutateAsync,
     isUndoingRevision: undoRevisionMutation.isPending,
+    completeSubtopicRevision: completeSubtopicRevisionMutation.mutateAsync,
+    isCompletingSubtopicRevision: completeSubtopicRevisionMutation.isPending,
+    undoSubtopicRevision: undoSubtopicRevisionMutation.mutateAsync,
+    isUndoingSubtopicRevision: undoSubtopicRevisionMutation.isPending,
     addTopic: addTopicMutation.mutateAsync,
     isAddingTopic: addTopicMutation.isPending,
     updateTopic: updateTopicMutation.mutateAsync,

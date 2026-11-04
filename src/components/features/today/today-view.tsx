@@ -1,6 +1,6 @@
 'use client'
 
-import React from 'react'
+import React, { useState } from 'react'
 import Link from 'next/link'
 import {
   Clock,
@@ -15,17 +15,63 @@ import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { useAppTheme } from '@/context/theme-context'
 import { useDashboardData } from '@/hooks/use-dashboard-data'
-import { usePtsDashboard } from '@/hooks/use-pts-data'
-import { daysOverdue } from '@/lib/revisions'
+import { usePtsDashboard, usePtsRevisionsDue, usePtsMutations } from '@/hooks/use-pts-data'
+import { useRevisionsData } from '@/hooks/use-revisions-data'
+import { daysOverdue, type TopicItem } from '@/lib/revisions'
 import { translateError } from '@/lib/errors/translate-error'
-import { ErrorMessage } from '@/components/shared/error-message'
+import { ErrorMessage, showError } from '@/components/shared/error-message'
 import { TodoCard } from '@/components/features/todos/todo-card'
+import {
+  RevisionActionButton,
+  getUtcTodayString,
+  toUtcDatePart,
+} from '@/components/features/revise/revision-action-button'
 
 export function TodayView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const { data, isLoading, isError, error, refetch, isFetching } =
     useDashboardData()
   const { data: ptsDashboard } = usePtsDashboard()
+  const { completeRevision } = useRevisionsData()
+  const { data: ptsRevisions = [] } = usePtsRevisionsDue()
+  const { completeRevision: completePtsRevision } = usePtsMutations()
+
+  const [activeActionId, setActiveActionId] = useState<string | null>(null)
+  const [locallyLoggedIds, setLocallyLoggedIds] = useState<Set<string>>(new Set())
+
+  const getEffectiveLog = (id: string, log: string[] = []) => {
+    if (locallyLoggedIds.has(id)) {
+      const todayUtc = getUtcTodayString()
+      if (log.length === 0 || toUtcDatePart(log[log.length - 1]) !== todayUtc) {
+        return [...log, todayUtc]
+      }
+    }
+    return log
+  }
+
+  const handleCompleteSyllabus = async (t: TopicItem) => {
+    setActiveActionId(t.id)
+    try {
+      await completeRevision({ topicId: t.topicId || t.id, subtopicId: t.subtopicId })
+      setLocallyLoggedIds((prev) => new Set(prev).add(t.id))
+    } catch (err) {
+      showError(err, 'complete revision')
+    } finally {
+      setActiveActionId(null)
+    }
+  }
+
+  const handleCompletePts = async (item: (typeof ptsRevisions)[number]) => {
+    setActiveActionId(item.topicId)
+    try {
+      await completePtsRevision(item.topicId)
+      setLocallyLoggedIds((prev) => new Set(prev).add(item.topicId))
+    } catch (err) {
+      showError(err, 'complete exam revision')
+    } finally {
+      setActiveActionId(null)
+    }
+  }
 
   return (
     <AppLayout>
@@ -373,12 +419,12 @@ export function TodayView() {
                     </h3>
                   </div>
                   <span className="text-[13px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-                    {data.revisionsDue.length}{' '}
-                    {data.revisionsDue.length === 1 ? 'topic' : 'topics'}
+                    {data.revisionsDue.length + ptsRevisions.length}{' '}
+                    {data.revisionsDue.length + ptsRevisions.length === 1 ? 'item' : 'items'}
                   </span>
                 </div>
 
-                {data.revisionsDue.length === 0 ? (
+                {data.revisionsDue.length === 0 && ptsRevisions.length === 0 ? (
                   <div className="py-10 text-center space-y-2 flex-1 flex flex-col items-center justify-center">
                     <div className="size-12 rounded-2xl bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-400">
                       <RotateCcw className="size-6" />
@@ -392,6 +438,7 @@ export function TodayView() {
                   </div>
                 ) : (
                   <div className="space-y-[12px] flex-1 overflow-y-auto">
+                    {/* Syllabus Revisions */}
                     {data.revisionsDue.map((t) => {
                       const overdue = daysOverdue(t)
                       const isOverdue = overdue > 0
@@ -399,27 +446,81 @@ export function TodayView() {
                       return (
                         <GlassCardInner
                           key={t.id}
-                          className="p-4 flex items-center justify-between gap-3"
+                          className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                         >
                           <div className="space-y-1 min-w-0">
-                            <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
-                              {t.topic}
-                            </h4>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
+                                {t.title || t.topic}
+                              </h4>
+                              {t.isSubtopic && (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+                                  Subtopic
+                                </span>
+                              )}
+                            </div>
                             <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums">
-                              {t.paper} · {t.subject} · Revision {t.stage + 1}
+                              {t.isSubtopic ? `${t.topic} · ` : ''}{t.paper} · {t.subject} · Revision {t.stage + 1}
                             </p>
                           </div>
 
-                          <div className="shrink-0">
-                            <span
-                              className={`text-[13px] font-semibold px-2.5 py-1 rounded-full tabular-nums ${
-                                isOverdue
-                                  ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-                                  : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                              }`}
-                            >
-                              {isOverdue ? `${overdue}d overdue` : 'Today'}
-                            </span>
+                          <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
+                            {isOverdue && (
+                              <span className="text-[13px] font-semibold px-2.5 py-1 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 tabular-nums">
+                                {overdue}d overdue
+                              </span>
+                            )}
+                            <RevisionActionButton
+                              nextDue={t.nextDue}
+                              revisionLog={getEffectiveLog(t.id, t.revisionLog)}
+                              isLoading={activeActionId === t.id}
+                              onLog={() => handleCompleteSyllabus(t)}
+                              currentAccentColor={currentAccentColor}
+                              currentAccentForeground={currentAccentForeground}
+                            />
+                          </div>
+                        </GlassCardInner>
+                      )
+                    })}
+
+                    {/* PTS Revisions */}
+                    {ptsRevisions.map((item) => {
+                      const isOverdue = item.bucket === 'overdue'
+
+                      return (
+                        <GlassCardInner
+                          key={`pts-${item.topicId}`}
+                          className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
+                                {item.topicLabel}
+                              </h4>
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+                                PTS
+                              </span>
+                            </div>
+                            <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums">
+                              {item.testNo} · {item.testTitle} · Rev {item.revisionStage} of{' '}
+                              {item.totalRevisions}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
+                            {isOverdue && (
+                              <span className="text-[13px] font-semibold px-2.5 py-1 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 tabular-nums">
+                                {Math.abs(item.daysDiff)}d overdue
+                              </span>
+                            )}
+                            <RevisionActionButton
+                              nextDue={item.nextDue}
+                              revisionLog={getEffectiveLog(item.topicId, item.revisionLog)}
+                              isLoading={activeActionId === item.topicId}
+                              onLog={() => handleCompletePts(item)}
+                              currentAccentColor={currentAccentColor}
+                              currentAccentForeground={currentAccentForeground}
+                            />
                           </div>
                         </GlassCardInner>
                       )

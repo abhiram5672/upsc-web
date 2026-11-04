@@ -79,6 +79,8 @@ export interface SubtopicRow {
   done: boolean
   done_on: string | null
   created_at: string
+  revision_log?: string[]
+  next_due?: string | null
 }
 
 export interface ClassRow {
@@ -205,8 +207,16 @@ export interface CompleteRevisionArgs {
   p_topic_id: string
 }
 
+export interface CompleteSubtopicRevisionArgs {
+  p_subtopic_id: string
+}
+
 export interface UndoRevisionArgs {
   p_topic_id: string
+}
+
+export interface UndoSubtopicRevisionArgs {
+  p_subtopic_id: string
 }
 
 export interface StartTimerArgs {
@@ -585,8 +595,16 @@ export interface Database {
         Args: CompleteRevisionArgs
         Returns: void
       }
+      complete_subtopic_revision: {
+        Args: CompleteSubtopicRevisionArgs
+        Returns: void
+      }
       undo_revision: {
         Args: UndoRevisionArgs
+        Returns: void
+      }
+      undo_subtopic_revision: {
+        Args: UndoSubtopicRevisionArgs
         Returns: void
       }
       start_timer: {

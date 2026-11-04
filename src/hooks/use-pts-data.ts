@@ -556,20 +556,31 @@ export function usePtsRevisionsDue() {
 
         const { data, error } = await ptsRevisionsDueRpc(supabase)
         if (!error && Array.isArray(data) && data.length > 0) {
-          return data.map((item: Record<string, unknown>) => ({
-            topicId: String(item.topic_id),
-            topicLabel: String(item.topic_label),
-            testId: String(item.test_id),
-            testNo: String(item.test_no),
-            testTitle: String(item.test_title),
-            testType: String(item.test_type),
-            doneOn: item.done_on ? String(item.done_on) : null,
-            revisionStage: Number(item.revision_stage ?? 1),
-            totalRevisions: Number(item.total_revisions ?? 4),
-            nextDue: item.next_due ? String(item.next_due) : null,
-            bucket: String(item.bucket) as 'overdue' | 'today' | 'next_7_days',
-            daysDiff: Number(item.days_diff ?? 0),
-          }))
+          return data.map((item: Record<string, unknown>) => {
+            const matchingTopic = cards
+              .flatMap((c) => c.topics)
+              .find((tp) => tp.id === String(item.topic_id))
+
+            return {
+              topicId: String(item.topic_id),
+              topicLabel: String(item.topic_label),
+              testId: String(item.test_id),
+              testNo: String(item.test_no),
+              testTitle: String(item.test_title),
+              testType: String(item.test_type),
+              doneOn: item.done_on ? String(item.done_on) : null,
+              revisionStage: Number(item.revision_stage ?? 1),
+              totalRevisions: Number(item.total_revisions ?? 4),
+              nextDue: item.next_due ? String(item.next_due) : null,
+              bucket: String(item.bucket) as 'overdue' | 'today' | 'next_7_days',
+              daysDiff: Number(item.days_diff ?? 0),
+              revisionLog: matchingTopic
+                ? matchingTopic.revisionLog
+                : Array.isArray(item.revision_log)
+                ? (item.revision_log as string[]).map(String)
+                : [],
+            }
+          })
         }
       } catch {
         // Fallback
@@ -992,15 +1003,11 @@ export function usePtsMutations() {
         /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(topicId)
 
       if (isRealUuid) {
-        try {
-          const { error } = await ptsCompleteRevisionRpc(supabase, {
-            p_topic_id: topicId,
-          })
-          if (!error) {
-            // Success in Supabase
-          }
-        } catch {
-          // Fallback to local
+        const { error } = await ptsCompleteRevisionRpc(supabase, {
+          p_topic_id: topicId,
+        })
+        if (error) {
+          throw new Error(error.message || 'Failed to complete exam revision')
         }
       }
 

@@ -25,6 +25,11 @@ import { TodoCard } from '@/components/features/todos/todo-card'
 import { scheduleRevisionNotification } from '@/lib/firebase/notifications'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
 import { addDaysToDateString } from '@/lib/pts'
+import {
+  RevisionActionButton,
+  getUtcTodayString,
+  toUtcDatePart,
+} from '@/components/features/revise/revision-action-button'
 
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return '-'
@@ -57,11 +62,23 @@ export function ReviseView() {
   const { completeRevision: completePtsRevision } = usePtsMutations()
 
   const [activeActionId, setActiveActionId] = useState<string | null>(null)
+  const [locallyLoggedIds, setLocallyLoggedIds] = useState<Set<string>>(new Set())
+
+  const getEffectiveLog = (id: string, log: string[] = []) => {
+    if (locallyLoggedIds.has(id)) {
+      const todayUtc = getUtcTodayString()
+      if (log.length === 0 || toUtcDatePart(log[log.length - 1]) !== todayUtc) {
+        return [...log, todayUtc]
+      }
+    }
+    return log
+  }
 
   const handleComplete = async (t: TopicItem) => {
     setActiveActionId(t.id)
     try {
-      await completeRevision({ topicId: t.id })
+      await completeRevision({ topicId: t.topicId || t.id, subtopicId: t.subtopicId })
+      setLocallyLoggedIds((prev) => new Set(prev).add(t.id))
       const todayStr = getKolkataTodayString()
       const nextStage = t.stage + 1
       const defaultGaps = [1, 7, 30]
@@ -69,7 +86,7 @@ export function ReviseView() {
         const gapDays = defaultGaps[nextStage] ?? 7
         const nextDueDate = addDaysToDateString(todayStr, gapDays)
         scheduleRevisionNotification({
-          topicTitle: t.topic,
+          topicTitle: t.title || t.topic,
           nextDueDate,
           stage: nextStage + 1,
           totalStages: gapsCount,
@@ -78,7 +95,7 @@ export function ReviseView() {
         })
       } else {
         scheduleRevisionNotification({
-          topicTitle: t.topic,
+          topicTitle: t.title || t.topic,
           stage: gapsCount,
           totalStages: gapsCount,
           paper: t.paper,
@@ -95,7 +112,12 @@ export function ReviseView() {
   const handleUndo = async (t: TopicItem) => {
     setActiveActionId(t.id)
     try {
-      await undoRevision({ topicId: t.id })
+      await undoRevision({ topicId: t.topicId || t.id, subtopicId: t.subtopicId })
+      setLocallyLoggedIds((prev) => {
+        const next = new Set(prev)
+        next.delete(t.id)
+        return next
+      })
     } catch (err) {
       showError(err, 'undo revision')
     } finally {
@@ -107,6 +129,7 @@ export function ReviseView() {
     setActiveActionId(item.topicId)
     try {
       await completePtsRevision(item.topicId)
+      setLocallyLoggedIds((prev) => new Set(prev).add(item.topicId))
       const todayStr = getKolkataTodayString()
       const nextStage = item.revisionStage + 1
       const defaultPtsGaps = [1, 2, 4, 7]
@@ -324,23 +347,14 @@ export function ReviseView() {
                             {isOverdue ? `${Math.abs(item.daysDiff)}d overdue` : 'Today'}
                           </span>
 
-                          <button
-                            type="button"
-                            onClick={() => handleCompletePts(item)}
-                            disabled={isLoadingThis}
-                            className="inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-xl text-[14px] font-semibold shadow-xs hover:opacity-90 active:scale-95 cursor-pointer disabled:opacity-50"
-                            style={{
-                              backgroundColor: currentAccentColor,
-                              color: currentAccentForeground,
-                            }}
-                          >
-                            {isLoadingThis ? (
-                              <Loader2 className="size-3.5 animate-spin" />
-                            ) : (
-                              <RotateCcw className="size-3.5" />
-                            )}
-                            <span>Log Revision</span>
-                          </button>
+                          <RevisionActionButton
+                            nextDue={item.nextDue}
+                            revisionLog={getEffectiveLog(item.topicId, item.revisionLog)}
+                            isLoading={isLoadingThis}
+                            onLog={() => handleCompletePts(item)}
+                            currentAccentColor={currentAccentColor}
+                            currentAccentForeground={currentAccentForeground}
+                          />
                         </div>
                       </GlassCardInner>
                     )
@@ -372,11 +386,18 @@ export function ReviseView() {
                         className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
                         <div className="space-y-1 min-w-0">
-                          <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
-                            {t.topic}
-                          </h4>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
+                              {t.title || t.topic}
+                            </h4>
+                            {t.isSubtopic && (
+                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-500/10 text-red-700 dark:text-red-300">
+                                Subtopic
+                              </span>
+                            )}
+                          </div>
                           <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums">
-                            {t.paper} · {t.subject} · Revision {t.stage + 1} of {gapsCount}
+                            {t.isSubtopic ? `${t.topic} · ` : ''}{t.paper} · {t.subject} · Revision {t.stage + 1} of {gapsCount}
                           </p>
                         </div>
 
@@ -385,23 +406,14 @@ export function ReviseView() {
                             {overdue}d overdue
                           </span>
 
-                          <button
-                            type="button"
-                            onClick={() => handleComplete(t)}
-                            disabled={isLoadingThis}
-                            className="inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-xl text-[14px] font-semibold shadow-xs hover:opacity-90 active:scale-95 cursor-pointer disabled:opacity-50"
-                            style={{
-                              backgroundColor: currentAccentColor,
-                              color: currentAccentForeground,
-                            }}
-                          >
-                            {isLoadingThis ? (
-                              <Loader2 className="size-3.5 animate-spin" />
-                            ) : (
-                              <RotateCcw className="size-3.5" />
-                            )}
-                            <span>Log Revision</span>
-                          </button>
+                          <RevisionActionButton
+                            nextDue={t.nextDue}
+                            revisionLog={getEffectiveLog(t.id, t.revisionLog)}
+                            isLoading={isLoadingThis}
+                            onLog={() => handleComplete(t)}
+                            currentAccentColor={currentAccentColor}
+                            currentAccentForeground={currentAccentForeground}
+                          />
 
                           {t.stage > 0 && (
                             <button
@@ -444,11 +456,18 @@ export function ReviseView() {
                         className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
                         <div className="space-y-1 min-w-0">
-                          <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
-                            {t.topic}
-                          </h4>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
+                              {t.title || t.topic}
+                            </h4>
+                            {t.isSubtopic && (
+                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-500/10 text-red-700 dark:text-red-300">
+                                Subtopic
+                              </span>
+                            )}
+                          </div>
                           <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums">
-                            {t.paper} · {t.subject} · Revision {t.stage + 1} of {gapsCount}
+                            {t.isSubtopic ? `${t.topic} · ` : ''}{t.paper} · {t.subject} · Revision {t.stage + 1} of {gapsCount}
                           </p>
                         </div>
 
@@ -463,23 +482,14 @@ export function ReviseView() {
                             Due Today
                           </span>
 
-                          <button
-                            type="button"
-                            onClick={() => handleComplete(t)}
-                            disabled={isLoadingThis}
-                            className="inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-xl text-[14px] font-semibold shadow-xs hover:opacity-90 active:scale-95 cursor-pointer disabled:opacity-50"
-                            style={{
-                              backgroundColor: currentAccentColor,
-                              color: currentAccentForeground,
-                            }}
-                          >
-                            {isLoadingThis ? (
-                              <Loader2 className="size-3.5 animate-spin" />
-                            ) : (
-                              <RotateCcw className="size-3.5" />
-                            )}
-                            <span>Log Revision</span>
-                          </button>
+                          <RevisionActionButton
+                            nextDue={t.nextDue}
+                            revisionLog={getEffectiveLog(t.id, t.revisionLog)}
+                            isLoading={isLoadingThis}
+                            onLog={() => handleComplete(t)}
+                            currentAccentColor={currentAccentColor}
+                            currentAccentForeground={currentAccentForeground}
+                          />
 
                           {t.stage > 0 && (
                             <button
@@ -519,17 +529,31 @@ export function ReviseView() {
                       className="p-4 flex items-center justify-between gap-3"
                     >
                       <div className="space-y-1 min-w-0">
-                        <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
-                          {t.topic}
-                        </h4>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
+                            {t.title || t.topic}
+                          </h4>
+                          {t.isSubtopic && (
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300">
+                              Subtopic
+                            </span>
+                          )}
+                        </div>
                         <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400">
-                          {t.paper} · {t.subject} · Scheduled for {formatDate(t.nextDue)}
+                          {t.isSubtopic ? `${t.topic} · ` : ''}{t.paper} · {t.subject} · Scheduled for {formatDate(t.nextDue)}
                         </p>
                       </div>
 
-                      <span className="text-[13px] font-semibold px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-400 shrink-0">
-                        Stage {t.stage + 1}
-                      </span>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <RevisionActionButton
+                          nextDue={t.nextDue}
+                          revisionLog={getEffectiveLog(t.id, t.revisionLog)}
+                          isLoading={activeActionId === t.id}
+                          onLog={() => handleComplete(t)}
+                          currentAccentColor={currentAccentColor}
+                          currentAccentForeground={currentAccentForeground}
+                        />
+                      </div>
                     </GlassCardInner>
                   ))}
                 </div>

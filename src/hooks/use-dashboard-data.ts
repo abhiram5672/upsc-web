@@ -5,7 +5,12 @@ import { createClient } from '@/lib/supabase/client'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
 import { parseAppSettings, type AppSettings, DEFAULT_APP_SETTINGS } from '@/lib/settings'
 import { allocationFor, type Allocation } from '@/lib/allocation'
-import { bucketRevisions, daysOverdue, type TopicItem } from '@/lib/revisions'
+import {
+  bucketRevisions,
+  calculateRevisionNextDue,
+  daysOverdue,
+  type TopicItem,
+} from '@/lib/revisions'
 
 export interface ClassRow {
   id: string
@@ -104,7 +109,7 @@ export function useDashboardData() {
           .maybeSingle(),
         supabase
           .from('topics')
-          .select('*')
+          .select('*, subtopics(*)')
           .eq('user_id', uid)
           .order('created_at'),
         supabase
@@ -187,27 +192,98 @@ export function useDashboardData() {
         .filter((s) => s.activity === 'rev')
         .reduce((sum, s) => sum + s.durationHours, 0)
 
-      // 7. Process Topics & Revisions Due (matching SyllabusService.fetchAll & bucketRevisions)
+      // 7. Process Topics & Revisions Due (supporting per-subtopic revision scheduling)
       const rawTopics = (topicsRes.data || []) as Record<string, unknown>[]
-      const topics: TopicItem[] = rawTopics.map((t) => {
-        const revLog = Array.isArray(t.revision_log)
-          ? t.revision_log.map(String)
-          : []
-        return {
-          id: String(t.id),
-          paper: String(t.paper || ''),
-          subject: String(t.subject || ''),
-          topic: String(t.topic || ''),
-          archived: Boolean(t.archived),
-          completedOn: t.completed_on ? String(t.completed_on) : null,
-          revisionLog: revLog,
-          nextDue: t.next_due ? String(t.next_due) : null,
-          manualDone: Boolean(t.manual_done),
-          stage: revLog.length,
-        }
-      })
+      const revisionItems: TopicItem[] = []
 
-      const buckets = bucketRevisions(topics, settings.revisionGaps.length)
+      for (const t of rawTopics) {
+        if (t.archived) continue
+
+        const topicId = String(t.id)
+        const paper = String(t.paper || '')
+        const subject = String(t.subject || '')
+        const topicTitle = String(t.topic || '')
+        const rawSubs = Array.isArray(t.subtopics) ? t.subtopics : []
+
+        if (rawSubs.length > 0) {
+          // Revisions scheduled for each completed subtopic
+          let anySubAdded = false
+          for (const s of rawSubs as Record<string, unknown>[]) {
+            if (!s.done || !s.done_on) continue
+            anySubAdded = true
+
+            const revLog = Array.isArray(s.revision_log) ? s.revision_log.map(String) : []
+            const nextDue = s.next_due
+              ? String(s.next_due)
+              : calculateRevisionNextDue(String(s.done_on), revLog, settings.revisionGaps)
+
+            revisionItems.push({
+              id: String(s.id),
+              topicId,
+              subtopicId: String(s.id),
+              isSubtopic: true,
+              title: String(s.name || ''),
+              topic: topicTitle,
+              paper,
+              subject,
+              archived: false,
+              completedOn: String(s.done_on),
+              revisionLog: revLog,
+              nextDue,
+              stage: revLog.length,
+            })
+          }
+
+          // If no completed subtopics were added, but parent topic has completed_on
+          if (!anySubAdded && t.completed_on) {
+            const revLog = Array.isArray(t.revision_log) ? t.revision_log.map(String) : []
+            const nextDue = t.next_due
+              ? String(t.next_due)
+              : calculateRevisionNextDue(String(t.completed_on), revLog, settings.revisionGaps)
+
+            revisionItems.push({
+              id: topicId,
+              topicId,
+              isSubtopic: false,
+              title: topicTitle,
+              topic: topicTitle,
+              paper,
+              subject,
+              archived: false,
+              completedOn: String(t.completed_on),
+              revisionLog: revLog,
+              nextDue,
+              stage: revLog.length,
+            })
+          }
+        } else {
+          // Standalone topic without subtopics
+          if (t.completed_on) {
+            const revLog = Array.isArray(t.revision_log) ? t.revision_log.map(String) : []
+            const nextDue = t.next_due
+              ? String(t.next_due)
+              : calculateRevisionNextDue(String(t.completed_on), revLog, settings.revisionGaps)
+
+            revisionItems.push({
+              id: topicId,
+              topicId,
+              isSubtopic: false,
+              title: topicTitle,
+              topic: topicTitle,
+              paper,
+              subject,
+              archived: false,
+              completedOn: String(t.completed_on),
+              revisionLog: revLog,
+              nextDue,
+              manualDone: Boolean(t.manual_done),
+              stage: revLog.length,
+            })
+          }
+        }
+      }
+
+      const buckets = bucketRevisions(revisionItems, settings.revisionGaps.length)
       const revisionsDue = [...buckets.overdue, ...buckets.dueToday]
 
       return {

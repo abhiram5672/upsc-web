@@ -7,14 +7,11 @@ import {
   Trash2,
   Plus,
   Loader2,
-  Calendar,
   AlertCircle,
-  Clock,
-  Sparkles,
 } from 'lucide-react'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { useAppTheme } from '@/context/theme-context'
-import { useTodos } from '@/hooks/use-todos'
+import { useTodos, type UnifiedTodoItem } from '@/hooks/use-todos'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
 import { TodoPopup } from './todo-popup'
 import type { TodoItem } from '@/lib/rpc/todos'
@@ -32,55 +29,35 @@ export function TodoCard({
   title = 'To-Do Topics',
 }: TodoCardProps) {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
-  const { todos, isLoading, isError, toggleDone, isToggling, deleteTodo, isDeleting } =
-    useTodos()
+  const {
+    todos,
+    todayItems,
+    isLoading,
+    isError,
+    toggleItem,
+    activeItemId,
+    deleteTodo,
+  } = useTodos()
 
   const [filter, setFilter] = useState<'today' | 'all' | 'done'>(defaultFilter)
-  const [activeTodoId, setActiveTodoId] = useState<string | null>(null)
   const [isPopupOpen, setIsPopupOpen] = useState(false)
 
   const todayStr = useMemo(() => getKolkataTodayString(), [])
 
-  // Filtered lists
-  const todayTodos = useMemo(
-    () => todos.filter((t) => t.due_date === todayStr),
-    [todos, todayStr]
-  )
+  // Filtered lists for manual todos tabs
   const activeTodos = useMemo(() => todos.filter((t) => !t.done), [todos])
   const doneTodos = useMemo(() => todos.filter((t) => t.done), [todos])
 
-  // Current list to display
-  const displayedTodos = useMemo(() => {
-    if (filter === 'today') return todayTodos
-    if (filter === 'all') return activeTodos
-    return doneTodos
-  }, [filter, todayTodos, activeTodos, doneTodos])
-
   const pendingTodayCount = useMemo(
-    () => todayTodos.filter((t) => !t.done).length,
-    [todayTodos]
+    () => todayItems.filter((t) => !t.done).length,
+    [todayItems]
   )
 
-  const handleToggle = async (t: TodoItem) => {
-    setActiveTodoId(t.id)
-    try {
-      await toggleDone({
-        id: t.id,
-        done: !t.done,
-        topicId: t.topic_id,
-        subtopicId: t.subtopic_id,
-      })
-    } finally {
-      setActiveTodoId(null)
-    }
-  }
-
   const handleDelete = async (id: string) => {
-    setActiveTodoId(id)
     try {
       await deleteTodo({ id })
-    } finally {
-      setActiveTodoId(null)
+    } catch {
+      // error handled in hook
     }
   }
 
@@ -115,7 +92,7 @@ export function TodoCard({
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Topics and subtopics scheduled for completion
+                Topics, subtopics, and revisions scheduled for today
               </p>
             </div>
           </div>
@@ -134,7 +111,7 @@ export function TodoCard({
                     : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
                 )}
               >
-                Today ({todayTodos.length})
+                Today ({todayItems.length})
               </button>
               <button
                 type="button"
@@ -196,45 +173,152 @@ export function TodoCard({
         )}
 
         {/* Empty State */}
-        {!isLoading && !isError && displayedTodos.length === 0 && (
-          <div className="py-10 text-center space-y-3 flex-1 flex flex-col items-center justify-center">
-            <div className="size-12 rounded-2xl bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-400">
-              <ListTodo className="size-6" />
+        {!isLoading &&
+          !isError &&
+          ((filter === 'today' && todayItems.length === 0) ||
+            (filter === 'all' && activeTodos.length === 0) ||
+            (filter === 'done' && doneTodos.length === 0)) && (
+            <div className="py-10 text-center space-y-3 flex-1 flex flex-col items-center justify-center">
+              <div className="size-12 rounded-2xl bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-400">
+                <ListTodo className="size-6" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-[15px] font-semibold text-slate-700 dark:text-slate-300">
+                  {filter === 'today'
+                    ? 'No to-dos or revisions scheduled for today'
+                    : filter === 'all'
+                    ? 'No active to-do topics'
+                    : 'No completed to-dos yet'}
+                </p>
+                <p className="text-xs text-slate-400 max-w-sm">
+                  {filter === 'today'
+                    ? 'All scheduled revisions and topics for today are complete.'
+                    : 'Add topics and subtopics to keep your daily UPSC prep structured.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPopupOpen(true)}
+                className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-xl text-xs font-semibold shadow-xs hover:opacity-90 active:scale-95 transition-all cursor-pointer"
+                style={{
+                  backgroundColor: currentAccentColor,
+                  color: currentAccentForeground,
+                }}
+              >
+                <Plus className="size-3.5" />
+                <span>Add To-do Topic</span>
+              </button>
             </div>
-            <div className="space-y-1">
-              <p className="text-[15px] font-semibold text-slate-700 dark:text-slate-300">
-                {filter === 'today'
-                  ? 'No to-do topics scheduled for today'
-                  : filter === 'all'
-                  ? 'No active to-do topics'
-                  : 'No completed to-dos yet'}
-              </p>
-              <p className="text-xs text-slate-400 max-w-sm">
-                {filter === 'today'
-                  ? 'Schedule topics to study today from your syllabus to stay on track.'
-                  : 'Add topics and subtopics to keep your daily UPSC prep structured.'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsPopupOpen(true)}
-              className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-xl text-xs font-semibold shadow-xs hover:opacity-90 active:scale-95 transition-all cursor-pointer"
-              style={{
-                backgroundColor: currentAccentColor,
-                color: currentAccentForeground,
-              }}
-            >
-              <Plus className="size-3.5" />
-              <span>Add To-do Topic</span>
-            </button>
+          )}
+
+        {/* ============================================================= */}
+        {/* VIEW 1: Filter = 'today' (Unified: Syllabus, Exam, Manual)    */}
+        {/* ============================================================= */}
+        {!isLoading && !isError && filter === 'today' && todayItems.length > 0 && (
+          <div className="space-y-2.5 flex-1 overflow-y-auto max-h-[380px] pr-0.5">
+            {todayItems.map((item) => {
+              const isOperating = activeItemId === item.id
+
+              return (
+                <GlassCardInner
+                  key={item.id}
+                  className={cn(
+                    'p-3.5 sm:p-4 flex items-center justify-between gap-3 group transition-all',
+                    item.done && 'opacity-65'
+                  )}
+                >
+                  {/* Left: Checkbox & Info */}
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => toggleItem(item)}
+                      disabled={isOperating || (item.itemType !== 'manual' && item.done)}
+                      aria-label={item.done ? 'Marked complete' : 'Mark as complete'}
+                      className={cn(
+                        'size-6 mt-0.5 rounded-full border flex items-center justify-center shrink-0 transition-all cursor-pointer',
+                        item.done
+                          ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs cursor-default'
+                          : 'border-slate-300 dark:border-slate-600 hover:border-emerald-500 text-transparent hover:text-emerald-500'
+                      )}
+                    >
+                      {isOperating ? (
+                        <Loader2 className="size-3 animate-spin text-slate-500" />
+                      ) : (
+                        <Check className="size-3.5 stroke-[3]" />
+                      )}
+                    </button>
+
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {item.badge && (
+                          <span
+                            className="text-[11px] font-semibold px-2 py-0.5 rounded-md shrink-0"
+                            style={{
+                              backgroundColor: `${currentAccentColor}14`,
+                              color: currentAccentColor,
+                            }}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                        <span
+                          className={cn(
+                            'text-[10px] font-semibold px-1.5 py-0.5 rounded-md uppercase tracking-wider',
+                            item.itemType === 'syllabus_revision'
+                              ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                              : item.itemType === 'exam_revision'
+                              ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
+                              : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                          )}
+                        >
+                          {item.itemType === 'syllabus_revision'
+                            ? 'Syllabus Rev'
+                            : item.itemType === 'exam_revision'
+                            ? 'Exam Rev'
+                            : 'To-Do'}
+                        </span>
+                        {item.subtitle && (
+                          <span className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate max-w-[200px]">
+                            {item.subtitle}
+                          </span>
+                        )}
+                      </div>
+
+                      <h4
+                        className={cn(
+                          'text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-white truncate',
+                          item.done && 'line-through text-slate-500 dark:text-slate-400'
+                        )}
+                      >
+                        {item.title}
+                      </h4>
+                    </div>
+                  </div>
+
+                  {/* Right side: Delete button if manual */}
+                  {item.itemType === 'manual' && item.manualTodo && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(item.manualTodo!.id)}
+                      className="size-7 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer shrink-0"
+                      title="Delete this to-do"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  )}
+                </GlassCardInner>
+              )
+            })}
           </div>
         )}
 
-        {/* To-Do Items List */}
-        {!isLoading && !isError && displayedTodos.length > 0 && (
+        {/* ============================================================= */}
+        {/* VIEW 2: Filter = 'all' or 'done' (Manual to-do items)          */}
+        {/* ============================================================= */}
+        {!isLoading && !isError && filter !== 'today' && (
           <div className="space-y-2.5 flex-1 overflow-y-auto max-h-[380px] pr-0.5">
-            {displayedTodos.map((t) => {
-              const isOperating = activeTodoId === t.id && (isToggling || isDeleting)
+            {(filter === 'all' ? activeTodos : doneTodos).map((t) => {
+              const isOperating = activeItemId === `manual-${t.id}`
               const isOverdue = !t.done && t.due_date < todayStr
               const isDueToday = t.due_date === todayStr
 
@@ -242,6 +326,18 @@ export function TodoCard({
               const subjectName = t.topic?.subject
               const paperName = t.topic?.paper
               const subtopicName = t.subtopic?.name
+
+              const unifiedItem: UnifiedTodoItem = {
+                id: `manual-${t.id}`,
+                itemType: 'manual',
+                title: topicName,
+                subtitle: subtopicName ? `${subjectName || ''} · ${subtopicName}` : subjectName,
+                badge: paperName || 'To-Do',
+                dueDate: t.due_date,
+                done: Boolean(t.done),
+                doneOn: t.done_on,
+                manualTodo: t,
+              }
 
               return (
                 <GlassCardInner
@@ -251,12 +347,10 @@ export function TodoCard({
                     t.done && 'opacity-65'
                   )}
                 >
-                  {/* Left: Checkbox & Topic Info */}
                   <div className="flex items-start gap-3 min-w-0 flex-1">
-                    {/* Done Toggle Button */}
                     <button
                       type="button"
-                      onClick={() => handleToggle(t)}
+                      onClick={() => toggleItem(unifiedItem)}
                       disabled={isOperating}
                       aria-label={t.done ? 'Mark as incomplete' : 'Mark as completed'}
                       className={cn(
@@ -266,10 +360,13 @@ export function TodoCard({
                           : 'border-slate-300 dark:border-slate-600 hover:border-emerald-500 text-transparent hover:text-emerald-500'
                       )}
                     >
-                      <Check className="size-3.5 stroke-[3]" />
+                      {isOperating ? (
+                        <Loader2 className="size-3 animate-spin text-slate-500" />
+                      ) : (
+                        <Check className="size-3.5 stroke-[3]" />
+                      )}
                     </button>
 
-                    {/* Topic and Subtopic details */}
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         {paperName && (
@@ -308,9 +405,7 @@ export function TodoCard({
                     </div>
                   </div>
 
-                  {/* Right: Date Badge & Delete Action */}
                   <div className="flex items-center gap-2 shrink-0">
-                    {/* Status / Date Badge */}
                     <span
                       className={cn(
                         'text-xs font-semibold px-2.5 py-1 rounded-full tabular-nums shrink-0',
@@ -332,7 +427,6 @@ export function TodoCard({
                         : t.due_date}
                     </span>
 
-                    {/* Delete action button */}
                     <button
                       type="button"
                       onClick={() => handleDelete(t.id)}
@@ -341,11 +435,7 @@ export function TodoCard({
                       className="size-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer disabled:opacity-50"
                       title="Delete to-do"
                     >
-                      {isOperating ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <Trash2 className="size-4" />
-                      )}
+                      <Trash2 className="size-4" />
                     </button>
                   </div>
                 </GlassCardInner>
@@ -357,7 +447,11 @@ export function TodoCard({
 
       {/* Add To-Do Popup Form */}
       {isPopupOpen && (
-        <TodoPopup isOpen={isPopupOpen} onClose={() => setIsPopupOpen(false)} />
+        <TodoPopup
+          isOpen={isPopupOpen}
+          onClose={() => setIsPopupOpen(false)}
+          initialMode="add"
+        />
       )}
     </>
   )

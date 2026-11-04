@@ -108,11 +108,29 @@ async function handleCronRequest(req: NextRequest) {
           .eq('test_date', today)
           .eq('completed', false)
 
-        const revsCount = topics?.length || 0
+        // Revisions due today from subtopics (safely query if next_due column exists)
+        let subtopicsDue: Array<{ id: string; name: string }> | null = null
+        try {
+          const { data } = await supabase
+            .from('subtopics')
+            .select('id, name, next_due, topic_id, topics!inner(paper, subject, topic, user_id, archived)')
+            .eq('topics.user_id', userId)
+            .eq('next_due', today)
+            .eq('done', true)
+            .eq('topics.archived', false)
+          subtopicsDue = data
+        } catch {
+          // Column next_due may not exist in subtopics table yet
+          subtopicsDue = null
+        }
+
+        const revsCount = (topics?.length || 0) + (subtopicsDue?.length || 0)
+        const primaryTaskName =
+          subtopicsDue?.[0]?.name || topics?.[0]?.topic || 'Daily Revision Targets'
 
         variables = {
           count: revsCount,
-          task_name: topics?.[0]?.topic || 'Daily Revision Targets',
+          task_name: primaryTaskName,
           sender_name: 'Study Squad',
         }
       }
