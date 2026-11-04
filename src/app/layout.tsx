@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
+import { Analytics } from '@vercel/analytics/next'
 import { ThemeProvider } from '@/context/theme-context'
 import { QueryProvider } from '@/providers/query-provider'
 import { NotificationProvider } from '@/components/features/notifications/notification-provider'
@@ -73,6 +74,7 @@ export default function RootLayout({
             </TourProvider>
           </ThemeProvider>
         </QueryProvider>
+        <Analytics />
       </body>
     </html>
   )
