@@ -50,7 +50,7 @@ export function RealtimeNotificationListener() {
     setActiveToast(notif)
     setIsClosing(false)
 
-    // Notify other components (e.g. bell badge)
+    // Notify other components (e.g. bell badge and notification page)
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('upsc-new-notification'))
     }
@@ -114,7 +114,42 @@ export function RealtimeNotificationListener() {
     }
   }, [userId, showToast])
 
-  // 3. 3-Hour Continuous Study Break Timer
+  // 4. Check Missed Notifications on Login / App Open
+  useEffect(() => {
+    if (!userId || typeof window === 'undefined') return
+
+    const checkMissedNotifications = async () => {
+      try {
+        const supabase = createClient()
+        // Query the latest unread notification
+        const { data, error } = await supabase
+          .from('notifications')
+          .select('*')
+          .eq('user_id', userId)
+          .eq('is_read', false)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+
+        if (error || !data) return
+
+        // Prevent repeatedly toasting the exact same notification in the same session
+        const lastToastedId = sessionStorage.getItem('upsc_last_toasted_missed_notif_id')
+        if (lastToastedId === data.id) return
+
+        sessionStorage.setItem('upsc_last_toasted_missed_notif_id', data.id)
+
+        // Show toast popup for the missed notification
+        showToast(data as ToastNotification)
+      } catch (err) {
+        console.warn('[RealtimeNotificationListener] Error fetching missed notifications on login:', err)
+      }
+    }
+
+    checkMissedNotifications()
+  }, [userId, showToast])
+
+  // 5. 3-Hour Continuous Study Break Timer
   useEffect(() => {
     if (typeof window === 'undefined') return
 

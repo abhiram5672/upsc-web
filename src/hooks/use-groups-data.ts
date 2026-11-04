@@ -9,6 +9,7 @@ import {
   createGroupRpc,
   joinGroupByCodeRpc,
   leaveGroupRpc,
+  deleteGroupRpc,
   groupLiveStatusRpc,
   groupLeaderboardRpc,
 } from '@/lib/rpc/groups'
@@ -169,9 +170,13 @@ export function useGroupsData() {
   // 1. Fetch user groups via my_groups RPC
   const groupsQuery = useQuery<StudyGroup[]>({
     queryKey: ['my_groups'],
+    staleTime: 60000,
+    gcTime: 5 * 60 * 1000,
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return DEMO_GROUPS
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+      if (!session?.user) return DEMO_GROUPS
 
       const { data, error } = await myGroupsRpc(supabase)
       if (error) throw error
@@ -220,6 +225,17 @@ export function useGroupsData() {
     },
   })
 
+  // 5. Delete group mutation
+  const deleteGroupMutation = useMutation<void, Error, { groupId: string }>({
+    mutationFn: async ({ groupId }) => {
+      const { error } = await deleteGroupRpc(supabase, { p_group_id: groupId })
+      if (error) throw error
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['my_groups'] })
+    },
+  })
+
   return {
     groups: groupsQuery.data || [],
     isLoading: groupsQuery.isLoading,
@@ -231,6 +247,8 @@ export function useGroupsData() {
     joinGroup: joinGroupMutation.mutateAsync,
     isJoining: joinGroupMutation.isPending,
     leaveGroup: leaveGroupMutation.mutateAsync,
+    deleteGroup: deleteGroupMutation.mutateAsync,
+    isDeleting: deleteGroupMutation.isPending,
   }
 }
 
@@ -244,31 +262,29 @@ export function useGroupDetail(groupId: string | null, range: 'daily' | 'weekly'
     queryKey: ['group_live_status', groupId],
     enabled: Boolean(groupId),
     refetchInterval: 15000,
+    staleTime: 15000,
+    gcTime: 5 * 60 * 1000,
     queryFn: async () => {
       if (!groupId) return []
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user || groupId.startsWith('grp-')) {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+      if (!session?.user || groupId.startsWith('grp-')) {
         return DEMO_MEMBERS
       }
 
       const { data, error } = await groupLiveStatusRpc(supabase, { p_group_id: groupId })
-      if (error) {
-        const errorText = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`.toLowerCase()
-        if (errorText.includes('avatar_id') || errorText.includes('is_paused')) {
-          throw new Error(
-            'Database update required: group_live_status is missing avatar_id or is_paused columns'
-          )
-        }
-        throw error
-      }
-      return (data || []).map((m: Record<string, unknown>) => ({
+      if (error) throw error
+      if (!data || !Array.isArray(data)) return []
+
+      return data.map((m: Record<string, unknown>) => ({
         user_id: String(m.user_id),
         display_name: String(m.display_name || 'Aspirant'),
         avatar_id: m.avatar_id != null ? Number(m.avatar_id) : null,
         is_studying: Boolean(m.is_studying),
         is_paused: Boolean(m.is_paused),
-        activity: m.activity ? String(m.activity) : null,
-        subject: m.subject ? String(m.subject) : null,
+        activity: null,
+        subject: null,
         started_at: m.started_at ? String(m.started_at) : null,
       }))
     },
@@ -278,10 +294,14 @@ export function useGroupDetail(groupId: string | null, range: 'daily' | 'weekly'
   const dailyQuery = useQuery<LeaderboardEntry[]>({
     queryKey: ['group_leaderboard', groupId, 'daily', ranges.daily.start],
     enabled: Boolean(groupId),
+    staleTime: 60000,
+    gcTime: 5 * 60 * 1000,
     queryFn: async () => {
       if (!groupId) return []
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user || groupId.startsWith('grp-')) {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+      if (!session?.user || groupId.startsWith('grp-')) {
         return DEMO_LEADERBOARDS.daily
       }
 
@@ -291,7 +311,9 @@ export function useGroupDetail(groupId: string | null, range: 'daily' | 'weekly'
         p_end: ranges.daily.end,
       })
       if (error) throw error
-      return (data || []).map((m: Record<string, unknown>) => ({
+      if (!data || !Array.isArray(data)) return []
+
+      return data.map((m: Record<string, unknown>) => ({
         user_id: String(m.user_id),
         display_name: String(m.display_name || 'Aspirant'),
         avatar_id: m.avatar_id != null ? Number(m.avatar_id) : null,
@@ -305,10 +327,14 @@ export function useGroupDetail(groupId: string | null, range: 'daily' | 'weekly'
   const leaderboardQuery = useQuery<LeaderboardEntry[]>({
     queryKey: ['group_leaderboard', groupId, range, activeRange.start, activeRange.end],
     enabled: Boolean(groupId),
+    staleTime: 60000,
+    gcTime: 5 * 60 * 1000,
     queryFn: async () => {
       if (!groupId) return []
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user || groupId.startsWith('grp-')) {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+      if (!session?.user || groupId.startsWith('grp-')) {
         return DEMO_LEADERBOARDS[range]
       }
 
@@ -318,7 +344,9 @@ export function useGroupDetail(groupId: string | null, range: 'daily' | 'weekly'
         p_end: activeRange.end,
       })
       if (error) throw error
-      return (data || []).map((m: Record<string, unknown>) => ({
+      if (!data || !Array.isArray(data)) return []
+
+      return data.map((m: Record<string, unknown>) => ({
         user_id: String(m.user_id),
         display_name: String(m.display_name || 'Aspirant'),
         avatar_id: m.avatar_id != null ? Number(m.avatar_id) : null,

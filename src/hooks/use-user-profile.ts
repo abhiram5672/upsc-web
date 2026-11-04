@@ -1,5 +1,6 @@
 'use client'
 
+import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { fetchUserProfile, updateUserProfile } from '@/lib/rpc/profile'
@@ -56,47 +57,163 @@ export function saveCachedProfile(profile: CachedProfile): void {
 export function useUserProfile() {
   const supabase = createClient()
   const queryClient = useQueryClient()
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+
+    // Check initial session immediately to populate email/user if missing
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
+        const u = session.user
+        const cached = getCachedProfile()
+        const metaName =
+          (u.user_metadata?.display_name as string) ||
+          (u.user_metadata?.name as string) ||
+          ''
+        const email = u.email || (u.user_metadata?.email as string) || cached.email || null
+        const phone = u.phone || cached.phone || null
+        if (!cached.email && email) {
+          const updated: CachedProfile = {
+            ...cached,
+            id: u.id,
+            displayName:
+              cached.displayName && cached.displayName !== 'Aspirant'
+                ? cached.displayName
+                : metaName || email.split('@')[0] || 'Aspirant',
+            avatarId: cached.avatarId || (u.user_metadata?.avatar_id as number) || 1,
+            email,
+            phone,
+          }
+          saveCachedProfile(updated)
+          queryClient.setQueryData(['user_profile'], updated)
+        }
+        queryClient.invalidateQueries({ queryKey: ['user_profile'] })
+      }
+    })
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) {
+        const u = session.user
+        const cached = getCachedProfile()
+        const metaName =
+          (u.user_metadata?.display_name as string) ||
+          (u.user_metadata?.name as string) ||
+          ''
+        const email = u.email || (u.user_metadata?.email as string) || cached.email || null
+        const phone = u.phone || cached.phone || null
+        const updated: CachedProfile = {
+          ...cached,
+          id: u.id,
+          displayName:
+            cached.displayName && cached.displayName !== 'Aspirant'
+              ? cached.displayName
+              : metaName || email?.split('@')[0] || 'Aspirant',
+          avatarId: cached.avatarId || (u.user_metadata?.avatar_id as number) || 1,
+          email,
+          phone,
+        }
+        saveCachedProfile(updated)
+        queryClient.setQueryData(['user_profile'], updated)
+        queryClient.invalidateQueries({ queryKey: ['user_profile'] })
+      } else if (event === 'SIGNED_OUT') {
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.removeItem(PROFILE_CACHE_KEY)
+          } catch {}
+        }
+        queryClient.setQueryData(['user_profile'], DEFAULT_PROFILE)
+      }
+    })
+
+    return () => {
+      subscription.unsubscribe()
+    }
+  }, [supabase, queryClient])
 
   const query = useQuery<CachedProfile>({
     queryKey: ['user_profile'],
     queryFn: async (): Promise<CachedProfile> => {
       const cached = getCachedProfile()
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      let user = (await supabase.auth.getUser()).data.user
+      if (!user) {
+        const { data: sessionData } = await supabase.auth.getSession()
+        user = sessionData?.session?.user ?? null
+      }
 
       if (!user) {
         return cached
       }
 
-      const { data, error } = await fetchUserProfile(supabase, user.id)
-      if (error || !data) {
-        const fallback: CachedProfile = {
-          ...cached,
-          id: user.id,
-          email: user.email || user.phone || cached.email,
+      const metaName =
+        (user.user_metadata?.display_name as string) ||
+        (user.user_metadata?.name as string) ||
+        ''
+      const metaAvatar = user.user_metadata?.avatar_id as number | undefined
+
+      const { data } = await fetchUserProfile(supabase, user.id)
+
+      const resolvedEmail =
+        user.email ||
+        (user.user_metadata?.email as string) ||
+        data?.email ||
+        cached.email ||
+        null
+
+      let resolvedName =
+        data?.display_name?.trim() ||
+        metaName.trim() ||
+        (cached.displayName !== 'Aspirant' ? cached.displayName : '') ||
+        resolvedEmail?.split('@')[0] ||
+        'Aspirant'
+
+      if (resolvedName === 'Aspirant' && metaName.trim()) {
+        resolvedName = metaName.trim()
+      }
+
+      const resolvedAvatar =
+        data?.avatar_id && data.avatar_id >= 1 && data.avatar_id <= 6
+          ? data.avatar_id
+          : metaAvatar && metaAvatar >= 1 && metaAvatar <= 6
+            ? metaAvatar
+            : cached.avatarId || 1
+
+      // Ensure DB profile row has the name and email
+      if (!data || !data.display_name || data.display_name === 'Aspirant' || (resolvedEmail && !data.email)) {
+        try {
+          await supabase
+            .from('profiles')
+            .upsert(
+              {
+                id: user.id,
+                display_name: resolvedName,
+                avatar_id: resolvedAvatar,
+                email: resolvedEmail,
+                phone: user.phone || data?.phone || null,
+              },
+              { onConflict: 'id' }
+            )
+        } catch {
+          // Ignore upsert error on read
         }
-        saveCachedProfile(fallback)
-        return fallback
       }
 
       const fresh: CachedProfile = {
-        id: data.id,
-        displayName: data.display_name?.trim() || user.email?.split('@')[0] || 'Aspirant',
-        avatarId:
-          data.avatar_id && data.avatar_id >= 1 && data.avatar_id <= 6
-            ? data.avatar_id
-            : 1,
-        email: data.email || user.email || null,
-        phone: data.phone || user.phone || null,
+        id: user.id,
+        displayName: resolvedName,
+        avatarId: resolvedAvatar,
+        email: resolvedEmail,
+        phone: user.phone || data?.phone || cached.phone || null,
       }
 
       saveCachedProfile(fresh)
       return fresh
     },
-    initialData: getCachedProfile,
-    staleTime: 10 * 60 * 1000, // 10 minutes stale time
-    gcTime: 60 * 60 * 1000,    // 1 hour cache time
+    placeholderData: () => getCachedProfile(),
+    staleTime: 60 * 1000,
+    gcTime: 60 * 60 * 1000,
   })
 
   const updateProfileMutation = useMutation<
@@ -142,7 +259,10 @@ export function useUserProfile() {
     },
   })
 
-  const profile = query.data || getCachedProfile()
+  // Guarantee SSR & hydration consistency: return DEFAULT_PROFILE until client mounts
+  const profile = mounted
+    ? (query.data || getCachedProfile())
+    : DEFAULT_PROFILE
 
   return {
     profile,

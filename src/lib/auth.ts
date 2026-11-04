@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/client'
 import { translateError } from '@/lib/errors/translate-error'
+import { saveCachedProfile } from '@/hooks/use-user-profile'
 
 export function looksLikeEmail(value: string): boolean {
   return value.includes('@')
@@ -32,13 +33,42 @@ export async function signIn({
       password,
     })
     if (error) throw error
+    if (typeof window !== 'undefined' && data?.user) {
+      try {
+        const metaName =
+          (data.user.user_metadata?.display_name as string) ||
+          (data.user.user_metadata?.name as string)
+        saveCachedProfile({
+          id: data.user.id,
+          displayName: metaName || trimmed.split('@')[0] || 'Aspirant',
+          avatarId: (data.user.user_metadata?.avatar_id as number) || 1,
+          email: data.user.email || trimmed,
+          phone: data.user.phone || null,
+        })
+      } catch {}
+    }
     return data
   } else {
+    const phone = normalizePhone(trimmed)
     const { data, error } = await supabase.auth.signInWithPassword({
-      phone: normalizePhone(trimmed),
+      phone,
       password,
     })
     if (error) throw error
+    if (typeof window !== 'undefined' && data?.user) {
+      try {
+        const metaName =
+          (data.user.user_metadata?.display_name as string) ||
+          (data.user.user_metadata?.name as string)
+        saveCachedProfile({
+          id: data.user.id,
+          displayName: metaName || 'Aspirant',
+          avatarId: (data.user.user_metadata?.avatar_id as number) || 1,
+          email: data.user.email || null,
+          phone: data.user.phone || phone,
+        })
+      } catch {}
+    }
     return data
   }
 }
@@ -69,10 +99,41 @@ export async function signUp({
       },
     })
     if (error) throw error
+
+    if (data?.user) {
+      if (typeof window !== 'undefined') {
+        try {
+          saveCachedProfile({
+            id: data.user.id,
+            displayName: nameToUse,
+            avatarId: 1,
+            email: data.user.email || trimmed,
+            phone: data.user.phone || null,
+          })
+        } catch {}
+      }
+      try {
+        await supabase
+          .from('profiles')
+          .upsert(
+            {
+              id: data.user.id,
+              display_name: nameToUse,
+              avatar_id: 1,
+              email: trimmed,
+            },
+            { onConflict: 'id' }
+          )
+      } catch {
+        // Ignore upsert error on signup
+      }
+    }
+
     return data
   } else {
+    const phone = normalizePhone(trimmed)
     const { data, error } = await supabase.auth.signUp({
-      phone: normalizePhone(trimmed),
+      phone,
       password,
       options: {
         data: {
@@ -81,12 +142,47 @@ export async function signUp({
       },
     })
     if (error) throw error
+
+    if (data?.user) {
+      if (typeof window !== 'undefined') {
+        try {
+          saveCachedProfile({
+            id: data.user.id,
+            displayName: nameToUse,
+            avatarId: 1,
+            email: data.user.email || null,
+            phone: data.user.phone || phone,
+          })
+        } catch {}
+      }
+      try {
+        await supabase
+          .from('profiles')
+          .upsert(
+            {
+              id: data.user.id,
+              display_name: nameToUse,
+              avatar_id: 1,
+              phone,
+            },
+            { onConflict: 'id' }
+          )
+      } catch {
+        // Ignore upsert error on signup
+      }
+    }
+
     return data
   }
 }
 
 export async function signOut() {
   const supabase = createClient()
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.removeItem('upsc_user_profile_cache')
+    } catch {}
+  }
   const { error } = await supabase.auth.signOut()
   if (error) throw error
 }

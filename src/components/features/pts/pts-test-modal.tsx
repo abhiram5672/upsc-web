@@ -2,10 +2,12 @@
 
 import React, { useState, useEffect } from 'react'
 import { X, Calendar, Clock, Award, FileText, Layers, AlertCircle } from 'lucide-react'
-import { type PtsCard, PTS_TEST_TYPES } from '@/lib/pts'
+import { type PtsCard } from '@/lib/pts'
 import { usePtsMutations } from '@/hooks/use-pts-data'
 import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
 import { ErrorMessage } from '@/components/shared/error-message'
+import { DatePicker } from '@/components/ui/date-picker'
+import { TimePicker } from '@/components/ui/time-picker'
 
 interface PtsTestModalProps {
   isOpen: boolean
@@ -178,24 +180,6 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
             />
           </div>
 
-          {/* Type Dropdown */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 mb-1.5">
-              Exam Type
-            </label>
-            <select
-              value={type}
-              onChange={(e) => setType(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-sm font-normal bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              {PTS_TEST_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
           {/* Covers (for ART / Revision tests) */}
           {isArt && (
             <div>
@@ -217,11 +201,9 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
             <label className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 mb-1.5">
               Exam Date
             </label>
-            <input
-              type="date"
+            <DatePicker
               value={testDate}
-              onChange={(e) => setTestDate(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-sm font-normal bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              onChange={(val) => setTestDate(val)}
             />
           </div>
 
@@ -231,22 +213,18 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
               <label className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 mb-1.5">
                 Start Time
               </label>
-              <input
-                type="time"
+              <TimePicker
                 value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm font-normal bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                onChange={(val) => setStartTime(val)}
               />
             </div>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 mb-1.5">
                 End Time
               </label>
-              <input
-                type="time"
+              <TimePicker
                 value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm font-normal bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                onChange={(val) => setEndTime(val)}
               />
             </div>
           </div>

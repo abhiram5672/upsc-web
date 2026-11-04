@@ -205,9 +205,9 @@ export function translateError(error: unknown, context?: string): TranslatedErro
 
   if (lowerMsg.includes('email not confirmed')) {
     return {
-      title: 'Please confirm your email',
-      message: 'Open the confirmation email we sent, then sign in again.',
-      action: 'Open the confirmation email we sent, then sign in again.',
+      title: 'Account not confirmed in database',
+      message: 'This user was registered before email confirmation was turned off.',
+      action: 'In Supabase: go to Authentication > Users > click "..." next to the user > "Confirm User".',
     }
   }
 
@@ -255,10 +255,16 @@ export function translateError(error: unknown, context?: string): TranslatedErro
     lowerMsg.includes('for security purposes') ||
     lowerMsg.includes('over_email_send_rate_limit')
   ) {
+    const match = rawMsg.match(/after (\d+) seconds?/i)
+    const seconds = match ? match[1] : null
     return {
-      title: 'Too many attempts',
-      message: 'Wait a few minutes and try again.',
-      action: 'Wait a few minutes and try again.',
+      title: 'Rate limit reached',
+      message: seconds
+        ? `For security purposes, please wait ${seconds} seconds before trying again.`
+        : 'Too many attempts. Please wait a moment before trying again.',
+      action: seconds
+        ? `Wait ${seconds}s and try again.`
+        : 'Wait a moment and try again.',
     }
   }
 

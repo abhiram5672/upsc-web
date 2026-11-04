@@ -19,13 +19,15 @@ import {
   X,
   Award,
   Pin,
+  Bell,
 } from 'lucide-react'
 import { useAppTheme } from '@/context/theme-context'
 import { signOut } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { useUserProfile } from '@/hooks/use-user-profile'
-import { NotificationBellDropdown } from '@/components/notifications/NotificationBellDropdown'
 import { RealtimeNotificationListener } from '@/components/notifications/RealtimeNotificationListener'
+import { PushSubscriptionManager } from '@/components/notifications/PushSubscriptionManager'
+import { useUserNotifications } from '@/hooks/use-user-notifications'
 
 export interface NavItem {
   id: string
@@ -43,6 +45,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'classes', label: 'Classes', href: '/classes', icon: GraduationCap },
   { id: 'ncert', label: 'NCERT', href: '/ncert', icon: Library },
   { id: 'groups', label: 'Groups', href: '/groups', icon: Users },
+  { id: 'notifications', label: 'Notifications', href: '/notifications', icon: Bell },
   { id: 'analytics', label: 'Analytics', href: '/analytics', icon: BarChart3 },
   { id: 'settings', label: 'Settings', href: '/settings', icon: Settings },
 ]
@@ -60,6 +63,7 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
   const [signingOut, setSigningOut] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
   const [isPinned, setIsPinned] = useState(false)
+  const { unreadCount: unreadNotifCount } = useUserNotifications()
   const { profile } = useUserProfile()
 
   useEffect(() => {
@@ -95,6 +99,8 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
     <div className="min-h-screen bg-[#E6ECF5] dark:bg-[#0B1220] text-slate-900 dark:text-slate-100 transition-colors duration-300">
       {/* Realtime Notification Listener & 3-hour study break timer */}
       <RealtimeNotificationListener />
+      {/* Background Web Push Subscription Prompt & Manager */}
+      <PushSubscriptionManager />
 
       {/* ========================================================= */}
       {/* 1. LEFT SIDEBAR (Wide screens: 1024px and up)            */}
@@ -124,6 +130,7 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
           >
             {profile.avatarId ? (
               <img
+                suppressHydrationWarning
                 src={`/avatars/avatar-${profile.avatarId}.png`}
                 alt={profile.displayName}
                 width={48}
@@ -132,6 +139,7 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
               />
             ) : (
               <div
+                suppressHydrationWarning
                 className="size-12 shrink-0 rounded-full flex items-center justify-center font-bold text-lg text-white shadow-sm transition-transform group-hover:scale-105"
                 style={{ backgroundColor: currentAccentColor }}
               >
@@ -144,15 +152,17 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
                 isExpanded ? 'opacity-100 max-w-[150px]' : 'opacity-0 max-w-0'
               )}
             >
-              <span className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate block">
+              <span
+                suppressHydrationWarning
+                className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate block"
+              >
                 {profile.displayName}
               </span>
             </div>
           </Link>
 
-          {/* Notification Bell & Pin Toggle */}
+          {/* Pin Toggle */}
           <div className="flex items-center gap-1 shrink-0">
-            {isExpanded && <NotificationBellDropdown />}
             {isExpanded && (
               <button
                 type="button"
@@ -183,20 +193,42 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
                 href={item.href}
                 title={item.label}
                 className={cn(
-                  'flex items-center gap-3.5 px-3 py-2.5 rounded-2xl text-sm font-semibold transition-all duration-200 overflow-hidden',
+                  'flex items-center gap-3.5 px-3 py-2.5 rounded-2xl text-sm font-semibold transition-all duration-200 overflow-hidden relative',
                   active
                     ? 'shadow-sm font-bold bg-[var(--app-accent)] text-[var(--app-accent-foreground)]'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5'
                 )}
               >
-                <Icon className="size-5 shrink-0" />
+                <div className="relative shrink-0 flex items-center justify-center">
+                  <Icon className="size-5 shrink-0" />
+                  {item.id === 'notifications' && unreadNotifCount > 0 && (
+                    <span
+                      className="absolute -top-1 -right-1 size-2 rounded-full animate-pulse shadow-xs"
+                      style={{
+                        backgroundColor: active ? '#ffffff' : currentAccentColor,
+                      }}
+                    />
+                  )}
+                </div>
                 <span
                   className={cn(
-                    'overflow-hidden whitespace-nowrap transition-all duration-300',
+                    'overflow-hidden whitespace-nowrap transition-all duration-300 flex items-center justify-between flex-1 min-w-0',
                     isExpanded ? 'opacity-100 max-w-[160px]' : 'opacity-0 max-w-0'
                   )}
                 >
-                  {item.label}
+                  <span className="truncate">{item.label}</span>
+                  {item.id === 'notifications' && unreadNotifCount > 0 && isExpanded && (
+                    <span
+                      className={cn(
+                        'text-[10px] font-bold px-1.5 py-0.2 rounded-full shrink-0 ml-1.5',
+                        active
+                          ? 'bg-white/20 text-white'
+                          : 'bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-300'
+                      )}
+                    >
+                      {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
+                    </span>
+                  )}
                 </span>
               </Link>
             )
@@ -261,7 +293,6 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
         </div>
 
         <div className="flex items-center gap-2">
-          <NotificationBellDropdown />
           <Link
             href="/profile"
             title="View Profile"
@@ -269,6 +300,7 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
           >
             {profile.avatarId ? (
               <img
+                suppressHydrationWarning
                 src={`/avatars/avatar-${profile.avatarId}.png`}
                 alt={profile.displayName}
                 width={32}
@@ -277,6 +309,7 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
               />
             ) : (
               <div
+                suppressHydrationWarning
                 className="size-8 rounded-full flex items-center justify-center font-bold text-xs text-white shadow-xs"
                 style={{ backgroundColor: currentAccentColor }}
               >
@@ -315,6 +348,7 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
               >
                 {profile.avatarId ? (
                   <img
+                    suppressHydrationWarning
                     src={`/avatars/avatar-${profile.avatarId}.png`}
                     alt={profile.displayName}
                     width={44}
@@ -323,6 +357,7 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
                   />
                 ) : (
                   <div
+                    suppressHydrationWarning
                     className="size-11 shrink-0 rounded-full flex items-center justify-center font-bold text-base text-white shadow-sm transition-transform group-hover:scale-105"
                     style={{ backgroundColor: currentAccentColor }}
                   >
@@ -330,7 +365,10 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <span className="font-bold text-base text-slate-900 dark:text-white truncate block">
+                  <span
+                    suppressHydrationWarning
+                    className="font-bold text-base text-slate-900 dark:text-white truncate block"
+                  >
                     {profile.displayName}
                   </span>
                   <span className="text-xs text-slate-500 dark:text-slate-400 block">

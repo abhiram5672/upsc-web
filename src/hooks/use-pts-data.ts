@@ -32,6 +32,8 @@ import {
   computePtsRevisionsDueList,
   formatDueShort,
 } from '@/lib/pts'
+import { importPtsSchedule } from '@/lib/pts/import-exams'
+import type { PtsUploadItem } from '@/lib/pts/upload-schema'
 
 const LOCAL_STORAGE_KEY = 'upsc_pts_cards_v1'
 const SEEDED_KEY = 'upsc_pts_seeded_v1'
@@ -1062,6 +1064,13 @@ export function usePtsMutations() {
     onSuccess: invalidate,
   })
 
+  const importScheduleMutation = useMutation({
+    mutationFn: async (items: PtsUploadItem[]) => {
+      return importPtsSchedule(items, supabase)
+    },
+    onSuccess: invalidate,
+  })
+
   return {
     upsertTest: upsertTestMutation.mutateAsync,
     deleteTest: deleteTestMutation.mutateAsync,
@@ -1072,5 +1081,7 @@ export function usePtsMutations() {
     setTopicDone: setTopicDoneMutation.mutateAsync,
     completeRevision: completeRevisionMutation.mutateAsync,
     undoRevision: undoRevisionMutation.mutateAsync,
+    importSchedule: importScheduleMutation.mutateAsync,
+    isImportingSchedule: importScheduleMutation.isPending,
   }
 }

@@ -20,6 +20,7 @@ import { createTodo } from '@/lib/rpc/todos'
 import { ErrorMessage } from '@/components/shared/error-message'
 import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
 import { CustomSelect, type SelectOption } from '@/components/ui/custom-select'
+import { DatePicker } from '@/components/ui/date-picker'
 
 interface TodoPopupProps {
   isOpen: boolean
@@ -332,14 +333,10 @@ export function TodoPopup({ isOpen, onClose, initialDate }: TodoPopupProps) {
                 Set to Today
               </button>
             </div>
-            <input
+            <DatePicker
               id="todo-due-date"
-              type="date"
-              required
               value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2"
-              style={{ accentColor: currentAccentColor }}
+              onChange={(val) => setDueDate(val)}
             />
           </div>
 

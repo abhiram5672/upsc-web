@@ -33,6 +33,16 @@ function formatSeconds(totalSeconds: number): string {
   return `${hh}:${mm}:${ss}`
 }
 
+function formatSecondsDetailed(totalSeconds: number): string {
+  if (totalSeconds <= 0) return '0s'
+  const h = Math.floor(totalSeconds / 3600)
+  const m = Math.floor((totalSeconds % 3600) / 60)
+  const s = totalSeconds % 60
+  if (h > 0) return `${h}h ${m}m ${s}s`
+  if (m > 0) return `${m}m ${s}s`
+  return `${s}s`
+}
+
 function formatMinutes(mins: number): string {
   const h = Math.floor(mins / 60)
   const m = mins % 60
@@ -72,6 +82,7 @@ interface ActivityCardProps {
   desc: string
   icon: React.ReactNode
   loggedMinutes: number
+  loggedSeconds?: number
   targetHours: number
   onStart: (activity: 'ca' | 'aw' | 'rev') => void
   isStarting: boolean
@@ -86,6 +97,7 @@ function ActivityCard({
   desc,
   icon,
   loggedMinutes,
+  loggedSeconds = 0,
   targetHours,
   onStart,
   isStarting,
@@ -98,7 +110,7 @@ function ActivityCard({
   const progressPercent =
     targetHours > 0 ? Math.min(100, Math.round((loggedHours / targetHours) * 100)) : 0
 
-  const loggedTimeStr = formatHoursToXhYm(loggedHours)
+  const loggedTimeStr = loggedSeconds > 0 ? formatSecondsDetailed(loggedSeconds) : formatHoursToXhYm(loggedHours)
   const targetTimeStr = formatHoursToXhYm(targetHours)
 
   return (
@@ -183,6 +195,8 @@ export function FocusView() {
     sessions,
     todayMinutesByActivity,
     totalMinutesToday,
+    todaySecondsByActivity,
+    totalSecondsToday,
     startTimer,
     isStarting,
     stopTimer,
@@ -252,7 +266,7 @@ export function FocusView() {
                 color: currentAccentColor,
               }}
             >
-              {formatMinutes(totalMinutesToday)} Logged Today
+              {formatSecondsDetailed(totalSecondsToday)} Logged Today
             </span>
           </div>
           <h1 className="text-[28px] sm:text-[32px] font-bold tracking-[-0.02em] text-slate-900 dark:text-white leading-tight">
@@ -342,6 +356,7 @@ export function FocusView() {
                 desc={ACTIVITIES.ca.desc}
                 icon={<BookOpen className="size-5" />}
                 loggedMinutes={todayMinutesByActivity.ca}
+                loggedSeconds={todaySecondsByActivity.ca}
                 targetHours={allocation.ca}
                 onStart={handleStart}
                 isStarting={isStarting}
@@ -357,6 +372,7 @@ export function FocusView() {
                 desc={ACTIVITIES.aw.desc}
                 icon={<PenTool className="size-5" />}
                 loggedMinutes={todayMinutesByActivity.aw}
+                loggedSeconds={todaySecondsByActivity.aw}
                 targetHours={allocation.aw}
                 onStart={handleStart}
                 isStarting={isStarting}
@@ -372,6 +388,7 @@ export function FocusView() {
                 desc={ACTIVITIES.rev.desc}
                 icon={<RotateCcw className="size-5" />}
                 loggedMinutes={todayMinutesByActivity.rev}
+                loggedSeconds={todaySecondsByActivity.rev}
                 targetHours={allocation.rev}
                 onStart={handleStart}
                 isStarting={isStarting}
@@ -438,7 +455,7 @@ export function FocusView() {
                         color: currentAccentColor,
                       }}
                     >
-                      {formatMinutes(s.durationMinutes)}
+                      {formatSecondsDetailed(s.durationSeconds)}
                     </span>
 
                     <button

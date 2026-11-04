@@ -47,21 +47,59 @@ export function ProfileView() {
   const [displayName, setDisplayName] = useState(profile.displayName || '')
   const [selectedAvatar, setSelectedAvatar] = useState(profile.avatarId || 1)
   const [userEmail, setUserEmail] = useState<string | null>(profile.email || null)
+  const [isDirty, setIsDirty] = useState(false)
   const [error, setError] = useState<TranslatedError | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
 
+  // Fetch authenticated user email immediately on mount
+  useEffect(() => {
+    const supabase = createClient()
+
+    // 1. Check getSession immediately (fast local cache)
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      const email = session?.user?.email || (session?.user?.user_metadata?.email as string)
+      if (email) {
+        setUserEmail(email)
+      }
+    })
+
+    // 2. Also check getUser (server verified)
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      const email = user?.email || (user?.user_metadata?.email as string)
+      if (email) {
+        setUserEmail(email)
+      }
+    })
+
+    // 3. Listen to auth state changes
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      const email = session?.user?.email || (session?.user?.user_metadata?.email as string)
+      if (email) {
+        setUserEmail(email)
+      }
+    })
+
+    return () => {
+      subscription.unsubscribe()
+    }
+  }, [])
+
   // Keep state synced when profile is refreshed from cache/network
   useEffect(() => {
-    if (profile.displayName) {
-      setDisplayName((prev) => (prev ? prev : profile.displayName))
-    }
-    if (profile.avatarId) {
-      setSelectedAvatar((prev) => (prev ? prev : profile.avatarId || 1))
+    if (!isDirty) {
+      if (profile.displayName) {
+        setDisplayName(profile.displayName)
+      }
+      if (profile.avatarId) {
+        setSelectedAvatar(profile.avatarId)
+      }
     }
     if (profile.email) {
       setUserEmail(profile.email)
     }
-  }, [profile.displayName, profile.avatarId, profile.email])
+  }, [profile.displayName, profile.avatarId, profile.email, isDirty])
 
   // Change password states
   const [newPassword, setNewPassword] = useState('')
@@ -94,6 +132,7 @@ export function ProfileView() {
         avatarId: selectedAvatar,
       })
 
+      setIsDirty(false)
       setSuccess('Profile updated successfully.')
       setTimeout(() => setSuccess(null), 3000)
     } catch (err) {
@@ -197,7 +236,7 @@ export function ProfileView() {
                     </h3>
                   </div>
                   <p className="text-sm text-slate-500 dark:text-slate-400">
-                    {userEmail || 'Civil Services Aspirant'}
+                    {userEmail || profile.email || profile.phone || 'Civil Services Aspirant'}
                   </p>
                   <p className="text-xs text-slate-400 pt-1">
                     Avatar #{selectedAvatar} selected
@@ -224,7 +263,10 @@ export function ProfileView() {
                       <button
                         key={id}
                         type="button"
-                        onClick={() => setSelectedAvatar(id)}
+                        onClick={() => {
+                          setSelectedAvatar(id)
+                          setIsDirty(true)
+                        }}
                         className="group flex flex-col items-center justify-center p-2 rounded-2xl transition-all cursor-pointer hover:bg-black/5 dark:hover:bg-white/5"
                         style={
                           isSelected
@@ -268,6 +310,7 @@ export function ProfileView() {
                   value={displayName}
                   onChange={(e) => {
                     setDisplayName(e.target.value)
+                    setIsDirty(true)
                     if (error) setError(null)
                   }}
                   placeholder="Your display name"

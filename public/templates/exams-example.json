@@ -1,0 +1,42 @@
+[
+  {
+    "test_no": "PTS 01",
+    "title": "Indian Polity & Constitution (Basics & Fundamental Rights)",
+    "type": "PTS test",
+    "test_date": "2026-11-15",
+    "notes": "Covers NCERT Class 11 and Laxmikanth Chapters 1-12",
+    "covers": [],
+    "topics": [
+      "Historical Background and Constituent Assembly",
+      "Preamble and Salient Features of the Constitution",
+      "Fundamental Rights, Directive Principles and Fundamental Duties",
+      "Amendment of Constitution & Basic Structure Doctrine"
+    ]
+  },
+  {
+    "test_no": "PTS 02",
+    "title": "Modern Indian History & Freedom Struggle",
+    "type": "PTS test",
+    "test_date": "2026-11-22",
+    "notes": "Covers Spectrum Modern History 1857-1947",
+    "covers": [],
+    "topics": [
+      "Revolt of 1857 and Tribal/Peasant Uprisings",
+      "Socio-Religious Reform Movements",
+      "Early Phase of Congress and Swadeshi Movement",
+      "Gandhian Movements & Freedom Struggle up to 1947"
+    ]
+  },
+  {
+    "test_no": "ART 01",
+    "title": "Revision Test 01 (Polity + Modern History)",
+    "type": "Revision (ART)",
+    "test_date": "2026-11-29",
+    "notes": "Comprehensive revision test for PTS 01 and PTS 02",
+    "covers": ["PTS 01", "PTS 02"],
+    "topics": [
+      "Comprehensive Polity Revision",
+      "Modern Indian History Revision"
+    ]
+  }
+]

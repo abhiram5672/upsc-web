@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useRef, useMemo } from 'react'
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import confetti from 'canvas-confetti'
@@ -14,20 +14,49 @@ import {
   Crown,
   AlertTriangle,
   Loader2,
+  Trash2,
+  X,
+  Bell,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { useAppTheme } from '@/context/theme-context'
+import { useUserProfile } from '@/hooks/use-user-profile'
 import { useGroupsData, useGroupDetail, type LiveMemberStatus } from '@/hooks/use-groups-data'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
 import { translateError } from '@/lib/errors/translate-error'
 import { ErrorMessage } from '@/components/shared/error-message'
 import { MemberAvatar } from './member-avatar'
+import { DeleteGroupModal } from './delete-group-modal'
+import { createClient } from '@/lib/supabase/client'
+import { sendWakeUpPoke } from '@/app/actions/notificationActions'
+import { cn } from '@/lib/utils'
 
 function formatXhYm(totalSeconds: number): string {
   if (totalSeconds <= 0) return '0m'
   const hours = Math.floor(totalSeconds / 3600)
   const minutes = Math.floor((totalSeconds % 3600) / 60)
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`
+  }
+  return `0h ${minutes}m`
+}
+
+function formatTotalStudiedTime(totalSeconds: number, isStudying: boolean): string {
+  if (totalSeconds <= 0) {
+    return isStudying ? '0h 00m 00s' : '0m'
+  }
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+
+  if (isStudying) {
+    if (hours > 0) {
+      return `${hours}h ${minutes}m ${seconds < 10 ? '0' : ''}${seconds}s`
+    }
+    return `0h ${minutes}m ${seconds < 10 ? '0' : ''}${seconds}s`
+  }
+
   if (hours > 0) {
     return `${hours}h ${minutes}m`
   }
@@ -41,28 +70,17 @@ function getLiveSeconds(startedAt: string | null | undefined, now: number): numb
   return Math.max(0, Math.floor((now - start) / 1000))
 }
 
-function formatElapsed(seconds: number): string {
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  const s = seconds % 60
-
-  if (h > 0) {
-    return `${h}h ${m}m ${s < 10 ? '0' : ''}${s}s`
-  }
-  if (m > 0) {
-    return `${m}m ${s < 10 ? '0' : ''}${s}s`
-  }
-  return `${s}s`
-}
-
 export function GroupDetailView({ groupId }: { groupId: string }) {
   const router = useRouter()
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
-  const { groups, leaveGroup } = useGroupsData()
+  const { groups, leaveGroup, deleteGroup, isDeleting: isDeletingGroup } = useGroupsData()
   const [range, setRange] = useState<'daily' | 'weekly' | 'monthly'>('daily')
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false)
   const [isLeaving, setIsLeaving] = useState(false)
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const [memberFilter, setMemberFilter] = useState<'all' | 'online' | 'offline'>('all')
+  const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set())
 
   // Local ticking clock for live timer (ticks every second without refetching)
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -89,14 +107,119 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
     return leaderboard.find((e) => e.is_me)?.user_id || null
   }, [leaderboard])
 
-  // Sort members: Online first, then Paused, then Offline
+  const { profile } = useUserProfile()
+  const currentUserDisplayName = useMemo(() => {
+    return (
+      profile?.displayName ||
+      leaderboard.find((e) => e.is_me)?.display_name ||
+      'A squad member'
+    )
+  }, [profile?.displayName, leaderboard])
+
+  // Poke button pending state and toast notifications
+  const [pendingPokeUserIds, setPendingPokeUserIds] = useState<Set<string>>(new Set())
+  const [pokeToast, setPokeToast] = useState<{
+    type: 'success' | 'error'
+    message: string
+  } | null>(null)
+  const pokeToastTimerRef = useRef<NodeJS.Timeout | null>(null)
+
+  const showPokeToast = (type: 'success' | 'error', message: string) => {
+    if (pokeToastTimerRef.current) {
+      clearTimeout(pokeToastTimerRef.current)
+    }
+    setPokeToast({ type, message })
+    pokeToastTimerRef.current = setTimeout(() => {
+      setPokeToast(null)
+    }, 4000)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (pokeToastTimerRef.current) {
+        clearTimeout(pokeToastTimerRef.current)
+      }
+    }
+  }, [])
+
+  const handlePokeMember = async (targetUserId: string, targetName: string) => {
+    if (pendingPokeUserIds.has(targetUserId)) return
+
+    setPendingPokeUserIds((prev) => new Set([...prev, targetUserId]))
+    try {
+      const res = await sendWakeUpPoke(targetUserId, currentUserDisplayName)
+      if (res.success) {
+        showPokeToast('success', `Wake-up poke sent to ${targetName}!`)
+      } else {
+        showPokeToast('error', res.error || 'Failed to send wake-up poke.')
+      }
+    } catch (err: unknown) {
+      const error = err as Error
+      showPokeToast('error', error.message || 'Failed to send wake-up poke.')
+    } finally {
+      setPendingPokeUserIds((prev) => {
+        const next = new Set(prev)
+        next.delete(targetUserId)
+        return next
+      })
+    }
+  }
+
+  // Realtime Presence tracking for the group
+  useEffect(() => {
+    if (!groupId || groupId.startsWith('grp-')) return
+    const supabase = createClient()
+    let active = true
+    let channel: ReturnType<typeof supabase.channel> | null = null
+
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!active || !user) return
+
+      channel = supabase
+        .channel(`group-presence-${groupId}`, {
+          config: {
+            presence: { key: user.id },
+          },
+        })
+        .on('presence', { event: 'sync' }, () => {
+          if (!channel) return
+          const state = channel.presenceState()
+          setOnlineUserIds(new Set(Object.keys(state)))
+        })
+        .on('presence', { event: 'join' }, ({ key }) => {
+          setOnlineUserIds((prev) => new Set([...prev, key]))
+        })
+        .on('presence', { event: 'leave' }, ({ key }) => {
+          setOnlineUserIds((prev) => {
+            const next = new Set(prev)
+            next.delete(key)
+            return next
+          })
+        })
+        .subscribe(async (status) => {
+          if (status === 'SUBSCRIBED' && channel && user) {
+            await channel.track({ online_at: new Date().toISOString() })
+          }
+        })
+    })
+
+    return () => {
+      active = false
+      if (channel) {
+        supabase.removeChannel(channel)
+      }
+    }
+  }, [groupId])
+
+  // Sort members: Studying now first, then Online in app, then Paused, then Offline
   // Within each group, sort by today's total (completed + live elapsed), highest first
   const sortedMembers = useMemo(() => {
     return [...liveMembers].sort((a, b) => {
       const getGroupWeight = (m: LiveMemberStatus) => {
-        if (m.is_studying && !m.is_paused) return 1 // Online
-        if (m.is_paused) return 2 // Paused
-        return 3 // Offline
+        if (m.is_studying && !m.is_paused) return 1 // Studying now
+        if (onlineUserIds.has(m.user_id) || m.user_id === currentUserId) return 2 // Online
+        if (m.is_paused) return 3 // Paused
+        return 4 // Offline
       }
       const gA = getGroupWeight(a)
       const gB = getGroupWeight(b)
@@ -112,12 +235,40 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
 
       return a.display_name.localeCompare(b.display_name)
     })
-  }, [liveMembers, dailySecondsMap, nowMs])
+  }, [liveMembers, dailySecondsMap, nowMs, onlineUserIds, currentUserId])
 
   // Count online/studying members
   const onlineCount = useMemo(() => {
-    return liveMembers.filter((m) => m.is_studying && !m.is_paused).length
-  }, [liveMembers])
+    return liveMembers.filter(
+      (m) =>
+        (m.is_studying && !m.is_paused) ||
+        onlineUserIds.has(m.user_id) ||
+        m.user_id === currentUserId
+    ).length
+  }, [liveMembers, onlineUserIds, currentUserId])
+
+  const offlineCount = Math.max(0, sortedMembers.length - onlineCount)
+
+  // Filter members based on selected tab: all, online, offline
+  const filteredMembers = useMemo(() => {
+    if (memberFilter === 'online') {
+      return sortedMembers.filter(
+        (m) =>
+          (m.is_studying && !m.is_paused) ||
+          onlineUserIds.has(m.user_id) ||
+          m.user_id === currentUserId
+      )
+    }
+    if (memberFilter === 'offline') {
+      return sortedMembers.filter(
+        (m) =>
+          !m.is_studying &&
+          !onlineUserIds.has(m.user_id) &&
+          m.user_id !== currentUserId
+      )
+    }
+    return sortedMembers
+  }, [sortedMembers, memberFilter, onlineUserIds, currentUserId])
 
   // Display member count: from group metadata or live members length
   const memberCount = group?.member_count ?? liveMembers.length
@@ -136,62 +287,91 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
     return leaderboard.some((entry) => entry.total_seconds > 0)
   }, [leaderboard])
 
-  // Topper Celebration with canvas-confetti
+  const celebratedKeysRef = useRef<Set<string>>(new Set())
+
+  // Clear legacy localStorage lockout keys on mount so previous lockouts don't block celebration
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const toRemove: string[] = []
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i)
+          if (key && key.startsWith('topper-celebration-')) {
+            toRemove.push(key)
+          }
+        }
+        toRemove.forEach((k) => localStorage.removeItem(k))
+      }
+    } catch {
+      // Storage unavailable or blocked
+    }
+  }, [])
+
+  const fireCelebration = useCallback((targetEl?: HTMLElement | null) => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (prefersReducedMotion) return
+
+    let origin = { x: 0.5, y: 0.35 }
+    const el = targetEl || topRowRef.current
+    if (el) {
+      const rect = el.getBoundingClientRect()
+      if (rect.width > 0 && rect.height > 0) {
+        origin = {
+          x: Math.max(0.1, Math.min(0.9, (rect.left + rect.width / 2) / window.innerWidth)),
+          y: Math.max(0.1, Math.min(0.9, (rect.top + rect.height / 2) / window.innerHeight)),
+        }
+      }
+    }
+
+    // High zIndex ensures confetti renders cleanly above all glass cards, headers & overlays
+    confetti({
+      origin,
+      particleCount: 65,
+      spread: 80,
+      ticks: 250,
+      gravity: 1.1,
+      scalar: 1,
+      zIndex: 99999,
+      colors: ['#f59e0b', '#ec4899', '#3b82f6', '#10b981', '#8b5cf6'],
+    })
+
+    setTimeout(() => {
+      confetti({
+        origin: {
+          x: Math.max(0.1, Math.min(0.9, origin.x + (Math.random() - 0.5) * 0.15)),
+          y: Math.max(0.1, Math.min(0.9, origin.y)),
+        },
+        particleCount: 40,
+        spread: 95,
+        ticks: 200,
+        gravity: 1.2,
+        scalar: 0.9,
+        zIndex: 99999,
+        colors: ['#f59e0b', '#ec4899', '#3b82f6', '#10b981', '#8b5cf6'],
+      })
+    }, 180)
+  }, [])
+
+  // Topper Celebration with canvas-confetti on page load or tab switch
   useEffect(() => {
     if (isLoading || leaderboard.length === 0) return
 
     const topMember = leaderboard[0]
     if (!topMember || topMember.total_seconds <= 0) return
 
-    // Trigger celebration once per tab per day
-    const todayStr = getKolkataTodayString()
-    const storageKey = `topper-celebration-${groupId}-${range}-${todayStr}`
+    const celebrationKey = `${groupId}-${range}`
+    if (celebratedKeysRef.current.has(celebrationKey)) return
+    celebratedKeysRef.current.add(celebrationKey)
 
-    try {
-      const alreadyFired = localStorage.getItem(storageKey)
-      if (alreadyFired) return
+    const timeout = setTimeout(() => {
+      fireCelebration(topRowRef.current)
+    }, 300)
 
-      // Record in localStorage so it doesn't repeat on reload or revisit today
-      localStorage.setItem(storageKey, 'true')
-
-      // Check if user prefers reduced motion
-      const prefersReducedMotion =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-      if (prefersReducedMotion) return
-
-      // Fire confetti burst from top-rank row position
-      const timeout = setTimeout(() => {
-        if (topRowRef.current) {
-          const rect = topRowRef.current.getBoundingClientRect()
-          const x = (rect.left + rect.width / 2) / window.innerWidth
-          const y = (rect.top + rect.height / 2) / window.innerHeight
-          confetti({
-            origin: {
-              x: Math.max(0.1, Math.min(0.9, x)),
-              y: Math.max(0.1, Math.min(0.9, y)),
-            },
-            particleCount: 65,
-            spread: 75,
-            ticks: 220,
-            gravity: 1.1,
-            scalar: 1,
-          })
-        } else {
-          confetti({
-            particleCount: 60,
-            spread: 70,
-            origin: { y: 0.6 },
-          })
-        }
-      }, 250)
-
-      return () => clearTimeout(timeout)
-    } catch {
-      // Storage unavailable or blocked
-    }
-  }, [groupId, range, leaderboard, isLoading])
+    return () => clearTimeout(timeout)
+  }, [groupId, range, leaderboard, isLoading, fireCelebration])
 
   const handleCopyCode = (code: string) => {
     navigator.clipboard.writeText(code)
@@ -207,6 +387,15 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
     } finally {
       setIsLeaving(false)
       setIsLeaveModalOpen(false)
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    try {
+      await deleteGroup({ groupId })
+      router.push('/groups')
+    } finally {
+      setIsDeleteModalOpen(false)
     }
   }
 
@@ -272,14 +461,27 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsLeaveModalOpen(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 border border-red-200/50 dark:border-red-900/30 bg-red-50/40 hover:bg-red-100/60 transition-colors self-start sm:self-auto cursor-pointer"
-          >
-            <LogOut className="size-3.5" />
-            <span>Leave Group</span>
-          </button>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            {group?.role === 'admin' && (
+              <button
+                type="button"
+                onClick={() => setIsDeleteModalOpen(true)}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 border border-red-200/50 dark:border-red-900/30 bg-red-50/40 hover:bg-red-100/60 transition-colors cursor-pointer"
+              >
+                <Trash2 className="size-3.5" />
+                <span>Delete Group</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIsLeaveModalOpen(true)}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 border border-black/10 dark:border-white/10 bg-white/40 dark:bg-white/5 hover:bg-black/5 transition-colors cursor-pointer"
+            >
+              <LogOut className="size-3.5" />
+              <span>Leave Group</span>
+            </button>
+          </div>
         </div>
 
         {/* Error Notification */}
@@ -320,6 +522,48 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
                 </strong>
               </p>
 
+              {/* Member Filter Tabs: All, Online, Offline */}
+              <div className="flex items-center gap-1.5 p-1 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10 mb-3.5">
+                <button
+                  type="button"
+                  onClick={() => setMemberFilter('all')}
+                  className={cn(
+                    'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+                    memberFilter === 'all'
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  )}
+                >
+                  All ({sortedMembers.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMemberFilter('online')}
+                  className={cn(
+                    'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5',
+                    memberFilter === 'online'
+                      ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  )}
+                >
+                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                  Online ({onlineCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMemberFilter('offline')}
+                  className={cn(
+                    'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5',
+                    memberFilter === 'offline'
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  )}
+                >
+                  <span className="size-1.5 rounded-full bg-slate-400" />
+                  Offline ({offlineCount})
+                </button>
+              </div>
+
               {/* Loading Skeleton */}
               {isLoading && (
                 <div className="space-y-3 animate-pulse">
@@ -339,29 +583,35 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
               )}
 
               {/* Members List - never empty if group has members */}
-              {!isLoading && sortedMembers.length > 0 && (
+              {!isLoading && filteredMembers.length > 0 && (
                 <div className="space-y-2.5">
-                  {sortedMembers.map((m) => {
+                  {filteredMembers.map((m) => {
                     const isMe =
                       m.user_id === currentUserId ||
                       (leaderboard.some((e) => e.user_id === m.user_id && e.is_me))
 
-                    const isOnline = m.is_studying && !m.is_paused
+                    const isStudying = m.is_studying && !m.is_paused
+                    const isUserOnline =
+                      isStudying ||
+                      onlineUserIds.has(m.user_id) ||
+                      m.user_id === currentUserId
                     const isPaused = Boolean(m.is_paused)
 
                     const completedSec = dailySecondsMap[m.user_id] || 0
-                    const liveSec = isOnline ? getLiveSeconds(m.started_at, nowMs) : 0
+                    const liveSec = isStudying ? getLiveSeconds(m.started_at, nowMs) : 0
                     const memberTotalSec = completedSec + liveSec
 
                     return (
                       <GlassCardInner
                         key={m.user_id}
                         className={`p-3 sm:p-3.5 flex items-center justify-between gap-3 transition-all ${
-                          isOnline
+                          isStudying
                             ? 'border-l-4 border-l-emerald-500 border-emerald-500/35 bg-emerald-500/[0.04] shadow-[0_0_20px_-3px_rgba(16,185,129,0.22)] opacity-100'
+                            : isUserOnline
+                            ? 'border-l-4 border-l-emerald-500/50 border-emerald-500/20 bg-emerald-500/[0.02] opacity-95'
                             : isPaused
                             ? 'opacity-90'
-                            : 'opacity-60 hover:opacity-90 transition-opacity'
+                            : 'opacity-65 hover:opacity-90 transition-opacity'
                         } ${isMe ? 'ring-1 ring-black/10 dark:ring-white/10' : ''}`}
                       >
                         {/* Left: Avatar (40 px) + Name & Status */}
@@ -391,27 +641,17 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
                               )}
                             </div>
 
-                            {/* Status Pill */}
-                            <div className="text-xs">
-                              {isOnline ? (
-                                <div className="flex items-center gap-1.5 flex-wrap text-emerald-600 dark:text-emerald-400 font-medium">
+                            {/* Member Status */}
+                            <div className="flex items-center gap-2 flex-wrap text-xs">
+                              {isStudying ? (
+                                <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
                                   <span className="size-2 rounded-full bg-emerald-500 shadow-xs animate-pulse motion-reduce:animate-none shrink-0" />
                                   <span>Studying now</span>
-                                  <span className="text-slate-300 dark:text-slate-600">&middot;</span>
-                                  <span className="tabular-nums font-semibold">
-                                    {formatElapsed(liveSec)}
-                                  </span>
-                                  {m.subject && (
-                                    <>
-                                      <span className="text-slate-300 dark:text-slate-600">&middot;</span>
-                                      <span
-                                        className="text-slate-700 dark:text-slate-300 font-normal truncate max-w-[120px]"
-                                        title={m.subject}
-                                      >
-                                        {m.subject}
-                                      </span>
-                                    </>
-                                  )}
+                                </div>
+                              ) : isUserOnline ? (
+                                <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+                                  <span className="size-2 rounded-full bg-emerald-500 shadow-xs shrink-0" />
+                                  <span>Online</span>
                                 </div>
                               ) : isPaused ? (
                                 <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-medium">
@@ -419,22 +659,68 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
                                   <span>Paused</span>
                                 </div>
                               ) : (
-                                <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-medium">
-                                  <span className="size-2 rounded-full bg-slate-400 dark:bg-slate-600 shrink-0" />
-                                  <span>Not studying</span>
+                                <div className="flex items-center gap-1.5 text-slate-400 dark:text-slate-500 font-medium">
+                                  <span className="size-2 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0" />
+                                  <span>Offline</span>
                                 </div>
                               )}
                             </div>
                           </div>
                         </div>
 
-                        {/* Right: Today's Total */}
-                        <span className="text-[12px] sm:text-[13px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums shrink-0 text-right">
-                          Today: {formatXhYm(memberTotalSec)}
-                        </span>
+                        {/* Right: Wake Up Button + Single Total Studied Timeframe */}
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          {!isMe && !isStudying && (
+                            <button
+                              type="button"
+                              onClick={() => handlePokeMember(m.user_id, m.display_name)}
+                              disabled={pendingPokeUserIds.has(m.user_id)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 active:bg-amber-500/30 text-amber-700 dark:text-amber-300 border border-amber-500/30 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+                              title={`Send wake-up nudge to ${m.display_name}`}
+                            >
+                              {pendingPokeUserIds.has(m.user_id) ? (
+                                <>
+                                  <Loader2 className="size-3.5 animate-spin shrink-0" />
+                                  <span>Waking up...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Bell className="size-3.5 shrink-0" />
+                                  <span>Wake Up</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+
+                          <span
+                            className={cn(
+                              'text-[12px] sm:text-[13px] tabular-nums shrink-0 text-right',
+                              isStudying
+                                ? 'text-emerald-600 dark:text-emerald-400 font-bold'
+                                : isUserOnline
+                                ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                                : isPaused
+                                ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                                : 'text-slate-700 dark:text-slate-300 font-semibold'
+                            )}
+                          >
+                            {formatTotalStudiedTime(memberTotalSec, isStudying)}
+                          </span>
+                        </div>
                       </GlassCardInner>
                     )
                   })}
+                </div>
+              )}
+
+              {/* Empty state for filter */}
+              {!isLoading && filteredMembers.length === 0 && (
+                <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  {memberFilter === 'online'
+                    ? 'No members are currently online.'
+                    : memberFilter === 'offline'
+                    ? 'All members are currently online!'
+                    : 'No members in this group.'}
                 </div>
               )}
             </GlassCard>
@@ -445,12 +731,17 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
             <GlassCard className="p-5 sm:p-6 overflow-hidden">
               {/* Leaderboard Header with Tabs */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 mb-4 border-b border-black/5 dark:border-white/10">
-                <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fireCelebration(topRowRef.current)}
+                  title="Celebrate topper!"
+                  className="flex items-center gap-2 hover:opacity-80 transition-opacity cursor-pointer text-left"
+                >
                   <Trophy className="size-4" style={{ color: currentAccentColor }} />
                   <h2 className="font-bold text-xs tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300">
                     Leaderboard
                   </h2>
-                </div>
+                </button>
 
                 {/* Range Selector: Daily, Weekly, Monthly */}
                 <div className="flex items-center gap-1 p-1 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10 self-start sm:self-auto">
@@ -536,6 +827,9 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
                       <div
                         key={entry.user_id}
                         ref={isRank1 ? topRowRef : undefined}
+                        onClick={isRank1 ? () => fireCelebration(topRowRef.current) : undefined}
+                        className={isRank1 ? 'cursor-pointer' : undefined}
+                        title={isRank1 ? 'Click to celebrate topper!' : undefined}
                       >
                         <GlassCardInner
                           className={`p-3 sm:p-3.5 flex items-center justify-between gap-3 transition-all ${
@@ -712,6 +1006,42 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
                 </div>
               </GlassCard>
             </div>
+          </div>
+        )}
+        {/* Delete Group Confirmation Modal */}
+        <DeleteGroupModal
+          isOpen={isDeleteModalOpen}
+          onClose={() => setIsDeleteModalOpen(false)}
+          groupName={group?.name || 'this group'}
+          onConfirm={handleConfirmDelete}
+          isDeleting={isDeletingGroup}
+        />
+
+        {/* Floating Toast for Poke Notification */}
+        {pokeToast && (
+          <div
+            role="status"
+            className={cn(
+              'fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl backdrop-blur-xl border text-xs sm:text-sm font-semibold transition-all animate-in fade-in slide-in-from-bottom-3 duration-200 pointer-events-auto max-w-sm',
+              pokeToast.type === 'success'
+                ? 'bg-emerald-50/95 dark:bg-emerald-950/90 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800 shadow-emerald-500/10'
+                : 'bg-red-50/95 dark:bg-red-950/90 text-red-800 dark:text-red-200 border-red-300 dark:border-red-800 shadow-red-500/10'
+            )}
+          >
+            {pokeToast.type === 'success' ? (
+              <Check className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+            )}
+            <span className="flex-1 min-w-0">{pokeToast.message}</span>
+            <button
+              type="button"
+              onClick={() => setPokeToast(null)}
+              className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              aria-label="Close notification"
+            >
+              <X className="size-3.5" />
+            </button>
           </div>
         )}
       </div>

@@ -25,11 +25,33 @@ export async function leaveGroupRpc(
   return supabase.rpc('leave_group', params)
 }
 
+export async function deleteGroupRpc(
+  supabase: SupabaseClient,
+  params: { p_group_id: string }
+) {
+  // Try RPC first
+  const { error: rpcError } = await supabase.rpc('delete_group', params)
+  if (!rpcError) return { error: null }
+
+  // Fallback: direct table deletion
+  await supabase
+    .from('group_members')
+    .delete()
+    .eq('group_id', params.p_group_id)
+
+  const { error: groupError } = await supabase
+    .from('groups')
+    .delete()
+    .eq('id', params.p_group_id)
+
+  return { error: groupError }
+}
+
 export async function groupLiveStatusRpc(
   supabase: SupabaseClient,
   params: { p_group_id: string }
 ) {
-  return supabase.rpc('group_live_status', params)
+  return supabase.rpc('group_members_status', params)
 }
 
 export async function groupLeaderboardRpc(

@@ -6,9 +6,10 @@ import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { signUp } from '@/lib/auth'
+import { signUp, signIn } from '@/lib/auth'
 import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
 import { ErrorMessage } from '@/components/shared/error-message'
+import { saveCachedProfile } from '@/hooks/use-user-profile'
 
 interface SignupPageProps {
   onClose?: () => void
@@ -64,18 +65,67 @@ export default function SignupPage({ onClose }: SignupPageProps = {}) {
         displayName: name.trim(),
       })
 
-      setInfo(
-        'Account created. If email confirmation is on, check your inbox, then sign in. Otherwise you are signed in already.'
-      )
+      // Ensure tour triggers and profile is cached for this newly created account
+      if (typeof window !== 'undefined') {
+        saveCachedProfile({
+          displayName: name.trim() || 'Aspirant',
+          avatarId: 1,
+          email: identifier.includes('@') ? identifier.trim() : null,
+          phone: !identifier.includes('@') ? identifier.trim() : null,
+        })
+        localStorage.setItem('upsc_trigger_tour_on_login', 'true')
+        localStorage.removeItem('upsc_tour_completed')
+      }
+
+      setInfo('Account created! Signing you in...')
 
       if (data?.session) {
-        setTimeout(() => {
+        router.push('/')
+        router.refresh()
+        return
+      }
+
+      // If session was not immediately attached, automatically log in
+      try {
+        const loginData = await signIn({
+          identifier: identifier.trim(),
+          password,
+        })
+        if (loginData?.session) {
           router.push('/')
           router.refresh()
-        }, 1500)
+          return
+        }
+      } catch (loginErr) {
+        setError(translateError(loginErr, 'Signup'))
+        setInfo(null)
+        return
       }
-    } catch (err) {
+
+      router.push('/')
+      router.refresh()
+    } catch (err: unknown) {
+      const errorObj = err as { message?: string; code?: string }
+      const errMsg = `${errorObj?.message || ''} ${errorObj?.code || ''}`.toLowerCase()
+
+      if (errMsg.includes('already registered') || errMsg.includes('already exists')) {
+        try {
+          const loginData = await signIn({
+            identifier: identifier.trim(),
+            password,
+          })
+          if (loginData?.session) {
+            router.push('/')
+            router.refresh()
+            return
+          }
+        } catch {
+          // If login fails, proceed to display error
+        }
+      }
+
       setError(translateError(err, 'Signup'))
+      setInfo(null)
     } finally {
       setLoading(false)
     }

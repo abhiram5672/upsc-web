@@ -27,11 +27,25 @@ export async function updateUserProfile(
     avatar_id: number | null
   }
 ) {
+  // Update auth user metadata so session carries the new name
+  await supabase.auth
+    .updateUser({
+      data: {
+        display_name: updates.display_name,
+        avatar_id: updates.avatar_id,
+      },
+    })
+    .catch(() => {})
+
+  // Upsert into profiles table so non-existent rows are created
   return supabase
     .from('profiles')
-    .update({
-      display_name: updates.display_name,
-      avatar_id: updates.avatar_id,
-    })
-    .eq('id', userId)
+    .upsert(
+      {
+        id: userId,
+        display_name: updates.display_name,
+        avatar_id: updates.avatar_id,
+      },
+      { onConflict: 'id' }
+    )
 }

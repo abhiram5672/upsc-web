@@ -6,13 +6,15 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Upload,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard } from '@/components/ui/glass-card'
 import { useAppTheme } from '@/context/theme-context'
-import { usePtsCards, usePtsDashboard } from '@/hooks/use-pts-data'
+import { usePtsCards, usePtsDashboard, usePtsMutations } from '@/hooks/use-pts-data'
 import { PtsTestCard } from '@/components/features/pts/pts-test-card'
 import { PtsTestModal } from '@/components/features/pts/pts-test-modal'
+import { UploadExamsModal } from '@/components/features/pts/upload-exams-modal'
 import { type PtsCard } from '@/lib/pts'
 import { cn } from '@/lib/utils'
 import { ErrorMessage } from '@/components/shared/error-message'
@@ -22,9 +24,11 @@ export function PtsView() {
   const { currentAccentColor } = useAppTheme()
   const { data: cards = [], isLoading, isFetching, isError, error, refetch } = usePtsCards()
   const { data: dashboard } = usePtsDashboard()
+  const { importSchedule } = usePtsMutations()
 
   const [activeFilter, setActiveFilter] = useState<'All' | 'Upcoming' | 'Pending' | 'Completed'>('All')
   const [modalOpen, setModalOpen] = useState(false)
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
   const [testToEdit, setTestToEdit] = useState<PtsCard | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
 
@@ -109,6 +113,17 @@ export function PtsView() {
             >
               <RefreshCw className={cn('size-3.5', isFetching && 'animate-spin')} />
               <span>{isFetching ? 'Syncing...' : 'Refresh'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsUploadModalOpen(true)}
+              className="h-[40px] px-4 rounded-xl text-[14px] font-semibold inline-flex items-center gap-2 border border-black/10 dark:border-white/10 bg-white/70 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-white/95 dark:hover:bg-white/10 transition-all cursor-pointer shadow-xs shrink-0"
+              title="Upload exam series schedule from JSON or CSV"
+            >
+              <Upload className="size-4 text-slate-500 dark:text-slate-400 shrink-0" />
+              <span className="hidden sm:inline">Upload Schedule</span>
+              <span className="sm:hidden">Upload</span>
             </button>
 
             <button
@@ -249,13 +264,23 @@ export function PtsView() {
                 ? `No exams found matching "${searchQuery}". Try a different keyword.`
                 : 'No exams found in this category. Try switching tabs.'}
             </p>
-            <button
-              type="button"
-              onClick={handleOpenAdd}
-              className="px-5 py-2.5 rounded-xl text-xs font-bold bg-[#FFD93B] text-[#1B1A4B] shadow-md hover:opacity-95"
-            >
-              + Add Exam
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setIsUploadModalOpen(true)}
+                className="px-4 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center gap-2 border border-black/10 dark:border-white/10 bg-white/80 dark:bg-white/10 text-slate-800 dark:text-slate-200 hover:bg-white transition-all shadow-xs cursor-pointer"
+              >
+                <Upload className="size-3.5 text-slate-500" />
+                <span>Upload Schedule</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenAdd}
+                className="px-5 py-2.5 rounded-xl text-xs font-bold bg-[#FFD93B] text-[#1B1A4B] shadow-md hover:opacity-95 cursor-pointer"
+              >
+                + Add Exam
+              </button>
+            </div>
           </GlassCard>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -270,6 +295,18 @@ export function PtsView() {
           isOpen={modalOpen}
           onClose={() => setModalOpen(false)}
           testToEdit={testToEdit}
+        />
+
+        {/* Upload Exam Schedule Modal */}
+        <UploadExamsModal
+          isOpen={isUploadModalOpen}
+          onClose={() => setIsUploadModalOpen(false)}
+          onImport={async (items) => {
+            return await importSchedule(items)
+          }}
+          onSuccess={() => {
+            refetch()
+          }}
         />
       </div>
     </AppLayout>

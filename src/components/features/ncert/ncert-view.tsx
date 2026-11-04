@@ -27,6 +27,7 @@ import { DeleteBookModal } from './delete-book-modal'
 import { DeleteChapterModal } from './delete-chapter-modal'
 import { EditBookModal } from './edit-book-modal'
 import { ChapterModal } from './chapter-modal'
+import { CustomSelect } from '@/components/ui/custom-select'
 
 export function NcertView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
@@ -732,18 +733,13 @@ export function NcertView() {
                     <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
                       Class Level
                     </label>
-                    <select
+                    <CustomSelect
                       value={modalClass}
-                      onChange={(e) => setModalClass(e.target.value)}
+                      onChange={(val) => setModalClass(val)}
                       disabled={submittingAdd}
-                      className="w-full h-10 px-3 text-sm font-normal rounded-xl border border-black/10 dark:border-white/10 bg-white/80 dark:bg-slate-900/80 text-slate-800 dark:text-slate-200 focus:outline-none"
-                    >
-                      {CLASS_LEVELS.map((cls) => (
-                        <option key={cls} value={cls}>
-                          {cls}
-                        </option>
-                      ))}
-                    </select>
+                      options={CLASS_LEVELS.map((cls) => ({ value: cls, label: cls }))}
+                      placeholder="Select Class Level"
+                    />
                   </div>
 
                   <div className="space-y-1.5">

@@ -25,6 +25,8 @@ export interface CustomSelectProps {
   icon?: React.ReactNode
   className?: string
   dropdownClassName?: string
+  size?: 'sm' | 'md'
+  align?: 'left' | 'right'
 }
 
 export function CustomSelect({
@@ -40,6 +42,8 @@ export function CustomSelect({
   icon,
   className,
   dropdownClassName,
+  size = 'md',
+  align = 'left',
 }: CustomSelectProps) {
   const { currentAccentColor } = useAppTheme()
   const [isOpen, setIsOpen] = useState(false)
@@ -137,7 +141,10 @@ export function CustomSelect({
         onClick={() => setIsOpen((prev) => !prev)}
         title={selectedOption ? selectedOption.label : undefined}
         className={cn(
-          'w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-left text-sm font-medium transition-all duration-150',
+          'w-full text-left font-medium transition-all duration-150',
+          size === 'sm'
+            ? 'min-h-[36px] px-3 py-1.5 rounded-xl text-xs sm:text-[13px]'
+            : 'min-h-[42px] px-3.5 py-2.5 rounded-xl text-sm',
           'flex items-center justify-between gap-2.5',
           'bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80',
           'hover:border-slate-300 dark:hover:border-slate-600',
@@ -196,11 +203,12 @@ export function CustomSelect({
       {isOpen && (
         <div
           className={cn(
-            'absolute left-0 right-0 z-50',
+            'absolute z-50',
+            align === 'right' ? 'right-0' : 'left-0',
             openUpwards ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
-            'w-full max-w-full rounded-2xl overflow-hidden',
-            'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/90',
-            'shadow-[0_12px_36px_rgba(0,0,0,0.18)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.6)]',
+            'min-w-full w-max max-w-[min(calc(100vw-2rem),440px)] rounded-2xl overflow-hidden',
+            'bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-700/90',
+            'shadow-[0_16px_40px_rgba(0,0,0,0.16)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.7)]',
             'animate-in fade-in zoom-in-95 duration-150',
             dropdownClassName
           )}

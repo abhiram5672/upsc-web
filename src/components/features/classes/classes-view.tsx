@@ -37,6 +37,9 @@ import {
   type CalendarStatus,
 } from '@/lib/rpc/calendar'
 import { updateClassCalendarEventId } from '@/lib/rpc/classes'
+import { CustomSelect, type SelectOption } from '@/components/ui/custom-select'
+import { DatePicker } from '@/components/ui/date-picker'
+import { TimePicker } from '@/components/ui/time-picker'
 
 const STATUS_OPTIONS: ClassStatus[] = [
   'Pending',
@@ -45,6 +48,11 @@ const STATUS_OPTIONS: ClassStatus[] = [
   'Watch again',
   'Cancelled',
 ]
+
+const STATUS_SELECT_OPTIONS: SelectOption[] = STATUS_OPTIONS.map((opt) => ({
+  value: opt,
+  label: opt,
+}))
 
 export function ClassesView() {
   const supabase = createClient()
@@ -813,19 +821,16 @@ export function ClassesView() {
                     </div>
 
                     <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
-                      <select
+                      <CustomSelect
+                        size="sm"
+                        align="right"
+                        className="w-36 min-w-[135px]"
                         value={c.status}
-                        onChange={(e) =>
-                          handleSetStatus(c, e.target.value as ClassStatus)
+                        onChange={(val) =>
+                          handleSetStatus(c, val as ClassStatus)
                         }
-                        className="text-[13px] font-semibold rounded-xl px-3 py-1.5 border border-black/10 dark:border-white/10 bg-white/70 dark:bg-slate-900/60 text-slate-800 dark:text-slate-200 cursor-pointer shadow-xs focus:outline-none"
-                      >
-                        {STATUS_OPTIONS.map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </select>
+                        options={STATUS_SELECT_OPTIONS}
+                      />
 
                       {/* Edit button */}
                       <button
@@ -885,12 +890,10 @@ export function ClassesView() {
                     <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
                       Date
                     </label>
-                    <Input
-                      type="date"
+                    <DatePicker
                       value={date}
-                      onChange={(e) => setDate(e.target.value)}
+                      onChange={(val) => setDate(val)}
                       disabled={submitting}
-                      className="h-10 text-sm font-normal"
                     />
                   </div>
 
@@ -899,24 +902,20 @@ export function ClassesView() {
                       <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
                         Start Time
                       </label>
-                      <Input
-                        type="time"
+                      <TimePicker
                         value={start}
-                        onChange={(e) => setStart(e.target.value)}
+                        onChange={(val) => setStart(val)}
                         disabled={submitting}
-                        className="h-10 text-sm font-normal"
                       />
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
                         End Time
                       </label>
-                      <Input
-                        type="time"
+                      <TimePicker
                         value={end}
-                        onChange={(e) => setEnd(e.target.value)}
+                        onChange={(val) => setEnd(val)}
                         disabled={submitting}
-                        className="h-10 text-sm font-normal"
                       />
                     </div>
                   </div>
@@ -1053,12 +1052,10 @@ export function ClassesView() {
                     <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
                       Date
                     </label>
-                    <Input
-                      type="date"
+                    <DatePicker
                       value={editDate}
-                      onChange={(e) => setEditDate(e.target.value)}
+                      onChange={(val) => setEditDate(val)}
                       disabled={editSubmitting}
-                      className="h-10 text-sm font-normal"
                     />
                   </div>
 
@@ -1067,24 +1064,20 @@ export function ClassesView() {
                       <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
                         Start Time
                       </label>
-                      <Input
-                        type="time"
+                      <TimePicker
                         value={editStart}
-                        onChange={(e) => setEditStart(e.target.value)}
+                        onChange={(val) => setEditStart(val)}
                         disabled={editSubmitting}
-                        className="h-10 text-sm font-normal"
                       />
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
                         End Time
                       </label>
-                      <Input
-                        type="time"
+                      <TimePicker
                         value={editEnd}
-                        onChange={(e) => setEditEnd(e.target.value)}
+                        onChange={(val) => setEditEnd(val)}
                         disabled={editSubmitting}
-                        className="h-10 text-sm font-normal"
                       />
                     </div>
                   </div>
@@ -1119,18 +1112,13 @@ export function ClassesView() {
                     <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
                       Status
                     </label>
-                    <select
+                    <CustomSelect
                       value={editStatus}
-                      onChange={(e) => setEditStatus(e.target.value as ClassStatus)}
+                      onChange={(val) => setEditStatus(val as ClassStatus)}
                       disabled={editSubmitting}
-                      className="w-full text-sm font-normal rounded-xl px-3 py-2 border border-black/10 dark:border-white/10 bg-white/70 dark:bg-slate-900/60 text-slate-800 dark:text-slate-200 cursor-pointer shadow-xs focus:outline-none"
-                    >
-                      {STATUS_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
+                      options={STATUS_SELECT_OPTIONS}
+                      placeholder="Select status"
+                    />
                   </div>
 
                   {/* Sync to Calendar Toggle (hidden for now) */}

@@ -22,6 +22,7 @@ export interface TimeSession {
   start_time: string
   end_time: string
   durationMinutes: number
+  durationSeconds: number
 }
 
 export const ACTIVITIES = {
@@ -81,6 +82,7 @@ export function useFocusTimer() {
       return data.map((row) => {
         const start = new Date(row.start_time).getTime()
         const end = new Date(row.end_time).getTime()
+        const durationSeconds = Math.max(0, Math.round((end - start) / 1000))
         const durationMinutes = Math.max(0, Math.round((end - start) / 60000))
 
         return {
@@ -92,6 +94,7 @@ export function useFocusTimer() {
           start_time: row.start_time,
           end_time: row.end_time,
           durationMinutes,
+          durationSeconds,
         }
       })
     },
@@ -189,8 +192,17 @@ export function useFocusTimer() {
     rev: sessions.filter((s) => s.activity === 'rev').reduce((sum, s) => sum + s.durationMinutes, 0),
   }
 
+  const todaySecondsByActivity = {
+    ca: sessions.filter((s) => s.activity === 'ca').reduce((sum, s) => sum + s.durationSeconds, 0),
+    aw: sessions.filter((s) => s.activity === 'aw').reduce((sum, s) => sum + s.durationSeconds, 0),
+    rev: sessions.filter((s) => s.activity === 'rev').reduce((sum, s) => sum + s.durationSeconds, 0),
+  }
+
   const totalMinutesToday =
     todayMinutesByActivity.ca + todayMinutesByActivity.aw + todayMinutesByActivity.rev
+
+  const totalSecondsToday =
+    todaySecondsByActivity.ca + todaySecondsByActivity.aw + todaySecondsByActivity.rev
 
   return {
     running,
@@ -199,6 +211,8 @@ export function useFocusTimer() {
     sessions,
     todayMinutesByActivity,
     totalMinutesToday,
+    todaySecondsByActivity,
+    totalSecondsToday,
     startTimer: startTimerMutation.mutateAsync,
     isStarting: startTimerMutation.isPending,
     stopTimer: stopTimerMutation.mutateAsync,

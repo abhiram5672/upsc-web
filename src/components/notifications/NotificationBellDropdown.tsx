@@ -15,56 +15,22 @@ import {
 } from 'lucide-react'
 import { useAppTheme } from '@/context/theme-context'
 import {
-  getUserNotifications,
-  markNotificationAsRead,
-  markAllNotificationsAsRead,
-} from '@/app/actions/notificationActions'
-
-export interface AppNotification {
-  id: string
-  user_id: string
-  sender_name?: string
-  type: string
-  title: string
-  body: string
-  action_route?: string
-  priority?: 'normal' | 'high' | 'urgent'
-  is_read: boolean
-  created_at: string
-}
+  useUserNotifications,
+  type AppNotification,
+} from '@/hooks/use-user-notifications'
 
 export function NotificationBellDropdown() {
   const { currentAccentColor } = useAppTheme()
   const [isOpen, setIsOpen] = useState(false)
-  const [notifications, setNotifications] = useState<AppNotification[]>([])
-  const [isLoading, setIsLoading] = useState(false)
+  const {
+    notifications,
+    unreadCount,
+    isLoading,
+    refetch,
+    markNotificationAsRead: handleMarkAsRead,
+    markAllNotificationsAsRead: handleMarkAllRead,
+  } = useUserNotifications()
   const dropdownRef = useRef<HTMLDivElement>(null)
-
-  const loadNotifications = useCallback(async () => {
-    try {
-      setIsLoading(true)
-      const list = (await getUserNotifications()) as AppNotification[]
-      setNotifications(list || [])
-    } catch {
-      // Soft fail
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    loadNotifications()
-
-    // Listen for custom event triggered by realtime listener
-    const handleNewNotif = () => {
-      loadNotifications()
-    }
-
-    window.addEventListener('upsc-new-notification', handleNewNotif)
-    return () => {
-      window.removeEventListener('upsc-new-notification', handleNewNotif)
-    }
-  }, [loadNotifications])
 
   // Click outside listener to close dropdown
   useEffect(() => {
@@ -84,20 +50,6 @@ export function NotificationBellDropdown() {
       document.removeEventListener('mousedown', handleClickOutside)
     }
   }, [isOpen])
-
-  const unreadCount = notifications.filter((n) => !n.is_read).length
-
-  const handleMarkAsRead = async (id: string) => {
-    await markNotificationAsRead(id)
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
-    )
-  }
-
-  const handleMarkAllRead = async () => {
-    await markAllNotificationsAsRead()
-    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
-  }
 
   const getPriorityStyle = (priority?: string) => {
     switch (priority) {
@@ -146,7 +98,7 @@ export function NotificationBellDropdown() {
         type="button"
         onClick={() => {
           setIsOpen(!isOpen)
-          if (!isOpen) loadNotifications()
+          if (!isOpen) refetch()
         }}
         aria-label="View notifications"
         className="relative size-9 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
@@ -186,7 +138,7 @@ export function NotificationBellDropdown() {
             {unreadCount > 0 && (
               <button
                 type="button"
-                onClick={handleMarkAllRead}
+                onClick={() => handleMarkAllRead()}
                 className="text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <CheckCheck className="size-3.5" />
@@ -295,6 +247,18 @@ export function NotificationBellDropdown() {
                 </div>
               ))
             )}
+          </div>
+
+          {/* Footer: Link to full notifications view */}
+          <div className="p-2.5 bg-black/[0.02] dark:bg-white/[0.02] border-t border-black/5 dark:border-white/10 text-center">
+            <Link
+              href="/notifications"
+              onClick={() => setIsOpen(false)}
+              className="text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <span>View all notifications</span>
+              <ExternalLink className="size-3" />
+            </Link>
           </div>
         </div>
       )}
