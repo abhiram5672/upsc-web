@@ -190,15 +190,15 @@ export function TopicCard({
         onClick={() => setExpanded(!expanded)}
         className="p-4 sm:p-5 cursor-pointer hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors"
       >
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="space-y-1.5 flex-1 min-w-0">
             {/* Topic Title & Subtopic Count */}
             <div className="flex items-baseline gap-2 flex-wrap">
-              <h4 className="text-base font-semibold text-slate-900 dark:text-white leading-snug">
+              <h4 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white leading-snug break-words">
                 {topic.topic}
               </h4>
               {hasSubtopics && (
-                <span className="text-xs font-medium text-slate-400 tabular-nums">
+                <span className="text-xs font-medium text-slate-400 tabular-nums shrink-0">
                   {subsDone}/{subsTotal}
                 </span>
               )}
@@ -218,7 +218,7 @@ export function TopicCard({
             )}
 
             {/* Status Text & Badges */}
-            <div className="flex items-center gap-2 pt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex items-center gap-2 pt-0.5 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
               <span
                 className={`inline-flex items-center gap-1 font-medium ${
                   isDone
@@ -239,12 +239,12 @@ export function TopicCard({
           </div>
 
           {/* Quick Action Button & Expand Chevron */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-black/5 dark:border-white/5">
             <button
               type="button"
               onClick={handleToggleDone}
               disabled={actionLoading}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-xs ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] sm:min-h-0 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer ${
                 isDone
                   ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                   : 'bg-black/5 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-black/10 dark:border-white/10 hover:bg-black/10'
@@ -451,7 +451,7 @@ export function TopicCard({
                         </div>
                       ) : (
                         <span
-                          className={`text-xs sm:text-sm font-normal transition-colors truncate flex-1 ${
+                          className={`text-xs sm:text-sm font-normal transition-colors break-words flex-1 min-w-0 ${
                             sub.done
                               ? 'text-slate-400 line-through dark:text-slate-500'
                               : 'text-slate-800 dark:text-slate-200'
