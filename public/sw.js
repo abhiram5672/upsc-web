@@ -55,3 +55,9 @@ self.addEventListener('notificationclick', function (event) {
       })
   )
 })
+
+// Chrome PWA criteria requires an active fetch handler to mint WebAPK on Android
+self.addEventListener('fetch', function (event) {
+  // Let browser handle requests normally while fulfilling PWA criteria
+  return
+})

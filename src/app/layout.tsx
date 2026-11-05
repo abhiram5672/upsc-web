@@ -5,6 +5,7 @@ import { QueryProvider } from '@/providers/query-provider'
 import { NotificationProvider } from '@/components/features/notifications/notification-provider'
 import { TourProvider } from '@/context/tour-context'
 import { ProductTourModal } from '@/components/features/onboarding/product-tour-modal'
+import { ServiceWorkerRegister } from '@/components/shared/service-worker-register'
 import './globals.css'
 
 const inter = Inter({
@@ -68,6 +69,7 @@ export default function RootLayout({
           <ThemeProvider>
             <TourProvider>
               <NotificationProvider>
+                <ServiceWorkerRegister />
                 {children}
                 <ProductTourModal />
               </NotificationProvider>

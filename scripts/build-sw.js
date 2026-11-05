@@ -78,6 +78,12 @@ self.addEventListener('notificationclick', (event) => {
     })
   );
 });
+
+// Chrome PWA criteria requires an active fetch handler to mint WebAPK on Android
+self.addEventListener('fetch', (event) => {
+  // Let browser handle requests normally while fulfilling PWA criteria
+  return;
+});
 `
 
 const outPath = path.resolve(__dirname, '../public/firebase-messaging-sw.js')
