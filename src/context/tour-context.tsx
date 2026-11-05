@@ -11,6 +11,7 @@ import React, {
 import { createClient } from '@/lib/supabase/client'
 
 export const TOUR_STORAGE_KEY = 'upsc_tour_completed'
+export const TOUR_SHOWN_SESSION_KEY = 'upsc_tour_shown_session'
 
 export interface TourStep {
   id: string
@@ -196,64 +197,54 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     if (typeof window === 'undefined') return
 
     const pathname = window.location.pathname
-    // Do not pop up tour while user is on authentication pages
-    const isAuthPage =
-      pathname.startsWith('/login') ||
-      pathname.startsWith('/signup') ||
-      pathname.startsWith('/forgot-password') ||
-      pathname.startsWith('/reset-password')
+    // Auto-start only when current path is /today or / (the dashboard), not an auth page
+    const isDashboard = pathname === '/today' || pathname === '/'
+    if (!isDashboard) return
 
-    if (isAuthPage) return
+    // Tour must not have already been opened in this browser session
+    if (sessionStorage.getItem(TOUR_SHOWN_SESSION_KEY) === 'true') {
+      return
+    }
 
     try {
-      const triggerFlag = localStorage.getItem('upsc_trigger_tour_on_login') === 'true'
       const supabase = createClient()
       const {
         data: { user },
       } = await supabase.auth.getUser()
 
-      // If user is not logged in and no tour flag set, skip
-      if (!user && !triggerFlag) return
+      // User must be logged in
+      if (!user) return
 
-      let completed = false
+      // Read profiles.has_completed_tour for the logged-in user as the single source of truth
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('has_completed_tour')
+        .eq('id', user.id)
+        .maybeSingle()
 
-      if (triggerFlag) {
-        // Brand-new account signup: force show tour
-        completed = false
-        localStorage.removeItem('upsc_trigger_tour_on_login')
-      } else if (user) {
-        // Check profiles table in database (has_completed_tour defaults to false for new users)
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('has_completed_tour')
-          .eq('id', user.id)
-          .maybeSingle()
-
-        if (profile && profile.has_completed_tour !== null && profile.has_completed_tour !== undefined) {
-          completed = Boolean(profile.has_completed_tour)
-        } else {
-          completed = user.user_metadata?.has_completed_tour === true
-        }
-
-        const userSpecificKey = `upsc_tour_completed_${user.id}`
-        if (completed) {
-          localStorage.setItem(userSpecificKey, 'true')
-          localStorage.setItem(TOUR_STORAGE_KEY, 'true')
-        } else {
-          localStorage.removeItem(userSpecificKey)
-          localStorage.removeItem(TOUR_STORAGE_KEY)
-        }
-      }
-
+      const completed = profile?.has_completed_tour === true
       setHasCompletedTour(completed)
 
-      // If not completed, auto-trigger tour with a gentle delay
-      if (!completed) {
-        setTimeout(() => {
+      // If already completed, do not auto-start
+      if (completed) return
+
+      // Mark session so a page refresh doesn't restart it
+      sessionStorage.setItem(TOUR_SHOWN_SESSION_KEY, 'true')
+
+      // Wait for the dashboard to finish loading before opening the tour
+      // Check for first step's target element (#tour-target-dashboard) on screen
+      const checkTargetElement = (retries = 0) => {
+        const target = document.getElementById('tour-target-dashboard')
+        if (target) {
           setCurrentStep(0)
           setIsOpen(true)
-        }, 700)
+        } else if (retries < 50) {
+          // Poll every 100ms up to 5 seconds
+          setTimeout(() => checkTargetElement(retries + 1), 100)
+        }
       }
+
+      checkTargetElement()
     } catch {
       // Fallback gracefully
     }
@@ -280,7 +271,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     }
   }, [checkTourState])
 
-  // 2. Persist completion to localStorage and Supabase
+  // 2. Persist completion to profiles in Supabase
   const persistTourCompletion = useCallback(async (completed: boolean) => {
     try {
       const supabase = createClient()
@@ -288,34 +279,14 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
         data: { user },
       } = await supabase.auth.getUser()
 
-      if (typeof window !== 'undefined') {
-        if (completed) {
-          localStorage.setItem(TOUR_STORAGE_KEY, 'true')
-          if (user) {
-            localStorage.setItem(`upsc_tour_completed_${user.id}`, 'true')
-          }
-        } else {
-          localStorage.removeItem(TOUR_STORAGE_KEY)
-          if (user) {
-            localStorage.removeItem(`upsc_tour_completed_${user.id}`)
-          }
-        }
-      }
-
       if (user) {
-        // 1. Update user metadata in Supabase Auth
-        await supabase.auth.updateUser({
-          data: { has_completed_tour: completed },
-        })
-
-        // 2. Attempt to update profiles table
         try {
           await supabase
             .from('profiles')
             .update({ has_completed_tour: completed })
             .eq('id', user.id)
         } catch {
-          // Gracefully ignore if column does not exist yet in profiles table
+          // Gracefully ignore error
         }
       }
     } catch {

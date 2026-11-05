@@ -289,7 +289,7 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
             <ShieldCheck className="size-4" />
           </div>
           <span className="font-bold text-base tracking-tight text-slate-900 dark:text-white">
-            Study Tracker
+            revizora
           </span>
         </div>
 
@@ -440,14 +440,14 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
       {/* ========================================================= */}
       <main
         className={cn(
-          'min-h-screen pb-28 lg:pb-12 transition-all duration-300 ease-in-out',
+          'min-h-screen pb-36 sm:pb-32 lg:pb-12 transition-all duration-300 ease-in-out',
           isExpanded ? 'lg:pl-64' : 'lg:pl-20'
         )}
       >
         <div
           className={
             contentClassName ||
-            'max-w-[1200px] mx-auto px-6 lg:px-8 pt-3 sm:pt-4 pb-8 sm:pb-12'
+            'max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-8 sm:pb-12'
           }
         >
           {children}

@@ -17,6 +17,8 @@ import { useAppTheme } from '@/context/theme-context'
 import { useDashboardData } from '@/hooks/use-dashboard-data'
 import { usePtsDashboard, usePtsRevisionsDue, usePtsMutations } from '@/hooks/use-pts-data'
 import { useRevisionsData } from '@/hooks/use-revisions-data'
+import { useClassesData, type ClassStatus } from '@/hooks/use-classes-data'
+import { CustomSelect, type SelectOption } from '@/components/ui/custom-select'
 import { daysOverdue, type TopicItem } from '@/lib/revisions'
 import { translateError } from '@/lib/errors/translate-error'
 import { ErrorMessage, showError } from '@/components/shared/error-message'
@@ -27,10 +29,24 @@ import {
   toUtcDatePart,
 } from '@/components/features/revise/revision-action-button'
 
+const STATUS_OPTIONS: ClassStatus[] = [
+  'Pending',
+  'Attended',
+  'Missed',
+  'Watch again',
+  'Cancelled',
+]
+
+const STATUS_SELECT_OPTIONS: SelectOption[] = STATUS_OPTIONS.map((opt) => ({
+  value: opt,
+  label: opt,
+}))
+
 export function TodayView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const { data, isLoading, isError, error, refetch, isFetching } =
     useDashboardData()
+  const { setStatus } = useClassesData()
   const { data: ptsDashboard } = usePtsDashboard()
   const { completeRevision } = useRevisionsData()
   const { data: ptsRevisions = [] } = usePtsRevisionsDue()
@@ -70,6 +86,14 @@ export function TodayView() {
       showError(err, 'complete exam revision')
     } finally {
       setActiveActionId(null)
+    }
+  }
+
+  const handleSetClassStatus = async (classId: string, status: ClassStatus) => {
+    try {
+      await setStatus({ id: classId, status })
+    } catch (err) {
+      showError(err, 'Update class status')
     }
   }
 
@@ -173,7 +197,7 @@ export function TodayView() {
             {/* ------------------------------------------------------- */}
             {/* CARD 1: TODAY'S ALLOCATION                              */}
             {/* ------------------------------------------------------- */}
-            <GlassCard className="p-[24px] sm:p-8">
+            <GlassCard id="tour-target-dashboard" className="p-[24px] sm:p-8">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-6 border-b border-black/5 dark:border-white/10">
                 <div className="flex items-center gap-2.5">
                   <div
@@ -360,42 +384,54 @@ export function TodayView() {
                 ) : (
                   <div className="space-y-[12px] flex-1 overflow-y-auto">
                     {data.todayClasses.map((c) => {
-                      const isAttended = c.status === 'Attended'
-                      const isPending = c.status === 'Pending'
-                      const isMissed = c.status === 'Missed'
+                      const getTriggerStyle = (status: string) => {
+                        switch (status) {
+                          case 'Attended':
+                            return 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:border-emerald-500/50'
+                          case 'Pending':
+                            return 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:border-amber-500/50'
+                          case 'Missed':
+                            return 'bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 hover:border-red-500/50'
+                          case 'Watch again':
+                          case 'Cancelled':
+                          default:
+                            return 'bg-slate-500/15 text-slate-600 dark:text-slate-400 border border-slate-500/20 hover:border-slate-500/40'
+                        }
+                      }
 
                       return (
                         <GlassCardInner
                           key={c.id}
-                          className="p-4 flex items-center justify-between gap-3"
+                          className="p-3.5 sm:p-4 flex items-center justify-between gap-3"
                         >
-                          <div className="space-y-1 min-w-0">
-                            <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
+                          <div className="space-y-0.5 min-w-0 flex-1">
+                            <h4 className="text-[15px] sm:text-[16px] font-semibold text-slate-900 dark:text-white truncate">
                               {c.subject}
                             </h4>
-                            <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums">
-                              {c.start_time} to {c.end_time}
+                            <p className="text-[12.5px] sm:text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums truncate">
+                              {c.start_time} - {c.end_time}
                               {c.teacher ? ` · ${c.teacher}` : ''}
                             </p>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-[14px] font-medium text-slate-500 tabular-nums">
+                          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                            <span className="text-[13px] sm:text-[14px] font-medium text-slate-500 tabular-nums shrink-0">
                               {c.hours.toFixed(1)} h
                             </span>
-                            <span
-                              className={`text-[13px] font-semibold px-2.5 py-1 rounded-full ${
-                                isAttended
-                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                                  : isPending
-                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                                  : isMissed
-                                  ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-                                  : 'bg-slate-500/15 text-slate-600 dark:text-slate-400'
-                              }`}
-                            >
-                              {c.status}
-                            </span>
+
+                            <CustomSelect
+                              size="sm"
+                              align="right"
+                              className="w-[124px] sm:w-36 shrink-0"
+                              triggerClassName={`min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-3 rounded-xl text-xs sm:text-[13px] font-semibold ${getTriggerStyle(
+                                c.status
+                              )}`}
+                              value={c.status}
+                              onChange={(val) =>
+                                handleSetClassStatus(c.id, val as ClassStatus)
+                              }
+                              options={STATUS_SELECT_OPTIONS}
+                            />
                           </div>
                         </GlassCardInner>
                       )
@@ -464,7 +500,7 @@ export function TodayView() {
                             </p>
                           </div>
 
-                          <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
+                          <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 w-full sm:w-auto pt-1 sm:pt-0">
                             {isOverdue && (
                               <span className="text-[13px] font-semibold px-2.5 py-1 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 tabular-nums">
                                 {overdue}d overdue
@@ -507,7 +543,7 @@ export function TodayView() {
                             </p>
                           </div>
 
-                          <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
+                          <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 w-full sm:w-auto pt-1 sm:pt-0">
                             {isOverdue && (
                               <span className="text-[13px] font-semibold px-2.5 py-1 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 tabular-nums">
                                 {Math.abs(item.daysDiff)}d overdue

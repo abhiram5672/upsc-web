@@ -143,7 +143,7 @@ export function TodoCard({
             <button
               type="button"
               onClick={() => setIsPopupOpen(true)}
-              className="inline-flex items-center gap-1.5 h-[32px] px-3 rounded-xl text-xs font-semibold shadow-xs hover:opacity-90 active:scale-95 transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] h-11 sm:h-[32px] px-3.5 sm:px-3 rounded-xl text-xs font-semibold shadow-xs hover:opacity-90 active:scale-95 transition-all cursor-pointer"
               style={{
                 backgroundColor: `${currentAccentColor}1A`,
                 color: currentAccentColor,
@@ -235,17 +235,24 @@ export function TodoCard({
                       disabled={isOperating || (item.itemType !== 'manual' && item.done)}
                       aria-label={item.done ? 'Marked complete' : 'Mark as complete'}
                       className={cn(
-                        'size-6 mt-0.5 rounded-full border flex items-center justify-center shrink-0 transition-all cursor-pointer',
-                        item.done
-                          ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs cursor-default'
-                          : 'border-slate-300 dark:border-slate-600 hover:border-emerald-500 text-transparent hover:text-emerald-500'
+                        'size-11 sm:size-7 -m-2.5 sm:-m-0.5 rounded-full flex items-center justify-center shrink-0 cursor-pointer',
+                        item.done && 'cursor-default'
                       )}
                     >
-                      {isOperating ? (
-                        <Loader2 className="size-3 animate-spin text-slate-500" />
-                      ) : (
-                        <Check className="size-3.5 stroke-[3]" />
-                      )}
+                      <span
+                        className={cn(
+                          'size-6 rounded-full border flex items-center justify-center transition-all',
+                          item.done
+                            ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs'
+                            : 'border-slate-300 dark:border-slate-600 hover:border-emerald-500 text-transparent hover:text-emerald-500'
+                        )}
+                      >
+                        {isOperating ? (
+                          <Loader2 className="size-3 animate-spin text-slate-500" />
+                        ) : (
+                          <Check className="size-3.5 stroke-[3]" />
+                        )}
+                      </span>
                     </button>
 
                     <div className="space-y-1 min-w-0 flex-1">
@@ -300,7 +307,7 @@ export function TodoCard({
                     <button
                       type="button"
                       onClick={() => handleDelete(item.manualTodo!.id)}
-                      className="size-7 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer shrink-0"
+                      className="size-11 sm:size-7 -m-2 sm:m-0 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 cursor-pointer shrink-0"
                       title="Delete this to-do"
                     >
                       <Trash2 className="size-3.5" />
@@ -353,18 +360,22 @@ export function TodoCard({
                       onClick={() => toggleItem(unifiedItem)}
                       disabled={isOperating}
                       aria-label={t.done ? 'Mark as incomplete' : 'Mark as completed'}
-                      className={cn(
-                        'size-6 mt-0.5 rounded-full border flex items-center justify-center shrink-0 transition-all cursor-pointer',
-                        t.done
-                          ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs'
-                          : 'border-slate-300 dark:border-slate-600 hover:border-emerald-500 text-transparent hover:text-emerald-500'
-                      )}
+                      className="size-11 sm:size-7 -m-2.5 sm:-m-0.5 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
                     >
-                      {isOperating ? (
-                        <Loader2 className="size-3 animate-spin text-slate-500" />
-                      ) : (
-                        <Check className="size-3.5 stroke-[3]" />
-                      )}
+                      <span
+                        className={cn(
+                          'size-6 rounded-full border flex items-center justify-center transition-all',
+                          t.done
+                            ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs'
+                            : 'border-slate-300 dark:border-slate-600 hover:border-emerald-500 text-transparent hover:text-emerald-500'
+                        )}
+                      >
+                        {isOperating ? (
+                          <Loader2 className="size-3 animate-spin text-slate-500" />
+                        ) : (
+                          <Check className="size-3.5 stroke-[3]" />
+                        )}
+                      </span>
                     </button>
 
                     <div className="space-y-1 min-w-0 flex-1">
@@ -432,7 +443,7 @@ export function TodoCard({
                       onClick={() => handleDelete(t.id)}
                       disabled={isOperating}
                       aria-label="Delete to-do"
-                      className="size-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer disabled:opacity-50"
+                      className="size-11 sm:size-8 -m-1.5 sm:m-0 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer disabled:opacity-50"
                       title="Delete to-do"
                     >
                       <Trash2 className="size-4" />

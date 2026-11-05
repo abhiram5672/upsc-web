@@ -24,8 +24,9 @@ const inter = Inter({
 })
 
 export const metadata: Metadata = {
-  title: 'UPSC Study Tracker',
-  description: 'Spaced Repetition & Study Tracker for UPSC Civil Services Examination',
+  title: 'revizora',
+  description: 'Spaced Repetition & revizora for UPSC Civil Services Examination',
+  manifest: '/manifest.json',
 }
 
 export default function RootLayout({

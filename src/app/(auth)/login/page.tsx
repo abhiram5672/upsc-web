@@ -49,9 +49,12 @@ export default function LoginPage() {
     <div className="relative flex min-h-screen items-center justify-center p-6 bg-gradient-to-br from-slate-50 via-white to-slate-100 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 overflow-hidden">
       <StudyBackground />
       <div className="relative z-10 w-full max-w-[420px] rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md p-8 shadow-xl">
-        <div className="mb-6">
-          <h1 className="text-[28px] sm:text-[32px] font-bold tracking-[-0.02em] text-slate-900 dark:text-slate-100">
-            Study Tracker
+        <div className="mb-6 text-center">
+          <h1 className="text-[28px] sm:text-[32px] font-bold tracking-[-0.02em] text-primary">
+            <span className="inline-block relative pb-1">
+              revizora
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-primary/80" />
+            </span>
           </h1>
           <p className="mt-1 text-sm font-normal text-slate-500 dark:text-slate-400">
             Sign in to continue

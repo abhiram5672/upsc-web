@@ -215,8 +215,51 @@ export function useRevisionsData() {
   const completeRevisionMutation = useMutation<
     void,
     Error,
-    { topicId: string; subtopicId?: string }
+    { topicId: string; subtopicId?: string },
+    { previousData?: unknown }
   >({
+    onMutate: async ({ topicId, subtopicId }) => {
+      await queryClient.cancelQueries({ queryKey: ['revisions_data'] })
+      const previousData = queryClient.getQueryData(['revisions_data'])
+      const targetId = subtopicId || topicId
+      const todayStr = getKolkataTodayString()
+
+      queryClient.setQueryData<{
+        buckets: RevisionBuckets
+        allCompletedCount: number
+        gapsCount: number
+      }>(['revisions_data'], (old) => {
+        if (!old?.buckets) return old
+
+        const updateItem = (item: RevisionItem): RevisionItem => {
+          const revLog = [...(item.revisionLog || []), todayStr]
+          return {
+            ...item,
+            revisionLog: revLog,
+            stage: revLog.length,
+          }
+        }
+
+        const matches = (item: RevisionItem) =>
+          item.id === targetId || item.topicId === targetId || item.subtopicId === targetId
+
+        return {
+          ...old,
+          buckets: {
+            dueToday: old.buckets.dueToday.map((it) => (matches(it) ? updateItem(it) : it)),
+            overdue: old.buckets.overdue.map((it) => (matches(it) ? updateItem(it) : it)),
+            upcoming: old.buckets.upcoming.map((it) => (matches(it) ? updateItem(it) : it)),
+          },
+        }
+      })
+
+      return { previousData }
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousData) {
+        queryClient.setQueryData(['revisions_data'], context.previousData)
+      }
+    },
     mutationFn: async ({ topicId, subtopicId }) => {
       const todayStr = getKolkataTodayString()
 

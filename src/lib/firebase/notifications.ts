@@ -148,7 +148,7 @@ export function initForegroundMessaging(
       const title =
         payload.notification?.title ||
         payload.data?.title ||
-        'UPSC Study Tracker'
+        'revizora'
       const body =
         payload.notification?.body ||
         payload.data?.body ||

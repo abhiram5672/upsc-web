@@ -513,7 +513,7 @@ export function SyllabusView() {
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
                   {isSearching
                     ? 'Try searching with a different term, or clear the search to view all topics.'
-                    : 'Add a topic to get started building your UPSC study tracker.'}
+                    : 'Add a topic to get started building your revizora syllabus tracker.'}
                 </p>
                 <button
                   type="button"
