@@ -12,11 +12,13 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { useQueryClient } from '@tanstack/react-query'
 import { useAppTheme } from '@/context/theme-context'
 import {
   triggerStudyBreakNotification,
   logDailyUserActivity,
 } from '@/app/actions/notificationActions'
+import type { RunningTimer } from '@/hooks/use-focus-timer'
 
 interface ToastNotification {
   id: string
@@ -28,10 +30,11 @@ interface ToastNotification {
   sender_name?: string
 }
 
-const STUDY_TIMER_STORAGE_KEY = 'upsc_active_study_session_start'
+const BREAK_NOTIFIED_SESSION_KEY = 'upsc_break_notified_session'
 const THREE_HOURS_MS = 3 * 60 * 60 * 1000 // 3 hours in milliseconds
 
 export function RealtimeNotificationListener() {
+  const queryClient = useQueryClient()
   const { currentAccentColor } = useAppTheme()
   const [userId, setUserId] = useState<string | null>(null)
   const [activeToast, setActiveToast] = useState<ToastNotification | null>(null)
@@ -149,41 +152,75 @@ export function RealtimeNotificationListener() {
     checkMissedNotifications()
   }, [userId, showToast])
 
-  // 5. 3-Hour Continuous Study Break Timer
+  // 5. 3-Hour Continuous Study Break Timer (triggers only while focus timer is running)
   useEffect(() => {
     if (typeof window === 'undefined') return
 
-    // Initialize or check continuous session start timestamp
-    let sessionStart = localStorage.getItem(STUDY_TIMER_STORAGE_KEY)
-    if (!sessionStart) {
-      sessionStart = String(Date.now())
-      localStorage.setItem(STUDY_TIMER_STORAGE_KEY, sessionStart)
-    }
+    const checkStudyBreak = async () => {
+      try {
+        // Read running timer from TanStack Query cache first (shared with use-focus-timer.ts)
+        let activeTimer = queryClient.getQueryData<RunningTimer | null>(['active_timer'])
 
-    const checkStudyBreak = () => {
-      const start = Number(localStorage.getItem(STUDY_TIMER_STORAGE_KEY) || Date.now())
-      const elapsed = Date.now() - start
+        // If not in cache or undefined, fetch from active_timer table
+        if (activeTimer === undefined) {
+          const supabase = createClient()
+          const { data: { user } } = await supabase.auth.getUser()
+          if (!user) return
 
-      if (elapsed >= THREE_HOURS_MS) {
-        // Trigger 3-hour study break notification
-        triggerStudyBreakNotification().then((res) => {
+          const { data, error } = await supabase
+            .from('active_timer')
+            .select('*')
+            .eq('user_id', user.id)
+            .maybeSingle()
+
+          if (error || !data) return
+
+          // Skip check if timer is paused
+          if ((data as any).paused_at) return
+
+          activeTimer = {
+            activity: data.activity as 'ca' | 'aw' | 'rev',
+            subject: data.subject,
+            topic: data.topic || '',
+            start: new Date(data.start_time),
+          }
+        }
+
+        // If no timer running, do nothing
+        if (!activeTimer) return
+
+        // Skip if paused (if paused property exists on cached object or data)
+        if ((activeTimer as any).paused_at || (activeTimer as any).is_paused) return
+
+        const startTimeMs = activeTimer.start.getTime()
+        const sessionId = activeTimer.start.toISOString()
+        const elapsed = Date.now() - startTimeMs
+
+        // If elapsed is 3 hours or more and session hasn't been notified yet
+        if (elapsed >= THREE_HOURS_MS) {
+          const lastNotifiedSession = localStorage.getItem(BREAK_NOTIFIED_SESSION_KEY)
+          if (lastNotifiedSession === sessionId) return
+
+          // Mark session as notified before triggering to prevent double trigger
+          localStorage.setItem(BREAK_NOTIFIED_SESSION_KEY, sessionId)
+
+          const res = await triggerStudyBreakNotification()
           if (res.success && res.data) {
             showToast(res.data as ToastNotification)
           }
-        })
-
-        // Reset timer for next 3 hours cycle
-        localStorage.setItem(STUDY_TIMER_STORAGE_KEY, String(Date.now()))
+        }
+      } catch (err) {
+        console.warn('[RealtimeNotificationListener] Error checking active study timer break:', err)
       }
     }
 
-    // Check every 60 seconds
+    // Run check every 60 seconds
     const interval = setInterval(checkStudyBreak, 60 * 1000)
 
     return () => {
       clearInterval(interval)
     }
-  }, [showToast])
+  }, [queryClient, showToast])
 
   if (!activeToast) return null
 

@@ -3,7 +3,7 @@
 
 self.addEventListener('push', function (event) {
   let data = {
-    title: 'UPSC Study Tracker',
+    title: 'revizora',
     body: 'You have a new study update!',
     action_route: '/',
   }
@@ -17,7 +17,7 @@ self.addEventListener('push', function (event) {
     }
   }
 
-  const title = data.title || 'UPSC Study Tracker'
+  const title = data.title || 'revizora'
   const options = {
     body: data.body || 'You have a new alert.',
     icon: '/icon-192x192.png',

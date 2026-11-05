@@ -1,7 +1,7 @@
 import { NotificationsView } from '@/components/features/notifications/notifications-view'
 
 export const metadata = {
-  title: 'Notifications | UPSC Study Tracker',
+  title: 'Notifications | revizora',
   description: 'View all notifications, squad pokes, and study reminders.',
 }
 

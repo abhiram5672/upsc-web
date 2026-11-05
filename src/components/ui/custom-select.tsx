@@ -25,6 +25,7 @@ export interface CustomSelectProps {
   icon?: React.ReactNode
   className?: string
   dropdownClassName?: string
+  triggerClassName?: string
   size?: 'sm' | 'md'
   align?: 'left' | 'right'
 }
@@ -42,6 +43,7 @@ export function CustomSelect({
   icon,
   className,
   dropdownClassName,
+  triggerClassName,
   size = 'md',
   align = 'left',
 }: CustomSelectProps) {
@@ -146,8 +148,9 @@ export function CustomSelect({
             ? 'min-h-[36px] px-3 py-1.5 rounded-xl text-xs sm:text-[13px]'
             : 'min-h-[42px] px-3.5 py-2.5 rounded-xl text-sm',
           'flex items-center justify-between gap-2.5',
-          'bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80',
-          'hover:border-slate-300 dark:hover:border-slate-600',
+          triggerClassName
+            ? triggerClassName
+            : 'bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600',
           'focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-offset-white dark:focus:ring-offset-slate-900',
           disabled
             ? 'opacity-50 cursor-not-allowed bg-slate-100/60 dark:bg-slate-800/40'
@@ -180,7 +183,7 @@ export function CustomSelect({
                   {selectedOption.badge}
                 </span>
               )}
-              <span className="text-slate-900 dark:text-white truncate">
+              <span className={cn('truncate', triggerClassName ? 'text-inherit font-semibold' : 'text-slate-900 dark:text-white')}>
                 {selectedOption.label}
               </span>
             </div>

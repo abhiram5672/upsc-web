@@ -65,7 +65,7 @@ export default function SignupPage({ onClose }: SignupPageProps = {}) {
         displayName: name.trim(),
       })
 
-      // Ensure tour triggers and profile is cached for this newly created account
+      // Ensure profile is cached for this newly created account
       if (typeof window !== 'undefined') {
         saveCachedProfile({
           displayName: name.trim() || 'Aspirant',
@@ -73,8 +73,6 @@ export default function SignupPage({ onClose }: SignupPageProps = {}) {
           email: identifier.includes('@') ? identifier.trim() : null,
           phone: !identifier.includes('@') ? identifier.trim() : null,
         })
-        localStorage.setItem('upsc_trigger_tour_on_login', 'true')
-        localStorage.removeItem('upsc_tour_completed')
       }
 
       setInfo('Account created! Signing you in...')
@@ -149,7 +147,7 @@ export default function SignupPage({ onClose }: SignupPageProps = {}) {
             Create account
           </h1>
           <p className="mt-1 text-sm font-normal text-slate-500 dark:text-slate-400">
-            Get started with Study Tracker
+            Get started with revizora
           </p>
         </div>
 

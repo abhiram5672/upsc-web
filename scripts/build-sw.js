@@ -43,7 +43,7 @@ messaging.onBackgroundMessage((payload) => {
   const notificationTitle =
     payload?.notification?.title ||
     payload?.data?.title ||
-    'UPSC Study Tracker';
+    'revizora';
 
   const notificationOptions = {
     body:

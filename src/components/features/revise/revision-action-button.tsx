@@ -87,7 +87,7 @@ export function RevisionActionButton({
         disabled
         aria-disabled="true"
         title="Already logged today"
-        className={`inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-xl text-[14px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 cursor-not-allowed opacity-90 shrink-0 select-none ${className}`}
+        className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] h-11 sm:h-[38px] px-3.5 rounded-xl text-[14px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 cursor-not-allowed opacity-90 shrink-0 select-none ${className}`}
       >
         <Check className="size-4 stroke-[2.5]" />
         <span>Done</span>
@@ -100,7 +100,7 @@ export function RevisionActionButton({
     return (
       <span
         aria-disabled="true"
-        className={`inline-flex items-center text-[13px] font-medium text-slate-400 dark:text-slate-500 cursor-not-allowed select-none shrink-0 ${className}`}
+        className={`inline-flex items-center min-h-[44px] sm:min-h-0 text-[13px] font-medium text-slate-400 dark:text-slate-500 cursor-not-allowed select-none shrink-0 ${className}`}
       >
         Upcoming · {state.formattedDate}
       </span>
@@ -113,7 +113,7 @@ export function RevisionActionButton({
       type="button"
       onClick={onLog}
       disabled={isLoading}
-      className={`inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-xl text-[14px] font-semibold shadow-xs hover:opacity-90 active:scale-95 cursor-pointer disabled:opacity-50 transition-all shrink-0 ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] h-11 sm:h-[38px] px-3.5 rounded-xl text-[14px] font-semibold shadow-xs hover:opacity-90 active:scale-95 cursor-pointer disabled:opacity-50 transition-all shrink-0 ${className}`}
       style={{
         backgroundColor: currentAccentColor,
         color: currentAccentForeground,

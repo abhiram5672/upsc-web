@@ -122,18 +122,52 @@ export function useClassesData() {
   const setStatusMutation = useMutation<
     void,
     Error,
-    { id: string; status: ClassStatus }
+    { id: string; status: ClassStatus },
+    { previousClasses?: ClassItem[]; previousDashboard?: unknown }
   >({
-    mutationFn: async ({ id, status }) => {
-      const { error } = await updateClassStatus(supabase, id, status)
-      if (error) throw error
-    },
     onMutate: async ({ id, status }) => {
       await queryClient.cancelQueries({ queryKey: ['classes'] })
+      await queryClient.cancelQueries({ queryKey: ['dashboard'] })
+
+      const previousClasses = queryClient.getQueryData<ClassItem[]>(['classes'])
+      const previousDashboard = queryClient.getQueryData(['dashboard'])
+
+      // Optimistically update classes cache
       queryClient.setQueryData<ClassItem[]>(['classes'], (old) => {
         if (!old) return []
         return old.map((c) => (c.id === id ? { ...c, status } : c))
       })
+
+      // Optimistically update dashboard todayClasses cache so badge and hours update instantly
+      queryClient.setQueryData(['dashboard'], (old: any) => {
+        if (!old?.todayClasses) return old
+        const updatedClasses = old.todayClasses.map((c: any) =>
+          c.id === id ? { ...c, status } : c
+        )
+        const classHoursAttended = updatedClasses
+          .filter((c: any) => c.status === 'Attended')
+          .reduce((sum: number, c: any) => sum + (c.hours || 0), 0)
+
+        return {
+          ...old,
+          todayClasses: updatedClasses,
+          classHoursAttended,
+        }
+      })
+
+      return { previousClasses, previousDashboard }
+    },
+    mutationFn: async ({ id, status }) => {
+      const { error } = await updateClassStatus(supabase, id, status)
+      if (error) throw error
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousClasses) {
+        queryClient.setQueryData(['classes'], context.previousClasses)
+      }
+      if (context?.previousDashboard) {
+        queryClient.setQueryData(['dashboard'], context.previousDashboard)
+      }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['classes'] })
