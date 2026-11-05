@@ -50,8 +50,8 @@ messaging.onBackgroundMessage((payload) => {
       payload?.notification?.body ||
       payload?.data?.body ||
       'You have a new update.',
-    icon: '/icon.svg',
-    badge: '/icon.svg',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
     data: {
       url: payload?.data?.url || '/revise',
       ...payload?.data,
