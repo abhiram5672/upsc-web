@@ -13,7 +13,7 @@ import {
   isSameKolkataDay,
   getKolkataLeaderboardRanges,
 } from '../src/lib/kolkata-date'
-import { parseAppSettings, DEFAULT_APP_SETTINGS, DEFAULT_MANDATORY_RULE_LABELS } from '../src/lib/settings'
+import { parseAppSettings, DEFAULT_APP_SETTINGS, DEFAULT_MANDATORY_RULE_LABELS, getActivityLabels } from '../src/lib/settings'
 import { addDaysToDateString, formatDueShort } from '../src/lib/pts'
 
 describe('UNIT-001 & UNIT-002: Study Hour Allocation Logic', () => {
@@ -460,6 +460,43 @@ describe('UNIT-013: AppSettings Model Parsing & Defaults', () => {
       assert.strictEqual(standardAlloc.rev, customAlloc.rev)
       assert.strictEqual(standardAlloc.total, customAlloc.total)
     }
+  })
+
+  it('getActivityLabels returns default labels when settings is null, undefined, or empty', () => {
+    assert.deepStrictEqual(getActivityLabels(null), DEFAULT_MANDATORY_RULE_LABELS)
+    assert.deepStrictEqual(getActivityLabels(undefined), DEFAULT_MANDATORY_RULE_LABELS)
+    assert.deepStrictEqual(getActivityLabels({}), DEFAULT_MANDATORY_RULE_LABELS)
+    assert.deepStrictEqual(getActivityLabels({ mandatory_rule_labels: null }), DEFAULT_MANDATORY_RULE_LABELS)
+  })
+
+  it('getActivityLabels returns custom labels when set', () => {
+    const custom = {
+      mandatory_rule_labels: {
+        ca: 'Editorials',
+        aw: 'GS Answers',
+        rev: 'Mock Revision',
+      },
+    }
+    assert.deepStrictEqual(getActivityLabels(custom), {
+      ca: 'Editorials',
+      aw: 'GS Answers',
+      rev: 'Mock Revision',
+    })
+  })
+
+  it('getActivityLabels falls back to default label when a label is empty or whitespace', () => {
+    const partiallyEmpty = {
+      mandatory_rule_labels: {
+        ca: '',
+        aw: '   ',
+        rev: 'Spaced Repetition',
+      },
+    }
+    assert.deepStrictEqual(getActivityLabels(partiallyEmpty), {
+      ca: 'Current Affairs',
+      aw: 'Answer Writing',
+      rev: 'Spaced Repetition',
+    })
   })
 })
 

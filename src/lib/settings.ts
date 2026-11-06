@@ -113,3 +113,39 @@ export function parseAppSettings(m: Record<string, unknown> | null): AppSettings
     mandatoryRuleLabels: labels,
   }
 }
+
+
+/**
+ * Resolves user activity labels from settings, falling back to DEFAULT_MANDATORY_RULE_LABELS
+ * for null/undefined settings, missing labels, or empty/whitespace-only values.
+ */
+export function getActivityLabels(
+  settings?: {
+    mandatory_rule_labels?: Partial<MandatoryRuleLabels> | null
+    mandatoryRuleLabels?: Partial<MandatoryRuleLabels> | null
+  } | null
+): MandatoryRuleLabels {
+  if (!settings) {
+    return DEFAULT_MANDATORY_RULE_LABELS
+  }
+
+  const rawLabels = settings.mandatory_rule_labels ?? settings.mandatoryRuleLabels
+  if (!rawLabels) {
+    return DEFAULT_MANDATORY_RULE_LABELS
+  }
+
+  const ca =
+    typeof rawLabels.ca === 'string' && rawLabels.ca.trim()
+      ? rawLabels.ca.trim().slice(0, 30)
+      : DEFAULT_MANDATORY_RULE_LABELS.ca
+  const aw =
+    typeof rawLabels.aw === 'string' && rawLabels.aw.trim()
+      ? rawLabels.aw.trim().slice(0, 30)
+      : DEFAULT_MANDATORY_RULE_LABELS.aw
+  const rev =
+    typeof rawLabels.rev === 'string' && rawLabels.rev.trim()
+      ? rawLabels.rev.trim().slice(0, 30)
+      : DEFAULT_MANDATORY_RULE_LABELS.rev
+
+  return { ca, aw, rev }
+}
