@@ -28,6 +28,7 @@ export interface CustomSelectProps {
   triggerClassName?: string
   size?: 'sm' | 'md'
   align?: 'left' | 'right'
+  direction?: 'auto' | 'down' | 'up'
 }
 
 export function CustomSelect({
@@ -46,6 +47,7 @@ export function CustomSelect({
   triggerClassName,
   size = 'md',
   align = 'left',
+  direction = 'auto',
 }: CustomSelectProps) {
   const { currentAccentColor } = useAppTheme()
   const [isOpen, setIsOpen] = useState(false)
@@ -75,19 +77,19 @@ export function CustomSelect({
     )
   }, [options, search, isSearchable])
 
-  // Check positioning (open upwards if tight space below)
+  // Check positioning (open upwards if tight space below in auto mode)
   useEffect(() => {
-    if (isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect()
-      const spaceBelow = window.innerHeight - rect.bottom
-      const approxMenuHeight = 260
-      if (spaceBelow < approxMenuHeight && rect.top > approxMenuHeight) {
-        setOpenUpwards(true)
-      } else {
-        setOpenUpwards(false)
-      }
+    if (direction !== 'auto' || !isOpen || !containerRef.current) return
+
+    const rect = containerRef.current.getBoundingClientRect()
+    const spaceBelow = window.innerHeight - rect.bottom
+    const approxMenuHeight = 260
+    if (spaceBelow < approxMenuHeight && rect.top > approxMenuHeight) {
+      setOpenUpwards(true)
+    } else {
+      setOpenUpwards(false)
     }
-  }, [isOpen])
+  }, [isOpen, direction])
 
   // Close on outside click
   useEffect(() => {
@@ -134,7 +136,7 @@ export function CustomSelect({
   }
 
   return (
-    <div ref={containerRef} className={cn('relative w-full', className)}>
+    <div ref={containerRef} className={cn('relative w-full', isOpen && 'z-30', className)}>
       {/* Trigger Button */}
       <button
         id={id}
@@ -208,7 +210,7 @@ export function CustomSelect({
           className={cn(
             'absolute z-50',
             align === 'right' ? 'right-0' : 'left-0',
-            openUpwards ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
+            (direction === 'down' ? false : direction === 'up' ? true : openUpwards) ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
             'min-w-full w-max max-w-[min(calc(100vw-2rem),440px)] rounded-2xl overflow-hidden',
             'bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-700/90',
             'shadow-[0_16px_40px_rgba(0,0,0,0.16)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.7)]',
