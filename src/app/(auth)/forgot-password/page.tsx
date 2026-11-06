@@ -37,10 +37,14 @@ export default function ForgotPasswordPage() {
 
     try {
       const supabase = createClient()
-      const redirectTo =
-        typeof window !== 'undefined'
-          ? `${window.location.origin}/reset-password`
-          : '/reset-password'
+      const siteUrl =
+        process.env.NEXT_PUBLIC_SITE_URL ||
+        (process.env.NODE_ENV === 'production'
+          ? 'https://revizora.in'
+          : typeof window !== 'undefined'
+            ? window.location.origin
+            : 'http://localhost:3000')
+      const redirectTo = `${siteUrl.replace(/\/$/, '')}/reset-password`
 
       await supabase.auth.resetPasswordForEmail(parsed.data.email, {
         redirectTo,
