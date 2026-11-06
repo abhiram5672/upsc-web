@@ -18,7 +18,7 @@ interface SignupPageProps {
 export default function SignupPage({ onClose }: SignupPageProps = {}) {
   const router = useRouter()
   const [name, setName] = useState('')
-  const [identifier, setIdentifier] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [obscure, setObscure] = useState(true)
   const [loading, setLoading] = useState(false)
@@ -36,10 +36,10 @@ export default function SignupPage({ onClose }: SignupPageProps = {}) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!name.trim() || !identifier.trim()) {
+    if (!name.trim() || !email.trim()) {
       setError({
         title: 'Missing information',
-        message: 'Fill in your name and email or phone number.',
+        message: 'Fill in your name and email.',
         action: 'Fill in all fields to create an account.',
       })
       return
@@ -60,7 +60,7 @@ export default function SignupPage({ onClose }: SignupPageProps = {}) {
 
     try {
       const data = await signUp({
-        identifier: identifier.trim(),
+        identifier: email.trim(),
         password,
         displayName: name.trim(),
       })
@@ -70,8 +70,8 @@ export default function SignupPage({ onClose }: SignupPageProps = {}) {
         saveCachedProfile({
           displayName: name.trim() || 'Aspirant',
           avatarId: 1,
-          email: identifier.includes('@') ? identifier.trim() : null,
-          phone: !identifier.includes('@') ? identifier.trim() : null,
+          email: email.trim(),
+          phone: null,
         })
       }
 
@@ -86,7 +86,7 @@ export default function SignupPage({ onClose }: SignupPageProps = {}) {
       // If session was not immediately attached, automatically log in
       try {
         const loginData = await signIn({
-          identifier: identifier.trim(),
+          identifier: email.trim(),
           password,
         })
         if (loginData?.session) {
@@ -109,7 +109,7 @@ export default function SignupPage({ onClose }: SignupPageProps = {}) {
       if (errMsg.includes('already registered') || errMsg.includes('already exists')) {
         try {
           const loginData = await signIn({
-            identifier: identifier.trim(),
+            identifier: email.trim(),
             password,
           })
           if (loginData?.session) {
@@ -173,19 +173,19 @@ export default function SignupPage({ onClose }: SignupPageProps = {}) {
 
           <div className="space-y-1.5">
             <label
-              htmlFor="identifier"
+              htmlFor="email"
               className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300"
             >
-              Email or phone number
+              Email
             </label>
             <Input
-              id="identifier"
-              name="identifier"
-              type="text"
-              autoComplete="username"
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="Email or phone number"
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Email"
               disabled={loading}
               className="text-sm font-normal"
             />
