@@ -7,7 +7,8 @@
     "build:sw": "node scripts/build-sw.js",
     "build": "node scripts/build-sw.js && next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "npx tsx --test \"tests/**/*.test.ts\" \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
