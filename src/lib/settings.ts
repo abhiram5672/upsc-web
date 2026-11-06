@@ -35,12 +35,20 @@ export function parseAppSettings(m: Record<string, unknown> | null): AppSettings
 
   let gaps: number[] = [1, 7, 30]
   if (Array.isArray(m.revision_gaps) && m.revision_gaps.length > 0) {
-    gaps = m.revision_gaps.map((x) => Number(x)).filter((x) => !isNaN(x))
+    const valid = m.revision_gaps
+      .filter((x) => x !== null && x !== undefined && typeof x !== 'boolean' && x !== '')
+      .map((x) => Number(x))
+      .filter((x) => Number.isInteger(x) && x > 0)
+    gaps = valid.length > 0 ? valid : [1, 7, 30]
   }
 
   let ptsGaps: number[] = [1, 2, 4, 7]
   if (Array.isArray(m.pts_revision_gaps) && m.pts_revision_gaps.length > 0) {
-    ptsGaps = m.pts_revision_gaps.map((x) => Number(x)).filter((x) => !isNaN(x))
+    const validPts = m.pts_revision_gaps
+      .filter((x) => x !== null && x !== undefined && typeof x !== 'boolean' && x !== '')
+      .map((x) => Number(x))
+      .filter((x) => Number.isInteger(x) && x > 0)
+    ptsGaps = validPts.length > 0 ? validPts : [1, 2, 4, 7]
   }
 
   let rulesList: MandatoryRule[] = []
