@@ -16,6 +16,7 @@ import { useRevisionsData } from '@/hooks/use-revisions-data'
 import {
   usePtsRevisionsDue,
   usePtsMutations,
+  usePtsCards,
 } from '@/hooks/use-pts-data'
 import type { PtsRevisionItem, PtsCard } from '@/lib/pts'
 import type { TopicItem as SyllabusTopicItem } from '@/hooks/use-syllabus'
@@ -25,7 +26,7 @@ import {
   toUtcDatePart,
 } from '@/components/features/revise/revision-action-button'
 
-export type TodoItemType = 'manual' | 'syllabus_revision' | 'exam_revision'
+export type TodoItemType = 'manual' | 'syllabus_revision' | 'exam_revision' | 'exam_schedule'
 
 export interface UnifiedTodoItem {
   id: string
@@ -45,6 +46,9 @@ export interface UnifiedTodoItem {
   ptsItem?: {
     topicId: string
     testId?: string
+  }
+  examItem?: {
+    testId: string
   }
 }
 
@@ -274,6 +278,42 @@ function extractPtsRevisionsDueToday(
   return items
 }
 
+function extractExamSchedulesDueToday(
+  ptsCards: PtsCard[],
+  isToday: (dateStr: string | null | undefined) => boolean,
+  isDueTodayOrEarlier: (dateStr: string | null | undefined) => boolean,
+  locallyCompletedIds: Set<string>
+): UnifiedTodoItem[] {
+  const items: UnifiedTodoItem[] = []
+  if (!Array.isArray(ptsCards)) return items
+
+  for (const card of ptsCards) {
+    if (!card.testDate) continue
+    const isScheduledToday = isToday(card.testDate)
+    const isOverdue = isDueTodayOrEarlier(card.testDate) && !card.completed
+    const isCompletedLocally = locallyCompletedIds.has(`exam-${card.id}`)
+    const isDone = Boolean(card.completed) || isCompletedLocally
+
+    if (isScheduledToday || isOverdue || isDone) {
+      items.push({
+        id: `exam-${card.id}`,
+        itemType: 'exam_schedule',
+        title: card.title,
+        subtitle: `${card.testNo} · ${card.type}`,
+        badge: card.testNo || 'Exam',
+        dueDate: card.testDate,
+        done: isDone,
+        doneOn: isDone ? card.testDate : null,
+        examItem: {
+          testId: card.id,
+        },
+      })
+    }
+  }
+
+  return items
+}
+
 function extractManualTodosDueToday(
   todos: TodoItem[],
   isToday: (dateStr: string | null | undefined) => boolean
@@ -309,7 +349,12 @@ export function useTodos() {
     undoRevision: undoSyllabusRevision,
   } = useRevisionsData()
   const { data: ptsRevisions = [] } = usePtsRevisionsDue()
-  const { completeRevision: completePtsRevision } = usePtsMutations()
+  const {
+    completeRevision: completePtsRevision,
+    undoRevision: undoPtsRevision,
+    setTestCompleted,
+  } = usePtsMutations()
+  const { data: ptsCards = [] } = usePtsCards()
 
   const [activeItemId, setActiveItemId] = useState<string | null>(null)
   const [locallyCompletedIds, setLocallyCompletedIds] = useState<Set<string>>(new Set())
@@ -469,14 +514,20 @@ export function useTodos() {
     )
     const ptsList = extractPtsRevisionsDueToday(
       ptsRevisions,
-      cachedPtsCards,
+      ptsCards.length > 0 ? ptsCards : cachedPtsCards,
       isToday,
       isLoggedToday,
       locallyCompletedIds
     )
+    const examList = extractExamSchedulesDueToday(
+      ptsCards.length > 0 ? ptsCards : cachedPtsCards || [],
+      isToday,
+      isDueTodayOrEarlier,
+      locallyCompletedIds
+    )
     const manualList = extractManualTodosDueToday(query.data || [], isToday)
 
-    const combined = [...syllabusList, ...ptsList, ...manualList]
+    const combined = [...syllabusList, ...ptsList, ...examList, ...manualList]
 
     // Sort: active (uncompleted) first, then completed; tiebreak by title
     return combined.sort((a, b) => {
@@ -488,6 +539,7 @@ export function useTodos() {
   }, [
     revisionsData,
     ptsRevisions,
+    ptsCards,
     query.data,
     isToday,
     isDueTodayOrEarlier,
@@ -527,12 +579,33 @@ export function useTodos() {
               subtopicId: item.syllabusItem.subtopicId,
             })
           }
+        } else if (item.itemType === 'exam_schedule' && item.examItem) {
+          const nextDone = !item.done
+          setLocallyCompletedIds((prev) => {
+            const next = new Set(prev)
+            if (nextDone) {
+              next.add(item.id)
+            } else {
+              next.delete(item.id)
+            }
+            return next
+          })
+          await setTestCompleted({
+            id: item.examItem.testId,
+            completed: nextDone,
+          })
         } else if (item.itemType === 'exam_revision' && item.ptsItem) {
+          const rawId = item.ptsItem.topicId
           if (!item.done) {
-            setLocallyCompletedIds((prev) =>
-              new Set(prev).add(item.ptsItem!.topicId)
-            )
-            await completePtsRevision(item.ptsItem.topicId)
+            setLocallyCompletedIds((prev) => new Set(prev).add(rawId))
+            await completePtsRevision(rawId)
+          } else {
+            setLocallyCompletedIds((prev) => {
+              const next = new Set(prev)
+              next.delete(rawId)
+              return next
+            })
+            await undoPtsRevision(rawId)
           }
         }
       } catch (err) {
@@ -547,10 +620,25 @@ export function useTodos() {
             }
             return next
           })
-        } else if (item.itemType === 'exam_revision' && item.ptsItem) {
+        } else if (item.itemType === 'exam_schedule' && item.examItem) {
           setLocallyCompletedIds((prev) => {
             const next = new Set(prev)
-            next.delete(item.ptsItem!.topicId)
+            if (item.done) {
+              next.add(item.id)
+            } else {
+              next.delete(item.id)
+            }
+            return next
+          })
+        } else if (item.itemType === 'exam_revision' && item.ptsItem) {
+          const rawId = item.ptsItem.topicId
+          setLocallyCompletedIds((prev) => {
+            const next = new Set(prev)
+            if (item.done) {
+              next.add(rawId)
+            } else {
+              next.delete(rawId)
+            }
             return next
           })
         }
@@ -560,7 +648,7 @@ export function useTodos() {
         setActiveItemId(null)
       }
     },
-    [toggleDoneMutation, completeSyllabusRevision, undoSyllabusRevision, completePtsRevision]
+    [toggleDoneMutation, completeSyllabusRevision, undoSyllabusRevision, completePtsRevision, undoPtsRevision, setTestCompleted]
   )
 
   return {

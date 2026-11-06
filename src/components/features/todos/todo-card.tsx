@@ -15,7 +15,6 @@ import { useTodos, type UnifiedTodoItem } from '@/hooks/use-todos'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
 import { TodoPopup } from './todo-popup'
 import { ShowAllList } from '@/components/shared/show-all-list'
-import type { TodoItem } from '@/lib/rpc/todos'
 import { cn } from '@/lib/utils'
 
 interface TodoCardProps {
@@ -93,7 +92,7 @@ export function TodoCard({
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Topics, subtopics, and revisions scheduled for today
+                Topics, subtopics, exam schedules, and revisions for today
               </p>
             </div>
           </div>
@@ -237,11 +236,11 @@ export function TodoCard({
                     <button
                       type="button"
                       onClick={() => toggleItem(item)}
-                      disabled={isOperating || (item.itemType === 'exam_revision' && item.done)}
+                      disabled={isOperating}
                       aria-label={item.done ? 'Mark as incomplete' : 'Mark as complete'}
                       className={cn(
                         'size-11 sm:size-7 -m-2.5 sm:-m-0.5 rounded-full flex items-center justify-center shrink-0 cursor-pointer',
-                        item.done && item.itemType === 'exam_revision' && 'cursor-default'
+                        item.done && 'opacity-90'
                       )}
                     >
                       <span
@@ -280,6 +279,8 @@ export function TodoCard({
                               ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
                               : item.itemType === 'exam_revision'
                               ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
+                              : item.itemType === 'exam_schedule'
+                              ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
                               : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
                           )}
                         >
@@ -287,6 +288,8 @@ export function TodoCard({
                             ? 'Syllabus Rev'
                             : item.itemType === 'exam_revision'
                             ? 'Exam Rev'
+                            : item.itemType === 'exam_schedule'
+                            ? 'Exam Test'
                             : 'To-Do'}
                         </span>
                         {item.subtitle && (

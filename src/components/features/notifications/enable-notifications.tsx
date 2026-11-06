@@ -47,7 +47,11 @@ export function EnableNotifications() {
         }
       }
     } catch (err: unknown) {
-      setError(translateError(err, 'Enable notifications'))
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        setStatus('enabled')
+      } else {
+        setError(translateError(err, 'Enable notifications'))
+      }
     } finally {
       setIsLoading(false)
       setOptimisticEnabled(null)

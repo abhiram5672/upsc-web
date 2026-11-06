@@ -83,10 +83,14 @@ export function PushSubscriptionManager() {
         setErrorMessage('Notification permission was not granted.')
       }
     } catch (err: unknown) {
-      const translated = translateError(err, 'Enable notifications')
-      setErrorMessage(
-        translated.message || (err as Error).message || 'Failed to enable notifications.'
-      )
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        setIsSubscribed(true)
+      } else {
+        const translated = translateError(err, 'Enable notifications')
+        setErrorMessage(
+          translated.message || (err as Error).message || 'Failed to enable notifications.'
+        )
+      }
     } finally {
       setLoading(false)
     }

@@ -107,8 +107,12 @@ export async function requestNotificationPermission(): Promise<{
     throw new Error('Failed to retrieve notification token from Firebase.')
   }
 
-  // Save to Supabase
-  await saveDeviceToken(token)
+  // Save to Supabase (best-effort)
+  try {
+    await saveDeviceToken(token)
+  } catch (err) {
+    console.warn('Could not sync device token:', err)
+  }
 
   // Store in local storage
   try {

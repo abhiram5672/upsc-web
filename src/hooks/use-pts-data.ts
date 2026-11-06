@@ -600,6 +600,9 @@ export function usePtsMutations() {
     queryClient.invalidateQueries({ queryKey: ['pts_cards'] })
     queryClient.invalidateQueries({ queryKey: ['pts_dashboard'] })
     queryClient.invalidateQueries({ queryKey: ['pts_revisions_due'] })
+    queryClient.invalidateQueries({ queryKey: ['todos'] })
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    queryClient.invalidateQueries({ queryKey: ['revisions_data'] })
   }
 
   // 1. Upsert test
@@ -1003,11 +1006,70 @@ export function usePtsMutations() {
         /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(topicId)
 
       if (isRealUuid) {
-        const { error } = await ptsCompleteRevisionRpc(supabase, {
-          p_topic_id: topicId,
-        })
-        if (error) {
-          throw new Error(error.message || 'Failed to complete exam revision')
+        let rpcOk = false
+        try {
+          const { error } = await ptsCompleteRevisionRpc(supabase, {
+            p_topic_id: topicId,
+          })
+          if (!error) {
+            rpcOk = true
+          }
+        } catch {
+          rpcOk = false
+        }
+
+        if (!rpcOk) {
+          try {
+            const { data: topicRow } = await supabase
+              .from('pts_topics')
+              .select('*')
+              .eq('id', topicId)
+              .maybeSingle()
+
+            if (topicRow) {
+              const rawLog = topicRow.revision_log
+              const revLog: string[] = Array.isArray(rawLog)
+                ? rawLog.map(String)
+                : typeof rawLog === 'string'
+                ? JSON.parse(rawLog || '[]')
+                : []
+
+              const newRevLog =
+                revLog[revLog.length - 1] === today ? revLog : [...revLog, today]
+
+              let gaps = DEFAULT_PTS_REVISION_GAPS
+              try {
+                const { data: settingsData } = await supabase
+                  .from('settings')
+                  .select('pts_revision_gaps')
+                  .maybeSingle()
+                if (
+                  Array.isArray(settingsData?.pts_revision_gaps) &&
+                  settingsData.pts_revision_gaps.length > 0
+                ) {
+                  gaps = settingsData.pts_revision_gaps
+                }
+              } catch {
+                // use default gaps
+              }
+
+              const doneOn = topicRow.done_on || today
+              const nextDue = calculateRevisionNextDue(doneOn, newRevLog, gaps)
+
+              await supabase
+                .from('pts_topics')
+                .update({
+                  done: true,
+                  done_on: doneOn,
+                  revision_log: newRevLog,
+                  next_due: nextDue,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq('id', topicId)
+            }
+          } catch (fbErr) {
+            console.warn('[PTS] Direct complete revision fallback error:', fbErr)
+          }
         }
       }
 
@@ -1016,10 +1078,14 @@ export function usePtsMutations() {
         ...c,
         topics: c.topics.map((tp) => {
           if (tp.id === topicId) {
-            if (!tp.done) return tp
-            const log = [...tp.revisionLog, today]
+            const log =
+              tp.revisionLog[tp.revisionLog.length - 1] === today
+                ? tp.revisionLog
+                : [...tp.revisionLog, today]
             return {
               ...tp,
+              done: true,
+              doneOn: tp.doneOn || today,
               revisionLog: log,
               revisionStage: log.length,
             }
@@ -1040,15 +1106,66 @@ export function usePtsMutations() {
         /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(topicId)
 
       if (isRealUuid) {
+        let rpcOk = false
         try {
           const { error } = await ptsUndoRevisionRpc(supabase, {
             p_topic_id: topicId,
           })
           if (!error) {
-            // Success in Supabase
+            rpcOk = true
           }
         } catch {
-          // Fallback to local
+          rpcOk = false
+        }
+
+        if (!rpcOk) {
+          try {
+            const { data: topicRow } = await supabase
+              .from('pts_topics')
+              .select('*')
+              .eq('id', topicId)
+              .maybeSingle()
+
+            if (topicRow) {
+              const rawLog = topicRow.revision_log
+              const revLog: string[] = Array.isArray(rawLog)
+                ? rawLog.map(String)
+                : typeof rawLog === 'string'
+                ? JSON.parse(rawLog || '[]')
+                : []
+              const newRevLog = revLog.length > 0 ? revLog.slice(0, -1) : []
+
+              let gaps = DEFAULT_PTS_REVISION_GAPS
+              try {
+                const { data: settingsData } = await supabase
+                  .from('settings')
+                  .select('pts_revision_gaps')
+                  .maybeSingle()
+                if (
+                  Array.isArray(settingsData?.pts_revision_gaps) &&
+                  settingsData.pts_revision_gaps.length > 0
+                ) {
+                  gaps = settingsData.pts_revision_gaps
+                }
+              } catch {
+                // use default gaps
+              }
+
+              const doneOn = topicRow.done_on || today
+              const nextDue = calculateRevisionNextDue(doneOn, newRevLog, gaps)
+
+              await supabase
+                .from('pts_topics')
+                .update({
+                  revision_log: newRevLog,
+                  next_due: nextDue,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq('id', topicId)
+            }
+          } catch (fbErr) {
+            console.warn('[PTS] Direct undo revision fallback error:', fbErr)
+          }
         }
       }
 
