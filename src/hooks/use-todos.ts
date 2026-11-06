@@ -328,7 +328,8 @@ export function useTodos() {
     (dateStr: string | null | undefined): boolean => {
       if (!dateStr) return false
       const part = toUtcDatePart(dateStr)
-      return part === todayStr || part === utcTodayStr
+      const todayKolkata = getKolkataTodayString()
+      return part === todayKolkata || part === todayStr || part === utcTodayStr
     },
     [todayStr, utcTodayStr]
   )
@@ -337,8 +338,8 @@ export function useTodos() {
     (dateStr: string | null | undefined): boolean => {
       const part = toUtcDatePart(dateStr)
       if (!part) return false
-      const todayUtc = getUtcTodayString()
-      return part <= todayUtc
+      const today = getKolkataTodayString()
+      return part <= today
     },
     []
   )

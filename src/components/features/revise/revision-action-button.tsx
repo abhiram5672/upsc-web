@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { RotateCcw, Check, Loader2 } from 'lucide-react'
+import { getKolkataTodayString } from '@/lib/kolkata-date'
 
 export interface RevisionActionButtonProps {
   nextDue: string | null
@@ -45,22 +46,22 @@ export function getRevisionActionState(
   nextDue: string | null,
   revisionLog: string[] = []
 ): RevisionActionState {
-  const todayUtc = getUtcTodayString()
+  const today = getKolkataTodayString()
 
-  // 1. Already logged today (the last revision_log entry is today in UTC)
+  // 1. Already logged today (the last revision_log entry is today in Kolkata time)
   if (revisionLog.length > 0) {
     const lastLog = toUtcDatePart(revisionLog[revisionLog.length - 1])
-    if (lastLog === todayUtc) {
+    if (lastLog === today) {
       return { type: 'DONE' }
     }
   }
 
-  // 2. Due on a later date in UTC
-  const dueUtc = toUtcDatePart(nextDue)
-  if (dueUtc && dueUtc > todayUtc) {
+  // 2. Due on a later date in Kolkata time
+  const due = toUtcDatePart(nextDue)
+  if (due && due > today) {
     return {
       type: 'UPCOMING',
-      formattedDate: formatDate(dueUtc),
+      formattedDate: formatDate(due),
     }
   }
 
