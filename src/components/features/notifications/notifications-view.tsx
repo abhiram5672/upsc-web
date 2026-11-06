@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
+import { ShowAllList } from '@/components/shared/show-all-list'
 import { useAppTheme } from '@/context/theme-context'
 import {
   useUserNotifications,
@@ -190,8 +191,12 @@ export function NotificationsView() {
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
-              {filteredNotifications.map((notif) => {
+            <ShowAllList
+              items={filteredNotifications}
+              initialLimit={10}
+              listClassName="space-y-3"
+              keyExtractor={(notif) => notif.id}
+              renderItem={(notif) => {
                 return (
                   <GlassCardInner
                     key={notif.id}
@@ -262,8 +267,8 @@ export function NotificationsView() {
                     </div>
                   </GlassCardInner>
                 )
-              })}
-            </div>
+}}
+            />
           )}
         </GlassCard>
       </div>

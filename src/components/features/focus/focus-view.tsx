@@ -19,7 +19,9 @@ import { useAppTheme } from '@/context/theme-context'
 import { useFocusTimer, ACTIVITIES } from '@/hooks/use-focus-timer'
 import { useDashboardData } from '@/hooks/use-dashboard-data'
 import { allocationFor } from '@/lib/allocation'
+import { getActivityLabels } from '@/lib/settings'
 import { showError } from '@/components/shared/error-message'
+import { ShowAllList } from '@/components/shared/show-all-list'
 
 function formatSeconds(totalSeconds: number): string {
   const h = Math.floor(totalSeconds / 3600)
@@ -97,7 +99,7 @@ function formatTime(isoString: string): string {
 interface ActivityCardProps {
   activity: 'ca' | 'aw' | 'rev'
   title: string
-  desc: string
+  desc?: string
   icon: React.ReactNode
   loggedMinutes: number
   loggedSeconds?: number
@@ -112,7 +114,6 @@ interface ActivityCardProps {
 function ActivityCard({
   activity,
   title,
-  desc,
   icon,
   loggedMinutes,
   loggedSeconds = 0,
@@ -171,14 +172,9 @@ function ActivityCard({
         </div>
 
         {/* Title */}
-        <h3 className="text-[20px] font-semibold text-slate-900 dark:text-white leading-snug mb-[8px]">
+        <h3 className="text-[20px] font-semibold text-slate-900 dark:text-white leading-snug mb-[16px]">
           {title}
         </h3>
-
-        {/* Description */}
-        <p className="text-[15px] font-normal text-slate-600 dark:text-slate-400 leading-relaxed mb-[16px]">
-          {desc}
-        </p>
       </div>
 
       {/* Button */}
@@ -222,6 +218,11 @@ export function FocusView() {
   } = useFocusTimer()
 
   const { data: dashboardData } = useDashboardData()
+
+  const activityLabels = useMemo(
+    () => getActivityLabels(dashboardData?.settings),
+    [dashboardData?.settings]
+  )
 
   const [startingActivity, setStartingActivity] = useState<string | null>(null)
 
@@ -311,7 +312,7 @@ export function FocusView() {
 
                 <div className="space-y-1">
                   <h2 className="text-xl sm:text-[22px] font-semibold tracking-[-0.01em] text-slate-900 dark:text-white">
-                    {ACTIVITIES[running.activity]?.fullLabel || running.subject}
+                    {activityLabels[running.activity] || ACTIVITIES[running.activity]?.fullLabel || running.subject}
                   </h2>
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2 tabular-nums">
                     <Clock className="size-3.5" />
@@ -369,8 +370,7 @@ export function FocusView() {
               {/* Current Affairs Card */}
               <ActivityCard
                 activity="ca"
-                title="Current Affairs"
-                desc={ACTIVITIES.ca.desc}
+                title={activityLabels.ca}
                 icon={<BookOpen className="size-5" />}
                 loggedMinutes={todayMinutesByActivity.ca}
                 loggedSeconds={todaySecondsByActivity.ca}
@@ -385,8 +385,7 @@ export function FocusView() {
               {/* Answer Writing Card */}
               <ActivityCard
                 activity="aw"
-                title="Answer Writing"
-                desc={ACTIVITIES.aw.desc}
+                title={activityLabels.aw}
                 icon={<PenTool className="size-5" />}
                 loggedMinutes={todayMinutesByActivity.aw}
                 loggedSeconds={todaySecondsByActivity.aw}
@@ -401,8 +400,7 @@ export function FocusView() {
               {/* Revision Card */}
               <ActivityCard
                 activity="rev"
-                title="Revision"
-                desc={ACTIVITIES.rev.desc}
+                title={activityLabels.rev}
                 icon={<RotateCcw className="size-5" />}
                 loggedMinutes={todayMinutesByActivity.rev}
                 loggedSeconds={todaySecondsByActivity.rev}
@@ -444,8 +442,12 @@ export function FocusView() {
               </p>
             </div>
           ) : (
-            <div className="space-y-[12px]">
-              {sessions.map((s) => (
+            <ShowAllList
+              items={sessions}
+              initialLimit={5}
+              listClassName="space-y-[12px]"
+              keyExtractor={(s) => s.id}
+              renderItem={(s) => (
                 <GlassCardInner
                   key={s.id}
                   className="p-4 flex items-center justify-between gap-3"
@@ -453,7 +455,7 @@ export function FocusView() {
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
-                        {ACTIVITIES[s.activity]?.label || s.subject}
+                        {activityLabels[s.activity] || ACTIVITIES[s.activity]?.label || s.subject}
                       </span>
                       <span className="text-[16px] font-semibold tracking-[0.04em] px-2.5 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-400 uppercase">
                         {s.activity}
@@ -485,8 +487,8 @@ export function FocusView() {
                     </button>
                   </div>
                 </GlassCardInner>
-              ))}
-            </div>
+              )}
+            />
           )}
         </GlassCard>
       </div>

@@ -26,6 +26,7 @@ import { translateError, type TranslatedError } from '@/lib/errors/translate-err
 import { ErrorMessage } from '@/components/shared/error-message'
 import { EnableNotifications } from '@/components/features/notifications/enable-notifications'
 import { useTour } from '@/context/tour-context'
+import { DEFAULT_MANDATORY_RULE_LABELS, type MandatoryRuleLabels } from '@/lib/settings'
 
 interface RuleInputRow {
   fromHours: number | ''
@@ -62,6 +63,7 @@ export function SettingsView() {
   ])
   const [rulesSavedSuccess, setRulesSavedSuccess] = useState(false)
   const [rulesError, setRulesError] = useState<TranslatedError | null>(null)
+  const [ruleLabels, setRuleLabels] = useState<MandatoryRuleLabels>(DEFAULT_MANDATORY_RULE_LABELS)
 
   useEffect(() => {
     if (settings?.revisionGaps && settings.revisionGaps.length > 0) {
@@ -78,6 +80,13 @@ export function SettingsView() {
           aw: r.aw,
           rev: r.rev,
         }))
+      )
+    }
+    if (settings?.mandatory_rule_labels || settings?.mandatoryRuleLabels) {
+      setRuleLabels(
+        settings.mandatory_rule_labels ??
+          settings.mandatoryRuleLabels ??
+          DEFAULT_MANDATORY_RULE_LABELS
       )
     }
   }, [settings])
@@ -240,6 +249,9 @@ export function SettingsView() {
     field: 'fromHours' | 'ca' | 'aw' | 'rev',
     val: string
   ) => {
+    if (index === 0 && field === 'fromHours') {
+      return
+    }
     setRulesError(null)
     setRulesSavedSuccess(false)
     setRules((prev) => {
@@ -254,9 +266,29 @@ export function SettingsView() {
   }
 
   const handleRemoveRule = (index: number) => {
+    if (index === 0) return
     setRulesError(null)
     setRulesSavedSuccess(false)
     setRules((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  const handleLabelChange = (field: keyof MandatoryRuleLabels, value: string) => {
+    setRulesError(null)
+    setRulesSavedSuccess(false)
+    setRuleLabels((prev) => ({
+      ...prev,
+      [field]: value.slice(0, 30),
+    }))
+  }
+
+  const handleLabelBlur = (field: keyof MandatoryRuleLabels) => {
+    setRuleLabels((prev) => {
+      const trimmed = prev[field].trim().slice(0, 30)
+      return {
+        ...prev,
+        [field]: trimmed || DEFAULT_MANDATORY_RULE_LABELS[field],
+      }
+    })
   }
 
   const handleAddRule = () => {
@@ -344,8 +376,18 @@ export function SettingsView() {
       return
     }
 
+    // Lock first row From value at 0
+    sortedRules[0].fromHours = 0
+
+    const finalLabels: MandatoryRuleLabels = {
+      ca: ruleLabels.ca.trim().slice(0, 30) || DEFAULT_MANDATORY_RULE_LABELS.ca,
+      aw: ruleLabels.aw.trim().slice(0, 30) || DEFAULT_MANDATORY_RULE_LABELS.aw,
+      rev: ruleLabels.rev.trim().slice(0, 30) || DEFAULT_MANDATORY_RULE_LABELS.rev,
+    }
+    setRuleLabels(finalLabels)
+
     try {
-      await saveMandatoryRules(sortedRules)
+      await saveMandatoryRules({ rules: sortedRules, labels: finalLabels })
       const refetched = await refetch()
       if (refetched.data?.settings?.rules) {
         setRules(
@@ -358,6 +400,13 @@ export function SettingsView() {
         )
       } else {
         setRules(sortedRules)
+      }
+      if (refetched.data?.settings?.mandatory_rule_labels || refetched.data?.settings?.mandatoryRuleLabels) {
+        setRuleLabels(
+          refetched.data.settings.mandatory_rule_labels ??
+            refetched.data.settings.mandatoryRuleLabels ??
+            DEFAULT_MANDATORY_RULE_LABELS
+        )
       }
       setRulesSavedSuccess(true)
       setTimeout(() => setRulesSavedSuccess(false), 3000)
@@ -602,37 +651,58 @@ export function SettingsView() {
             </div>
           </div>
           <p className="text-[13px] font-normal text-slate-600 dark:text-slate-400 mb-6">
-            Daily targets for each activity, based on hours studied
+            Your daily study targets depend on how many coaching class hours you attended today. Find the row where your attended hours are at or above the &apos;From&apos; value, and use its targets. Enter 0 in the first row for days when there is no class today. You can change the numbers to suit your own schedule.
           </p>
 
           <div>
             {/* Table Column Labels */}
             <div className="grid grid-cols-[1fr_1fr_1fr_1fr_32px] gap-2 sm:gap-3 items-center mb-2 px-1">
               <div
-                className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate"
-                title="From (hours studied)"
+                className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate px-1"
+                title="Attended class hours"
               >
-                From (hours studied)
+                Attended class hours
               </div>
-              <div
-                className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate"
-                title="Current affairs"
-              >
-                Current affairs
+              <div>
+                <Input
+                  type="text"
+                  maxLength={30}
+                  value={ruleLabels.ca}
+                  onChange={(e) => handleLabelChange('ca', e.target.value)}
+                  onBlur={() => handleLabelBlur('ca')}
+                  placeholder="Current Affairs"
+                  aria-label="Current Affairs column title"
+                  title="Click to edit column title (max 30 chars)"
+                  className="h-7 sm:h-8 text-[11px] sm:text-xs font-semibold tracking-wider text-center uppercase text-slate-700 dark:text-slate-200 bg-black/[0.02] dark:bg-white/[0.02] border-dashed hover:border-solid focus:border-solid px-1.5"
+                />
               </div>
-              <div
-                className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate"
-                title="Answer writing"
-              >
-                Answer writing
+              <div>
+                <Input
+                  type="text"
+                  maxLength={30}
+                  value={ruleLabels.aw}
+                  onChange={(e) => handleLabelChange('aw', e.target.value)}
+                  onBlur={() => handleLabelBlur('aw')}
+                  placeholder="Answer Writing"
+                  aria-label="Answer Writing column title"
+                  title="Click to edit column title (max 30 chars)"
+                  className="h-7 sm:h-8 text-[11px] sm:text-xs font-semibold tracking-wider text-center uppercase text-slate-700 dark:text-slate-200 bg-black/[0.02] dark:bg-white/[0.02] border-dashed hover:border-solid focus:border-solid px-1.5"
+                />
               </div>
-              <div
-                className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate"
-                title="Revision"
-              >
-                Revision
+              <div>
+                <Input
+                  type="text"
+                  maxLength={30}
+                  value={ruleLabels.rev}
+                  onChange={(e) => handleLabelChange('rev', e.target.value)}
+                  onBlur={() => handleLabelBlur('rev')}
+                  placeholder="Revision"
+                  aria-label="Revision column title"
+                  title="Click to edit column title (max 30 chars)"
+                  className="h-7 sm:h-8 text-[11px] sm:text-xs font-semibold tracking-wider text-center uppercase text-slate-700 dark:text-slate-200 bg-black/[0.02] dark:bg-white/[0.02] border-dashed hover:border-solid focus:border-solid px-1.5"
+                />
               </div>
-              <div className="w-8 shrink-0" />
+              <div className="w-8 shrink-0" aria-hidden="true" />
             </div>
 
             {/* List of rules */}
@@ -647,10 +717,14 @@ export function SettingsView() {
                       type="number"
                       min={0}
                       step="any"
-                      value={rule.fromHours}
+                      value={index === 0 ? 0 : rule.fromHours}
+                      disabled={index === 0}
+                      readOnly={index === 0}
                       onChange={(e) => handleRuleChange(index, 'fromHours', e.target.value)}
                       placeholder="0"
-                      className="h-10 text-xs sm:text-sm text-center font-normal tabular-nums"
+                      className={`h-10 text-xs sm:text-sm text-center font-normal tabular-nums ${
+                        index === 0 ? 'bg-black/[0.03] dark:bg-white/[0.03] cursor-not-allowed text-slate-500 font-medium' : ''
+                      }`}
                     />
                   </div>
                   <div>
@@ -686,15 +760,19 @@ export function SettingsView() {
                       className="h-10 text-xs sm:text-sm text-center font-normal tabular-nums"
                     />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveRule(index)}
-                    aria-label={`Remove rule ${index + 1}`}
-                    title="Remove rule"
-                    className="size-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer shrink-0"
-                  >
-                    <X className="size-4" />
-                  </button>
+                  {index === 0 ? (
+                    <div className="size-8 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveRule(index)}
+                      aria-label={`Remove rule ${index + 1}`}
+                      title="Remove rule"
+                      className="size-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer shrink-0"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

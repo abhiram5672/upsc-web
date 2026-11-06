@@ -16,6 +16,7 @@ import { useAppTheme } from '@/context/theme-context'
 import { useAnalyticsData } from '@/hooks/use-analytics-data'
 import { translateError } from '@/lib/errors/translate-error'
 import { ErrorMessage } from '@/components/shared/error-message'
+import { ShowAllList } from '@/components/shared/show-all-list'
 
 export function AnalyticsView() {
   const { currentAccentColor } = useAppTheme()
@@ -257,8 +258,12 @@ export function AnalyticsView() {
             </div>
 
             {data?.subjectBreakdown && data.subjectBreakdown.length > 0 ? (
-              <div className="space-y-4">
-                {data.subjectBreakdown.map((subj) => (
+              <ShowAllList
+                items={data.subjectBreakdown}
+                initialLimit={5}
+                listClassName="space-y-4"
+                keyExtractor={(subj) => subj.name}
+                renderItem={(subj) => (
                   <div key={subj.name} className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
@@ -279,8 +284,8 @@ export function AnalyticsView() {
                       />
                     </div>
                   </div>
-                ))}
-              </div>
+                )}
+              />
             ) : (
               <div className="py-6 text-center space-y-1">
                 <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">

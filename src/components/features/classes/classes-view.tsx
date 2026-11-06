@@ -17,6 +17,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
+import { ShowAllList } from '@/components/shared/show-all-list'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
 import { useAppTheme } from '@/context/theme-context'
@@ -773,8 +774,20 @@ export function ClassesView() {
                 </p>
               </div>
             ) : (
-              <div className="space-y-[12px]">
-                {filteredClasses.map((c) => (
+              <div className="space-y-6">
+                {/* Upcoming Classes */}
+                {filteredClasses.filter((c) => c.class_date >= todayStr).length > 0 && (
+                  <div>
+                    <h4 className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-2">
+                      <Clock className="size-3.5 text-blue-500" />
+                      <span>Upcoming Classes ({filteredClasses.filter((c) => c.class_date >= todayStr).length})</span>
+                    </h4>
+                    <ShowAllList
+                      items={filteredClasses.filter((c) => c.class_date >= todayStr)}
+                      initialLimit={5}
+                      listClassName="space-y-[12px]"
+                      keyExtractor={(c) => c.id}
+                      renderItem={(c) => (
                   <GlassCardInner
                     key={c.id}
                     className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
@@ -853,7 +866,106 @@ export function ClassesView() {
                       </button>
                     </div>
                   </GlassCardInner>
-                ))}
+)}
+                    />
+                  </div>
+                )}
+
+                {/* Past Classes */}
+                {filteredClasses.filter((c) => c.class_date < todayStr).length > 0 && (
+                  <div className={filteredClasses.filter((c) => c.class_date >= todayStr).length > 0 ? "pt-4 border-t border-black/5 dark:border-white/10" : ""}>
+                    <h4 className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-2">
+                      <Calendar className="size-3.5 text-slate-400" />
+                      <span>Past Classes ({filteredClasses.filter((c) => c.class_date < todayStr).length})</span>
+                    </h4>
+                    <ShowAllList
+                      items={filteredClasses.filter((c) => c.class_date < todayStr)}
+                      initialLimit={10}
+                      listClassName="space-y-[12px]"
+                      keyExtractor={(c) => c.id}
+                      renderItem={(c) => (
+                  <GlassCardInner
+                    key={c.id}
+                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
+                          {c.subject}
+                        </h4>
+                        <span className="text-[14px] font-medium text-slate-400 tabular-nums">
+                          ({c.hours.toFixed(1)} h)
+                        </span>
+
+                        {/* 8. Small calendar icon on classes that have a calendar event */}
+                        {Boolean(c.calendar_event_id) && (
+                          <span
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"
+                            title="Synced to Google Calendar"
+                          >
+                            <Calendar className="size-3" />
+                            <span>Calendar</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-3 text-[14px] text-slate-500 dark:text-slate-400 flex-wrap">
+                        <span className="flex items-center gap-1">
+                          <Calendar className="size-3.5" />
+                          <span className="tabular-nums">{c.class_date}</span>
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Clock className="size-3.5" />
+                          <span className="tabular-nums">
+                            {c.start_time} - {c.end_time}
+                          </span>
+                        </span>
+                        {c.teacher && (
+                          <span className="flex items-center gap-1">
+                            <User className="size-3.5" />
+                            <span>{c.teacher}</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
+                      <CustomSelect
+                        size="sm"
+                        align="right"
+                        className="w-36 min-w-[135px]"
+                        value={c.status}
+                        onChange={(val) =>
+                          handleSetStatus(c, val as ClassStatus)
+                        }
+                        options={STATUS_SELECT_OPTIONS}
+                      />
+
+                      {/* Edit button */}
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(c)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                        title="Edit class"
+                      >
+                        <Pencil className="size-4" />
+                      </button>
+
+                      {/* Delete button */}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteClass(c)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
+                        title="Delete class"
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    </div>
+                  </GlassCardInner>
+)}
+                    />
+                  </div>
+                )}
               </div>
             )}
           </GlassCard>
