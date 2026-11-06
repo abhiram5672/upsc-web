@@ -38,6 +38,37 @@ messaging.onBackgroundMessage((payload) => {
   self.registration.showNotification(notificationTitle, notificationOptions);
 });
 
+// Standard Web Push handler (for web-push VAPID payload)
+self.addEventListener('push', (event) => {
+  let data = {
+    title: 'revizora',
+    body: 'You have a new study update!',
+    action_route: '/revise',
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      data = { ...data, ...parsed };
+    } catch {
+      data.body = event.data.text() || data.body;
+    }
+  }
+
+  const title = data.title || 'revizora';
+  const options = {
+    body: data.body || 'You have a new alert.',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    data: {
+      url: data.action_route || data.url || '/revise',
+    },
+    requireInteraction: true,
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetUrl = event.notification?.data?.url || '/revise';
@@ -56,8 +87,29 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
-// Chrome PWA criteria requires an active fetch handler to mint WebAPK on Android
+// Network-first fetch listener for PWA installability
 self.addEventListener('fetch', (event) => {
-  // Let browser handle requests normally while fulfilling PWA criteria
-  return;
+  // Skip non-GET requests
+  if (event.request.method !== 'GET') {
+    return;
+  }
+
+  const url = new URL(event.request.url);
+
+  // Don't cache API or Supabase requests
+  if (
+    url.pathname.startsWith('/api') ||
+    url.hostname.includes('supabase.co') ||
+    url.pathname.startsWith('/rest') ||
+    url.pathname.startsWith('/auth')
+  ) {
+    return;
+  }
+
+  // Pass requests straight to the network (network first)
+  event.respondWith(
+    fetch(event.request).catch(() => {
+      return caches.match(event.request);
+    })
+  );
 });
