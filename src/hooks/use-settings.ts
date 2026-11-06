@@ -2,8 +2,22 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
-import { parseAppSettings, DEFAULT_APP_SETTINGS, type AppSettings, type MandatoryRule } from '@/lib/settings'
+import {
+  parseAppSettings,
+  DEFAULT_APP_SETTINGS,
+  DEFAULT_MANDATORY_RULE_LABELS,
+  type AppSettings,
+  type MandatoryRule,
+  type MandatoryRuleLabels,
+} from '@/lib/settings'
 import { fetchUserSettings, updateUserSettings, updateMandatoryRules } from '@/lib/rpc/settings'
+
+export type SaveMandatoryRulesInput =
+  | MandatoryRule[]
+  | {
+      rules: MandatoryRule[]
+      labels?: MandatoryRuleLabels
+    }
 
 export function useSettingsData() {
   const supabase = createClient()
@@ -21,6 +35,7 @@ export function useSettingsData() {
       } = await supabase.auth.getUser()
       if (!user) {
         let fallbackRules = DEFAULT_APP_SETTINGS.rules
+        let fallbackLabels = DEFAULT_MANDATORY_RULE_LABELS
         if (typeof window !== 'undefined') {
           const stored = localStorage.getItem('upsc_mandatory_rules_local')
           if (stored) {
@@ -28,11 +43,19 @@ export function useSettingsData() {
               fallbackRules = JSON.parse(stored)
             } catch {}
           }
+          const storedLabels = localStorage.getItem('upsc_mandatory_rule_labels_local')
+          if (storedLabels) {
+            try {
+              fallbackLabels = JSON.parse(storedLabels)
+            } catch {}
+          }
         }
         return {
           settings: {
             ...DEFAULT_APP_SETTINGS,
             rules: fallbackRules,
+            mandatory_rule_labels: fallbackLabels,
+            mandatoryRuleLabels: fallbackLabels,
           },
           userEmail: 'Aspirant',
         }
@@ -85,27 +108,34 @@ export function useSettingsData() {
   const updateMandatoryRulesMutation = useMutation<
     void,
     Error,
-    MandatoryRule[]
+    SaveMandatoryRulesInput
   >({
-    mutationFn: async (rules) => {
+    mutationFn: async (input) => {
+      const rules = Array.isArray(input) ? input : input.rules
+      const labels = Array.isArray(input) ? undefined : input.labels
+
       const {
         data: { user },
       } = await supabase.auth.getUser()
       if (!user) {
         if (typeof window !== 'undefined') {
           localStorage.setItem('upsc_mandatory_rules_local', JSON.stringify(rules))
+          if (labels) {
+            localStorage.setItem('upsc_mandatory_rule_labels_local', JSON.stringify(labels))
+          }
         }
         return
       }
 
-      const dbRules = rules.map((r) => ({
+      const dbRules = rules.map((r, i) => ({
         from_hours: r.fromHours,
         ca: r.ca,
         aw: r.aw,
         rev: r.rev,
+        ...(i === 0 && labels ? { labels } : {}),
       }))
 
-      await updateMandatoryRules(supabase, user.id, dbRules)
+      await updateMandatoryRules(supabase, user.id, dbRules, labels)
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['settings'] })

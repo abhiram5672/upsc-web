@@ -1,14 +1,29 @@
+export interface MandatoryRuleLabels {
+  ca: string
+  aw: string
+  rev: string
+}
+
+export const DEFAULT_MANDATORY_RULE_LABELS: MandatoryRuleLabels = {
+  ca: 'Current Affairs',
+  aw: 'Answer Writing',
+  rev: 'Revision',
+}
+
 export interface MandatoryRule {
   fromHours: number
   ca: number
   aw: number
   rev: number
+  labels?: MandatoryRuleLabels
 }
 
 export interface AppSettings {
   revisionGaps: number[]
   ptsRevisionGaps: number[]
   rules: MandatoryRule[]
+  mandatory_rule_labels?: MandatoryRuleLabels
+  mandatoryRuleLabels?: MandatoryRuleLabels
 }
 
 /**
@@ -24,6 +39,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     { fromHours: 6, ca: 1.5, aw: 1.0, rev: 0.5 },
     { fromHours: 8, ca: 1.0, aw: 0.5, rev: 0.5 },
   ],
+  mandatory_rule_labels: DEFAULT_MANDATORY_RULE_LABELS,
+  mandatoryRuleLabels: DEFAULT_MANDATORY_RULE_LABELS,
 }
 
 /**
@@ -63,11 +80,72 @@ export function parseAppSettings(m: Record<string, unknown> | null): AppSettings
 
   if (rulesList.length === 0) {
     rulesList = DEFAULT_APP_SETTINGS.rules
+  } else {
+    // Sort rules by fromHours and lock the first row's fromHours at 0
+    rulesList.sort((a, b) => a.fromHours - b.fromHours)
+    rulesList[0].fromHours = 0
+  }
+
+  // Parse optional mandatory_rule_labels, falling back to defaults
+  let labels: MandatoryRuleLabels = { ...DEFAULT_MANDATORY_RULE_LABELS }
+  const rawLabels = (m.mandatory_rule_labels ?? m.mandatoryRuleLabels) as Record<string, unknown> | undefined
+  if (rawLabels && typeof rawLabels === 'object') {
+    const ca = typeof rawLabels.ca === 'string' && rawLabels.ca.trim() ? rawLabels.ca.trim().slice(0, 30) : DEFAULT_MANDATORY_RULE_LABELS.ca
+    const aw = typeof rawLabels.aw === 'string' && rawLabels.aw.trim() ? rawLabels.aw.trim().slice(0, 30) : DEFAULT_MANDATORY_RULE_LABELS.aw
+    const rev = typeof rawLabels.rev === 'string' && rawLabels.rev.trim() ? rawLabels.rev.trim().slice(0, 30) : DEFAULT_MANDATORY_RULE_LABELS.rev
+    labels = { ca, aw, rev }
+  } else if (Array.isArray(m.mandatory_rules) && m.mandatory_rules.length > 0) {
+    const firstRule = m.mandatory_rules[0] as Record<string, unknown> | undefined
+    const ruleLabels = (firstRule?.labels ?? firstRule?.mandatory_rule_labels) as Record<string, unknown> | undefined
+    if (ruleLabels && typeof ruleLabels === 'object') {
+      const ca = typeof ruleLabels.ca === 'string' && ruleLabels.ca.trim() ? ruleLabels.ca.trim().slice(0, 30) : DEFAULT_MANDATORY_RULE_LABELS.ca
+      const aw = typeof ruleLabels.aw === 'string' && ruleLabels.aw.trim() ? ruleLabels.aw.trim().slice(0, 30) : DEFAULT_MANDATORY_RULE_LABELS.aw
+      const rev = typeof ruleLabels.rev === 'string' && ruleLabels.rev.trim() ? ruleLabels.rev.trim().slice(0, 30) : DEFAULT_MANDATORY_RULE_LABELS.rev
+      labels = { ca, aw, rev }
+    }
   }
 
   return {
     revisionGaps: gaps,
     ptsRevisionGaps: ptsGaps,
     rules: rulesList,
+    mandatory_rule_labels: labels,
+    mandatoryRuleLabels: labels,
   }
+}
+
+
+/**
+ * Resolves user activity labels from settings, falling back to DEFAULT_MANDATORY_RULE_LABELS
+ * for null/undefined settings, missing labels, or empty/whitespace-only values.
+ */
+export function getActivityLabels(
+  settings?: {
+    mandatory_rule_labels?: Partial<MandatoryRuleLabels> | null
+    mandatoryRuleLabels?: Partial<MandatoryRuleLabels> | null
+  } | null
+): MandatoryRuleLabels {
+  if (!settings) {
+    return DEFAULT_MANDATORY_RULE_LABELS
+  }
+
+  const rawLabels = settings.mandatory_rule_labels ?? settings.mandatoryRuleLabels
+  if (!rawLabels) {
+    return DEFAULT_MANDATORY_RULE_LABELS
+  }
+
+  const ca =
+    typeof rawLabels.ca === 'string' && rawLabels.ca.trim()
+      ? rawLabels.ca.trim().slice(0, 30)
+      : DEFAULT_MANDATORY_RULE_LABELS.ca
+  const aw =
+    typeof rawLabels.aw === 'string' && rawLabels.aw.trim()
+      ? rawLabels.aw.trim().slice(0, 30)
+      : DEFAULT_MANDATORY_RULE_LABELS.aw
+  const rev =
+    typeof rawLabels.rev === 'string' && rawLabels.rev.trim()
+      ? rawLabels.rev.trim().slice(0, 30)
+      : DEFAULT_MANDATORY_RULE_LABELS.rev
+
+  return { ca, aw, rev }
 }

@@ -21,6 +21,7 @@ import { useRevisionsData } from '@/hooks/use-revisions-data'
 import { useClassesData, type ClassStatus } from '@/hooks/use-classes-data'
 import { CustomSelect, type SelectOption } from '@/components/ui/custom-select'
 import { daysOverdue, type TopicItem } from '@/lib/revisions'
+import { getActivityLabels } from '@/lib/settings'
 import { translateError } from '@/lib/errors/translate-error'
 import { ErrorMessage, showError } from '@/components/shared/error-message'
 import { TodoCard } from '@/components/features/todos/todo-card'
@@ -48,6 +49,7 @@ export function TodayView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const { data, isLoading, isError, error, refetch, isFetching } =
     useDashboardData()
+  const activityLabels = getActivityLabels(data?.settings)
   const { setStatus } = useClassesData()
   const { data: ptsDashboard } = usePtsDashboard()
   const { completeRevision, undoRevision } = useRevisionsData()
@@ -268,7 +270,7 @@ export function TodayView() {
                   <GlassCardInner className="p-4 space-y-2">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-[16px] font-semibold text-slate-700 dark:text-slate-300">
-                        Current Affairs
+                        {activityLabels.ca}
                       </span>
                       <span className="text-[16px] font-semibold tabular-nums" style={{ color: currentAccentColor }}>
                         {data.allocation.ca.toFixed(1)} h
@@ -300,7 +302,7 @@ export function TodayView() {
                   <GlassCardInner className="p-4 space-y-2">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-[16px] font-semibold text-slate-700 dark:text-slate-300">
-                        Answer Writing
+                        {activityLabels.aw}
                       </span>
                       <span className="text-[16px] font-semibold tabular-nums" style={{ color: currentAccentColor }}>
                         {data.allocation.aw.toFixed(1)} h
@@ -332,7 +334,7 @@ export function TodayView() {
                   <GlassCardInner className="p-4 space-y-2">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-[16px] font-semibold text-slate-700 dark:text-slate-300">
-                        Revision
+                        {activityLabels.rev}
                       </span>
                       <span className="text-[16px] font-semibold tabular-nums" style={{ color: currentAccentColor }}>
                         {data.allocation.rev.toFixed(1)} h
