@@ -13,7 +13,7 @@ import {
   isSameKolkataDay,
   getKolkataLeaderboardRanges,
 } from '../src/lib/kolkata-date'
-import { parseAppSettings, DEFAULT_APP_SETTINGS } from '../src/lib/settings'
+import { parseAppSettings, DEFAULT_APP_SETTINGS, DEFAULT_MANDATORY_RULE_LABELS } from '../src/lib/settings'
 import { addDaysToDateString, formatDueShort } from '../src/lib/pts'
 
 describe('UNIT-001 & UNIT-002: Study Hour Allocation Logic', () => {
@@ -386,6 +386,80 @@ describe('UNIT-013: AppSettings Model Parsing & Defaults', () => {
     }
     const settings = parseAppSettings(raw as unknown as Record<string, unknown>)
     assert.deepStrictEqual(settings.revisionGaps, [1, 14])
+  })
+
+  it('provides default labels for old users without mandatory_rule_labels', () => {
+    // Old user with only mandatory_rules and gaps
+    const oldUserRaw = {
+      revision_gaps: [1, 7, 30],
+      pts_revision_gaps: [1, 2, 4, 7],
+      mandatory_rules: [
+        { from_hours: 0, ca: 2.5, aw: 1.5, rev: 0.5 },
+        { from_hours: 4, ca: 1.5, aw: 1.0, rev: 0.5 },
+      ],
+    }
+    const settings = parseAppSettings(oldUserRaw)
+    assert.deepStrictEqual(settings.mandatory_rule_labels, {
+      ca: 'Current Affairs',
+      aw: 'Answer Writing',
+      rev: 'Revision',
+    })
+    assert.deepStrictEqual(settings.mandatoryRuleLabels, DEFAULT_MANDATORY_RULE_LABELS)
+  })
+
+  it('falls back to default label when empty, whitespace, or invalid, and trims to max 30 chars', () => {
+    const rawWithEmpty = {
+      mandatory_rule_labels: {
+        ca: '   ',
+        aw: '',
+        rev: '   Custom Revision Subject Name That Is Way Too Long To Fit In Thirty Characters Limit   ',
+      },
+    }
+    const settings = parseAppSettings(rawWithEmpty)
+    assert.strictEqual(settings.mandatory_rule_labels?.ca, 'Current Affairs')
+    assert.strictEqual(settings.mandatory_rule_labels?.aw, 'Answer Writing')
+    assert.strictEqual(
+      settings.mandatory_rule_labels?.rev,
+      'Custom Revision Subject Name T' // Trimmed and capped at 30 chars
+    )
+  })
+
+  it('locks the first row From value at 0 when custom rules start above 0', () => {
+    const rawNonZeroFrom = {
+      mandatory_rules: [
+        { from_hours: 3, ca: 2, aw: 1, rev: 0.5 },
+        { from_hours: 6, ca: 1, aw: 0.5, rev: 0.5 },
+      ],
+    }
+    const settings = parseAppSettings(rawNonZeroFrom)
+    assert.strictEqual(settings.rules[0].fromHours, 0)
+    assert.strictEqual(settings.rules[1].fromHours, 6)
+  })
+
+  it('ensures allocation results are completely unchanged for the same inputs with custom labels', () => {
+    const standardSettings = parseAppSettings(null)
+    const customizedSettings = parseAppSettings({
+      mandatory_rules: [
+        { from_hours: 0, ca: 2.5, aw: 1.5, rev: 0.5 },
+        { from_hours: 4, ca: 1.5, aw: 1.0, rev: 0.5 },
+        { from_hours: 6, ca: 1.5, aw: 1.0, rev: 0.5 },
+        { from_hours: 8, ca: 1.0, aw: 0.5, rev: 0.5 },
+      ],
+      mandatory_rule_labels: {
+        ca: 'Polity & IR',
+        aw: 'Essay / Ethics',
+        rev: 'Short Notes Revision',
+      },
+    })
+
+    for (const hours of [0, 2, 4, 5.5, 6, 7.9, 8, 10]) {
+      const standardAlloc = allocationFor(hours, standardSettings)
+      const customAlloc = allocationFor(hours, customizedSettings)
+      assert.strictEqual(standardAlloc.ca, customAlloc.ca)
+      assert.strictEqual(standardAlloc.aw, customAlloc.aw)
+      assert.strictEqual(standardAlloc.rev, customAlloc.rev)
+      assert.strictEqual(standardAlloc.total, customAlloc.total)
+    }
   })
 })
 

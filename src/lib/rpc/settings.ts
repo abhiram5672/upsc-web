@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { MandatoryRule } from '@/lib/settings'
+import type { MandatoryRule, MandatoryRuleLabels } from '@/lib/settings'
 
 export async function fetchUserSettings(supabase: SupabaseClient, userId: string) {
   return supabase
@@ -37,17 +37,26 @@ export interface MandatoryRuleDbItem {
   ca: number
   aw: number
   rev: number
+  labels?: MandatoryRuleLabels
 }
 
 export async function updateMandatoryRules(
   supabase: SupabaseClient,
   userId: string,
-  rules: MandatoryRuleDbItem[]
+  rules: MandatoryRuleDbItem[],
+  labels?: MandatoryRuleLabels
 ) {
+  const rulesToSave = rules.map((r, i) => {
+    if (i === 0 && labels) {
+      return { ...r, labels }
+    }
+    return r
+  })
+
   const { data, error } = await supabase
     .from('settings')
     .update({
-      mandatory_rules: rules,
+      mandatory_rules: rulesToSave,
       updated_at: new Date().toISOString(),
     })
     .eq('user_id', userId)
@@ -59,7 +68,7 @@ export async function updateMandatoryRules(
   if (!data || data.length === 0) {
     const { error: upsertErr } = await supabase.from('settings').upsert({
       user_id: userId,
-      mandatory_rules: rules,
+      mandatory_rules: rulesToSave,
       revision_gaps: [1, 7, 30],
       pts_revision_gaps: [1, 2, 4, 7],
       updated_at: new Date().toISOString(),
