@@ -27,7 +27,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: 'revizora',
   description: 'Spaced Repetition & revizora for UPSC Civil Services Examination',
-  manifest: '/manifest.json',
+  manifest: '/manifest.webmanifest',
 }
 
 export default function RootLayout({
