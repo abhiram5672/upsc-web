@@ -63,19 +63,46 @@ describe('INT-004: PTS Upload Zod Schema Validation', () => {
     }
   })
 
-  it('transforms non-standard date format to null silently', () => {
-    const nonStandardDate = {
+  it('accepts DD-MM-YYYY and DD/MM/YYYY and converts them to ISO YYYY-MM-DD', () => {
+    const dmyDash = {
       test_no: 'PTS 02',
-      title: 'Economy Test',
+      title: 'Economy Test Dash',
       type: 'PTS test',
-      test_date: '20-11-2026', // DD-MM-YYYY format
+      test_date: '20-11-2026',
       topics: ['Banking'],
     }
-    const result = ptsUploadItemSchema.safeParse(nonStandardDate)
-    assert.strictEqual(result.success, true)
-    if (result.success) {
-      // Documents finding that invalid date strings transform to null instead of erroring
-      assert.strictEqual(result.data.test_date, null)
+    const resultDash = ptsUploadItemSchema.safeParse(dmyDash)
+    assert.strictEqual(resultDash.success, true)
+    if (resultDash.success) {
+      assert.strictEqual(resultDash.data.test_date, '2026-11-20')
+    }
+
+    const dmySlash = {
+      test_no: 'PTS 02B',
+      title: 'Economy Test Slash',
+      type: 'PTS test',
+      test_date: '25/12/2026',
+      topics: ['Monetary Policy'],
+    }
+    const resultSlash = ptsUploadItemSchema.safeParse(dmySlash)
+    assert.strictEqual(resultSlash.success, true)
+    if (resultSlash.success) {
+      assert.strictEqual(resultSlash.data.test_date, '2026-12-25')
+    }
+  })
+
+  it('rejects invalid date format with clear validation error naming the value', () => {
+    const invalidDate = {
+      test_no: 'PTS 02C',
+      title: 'Invalid Date Test',
+      type: 'PTS test',
+      test_date: 'invalid-date-val',
+      topics: ['Fiscal Policy'],
+    }
+    const result = ptsUploadItemSchema.safeParse(invalidDate)
+    assert.strictEqual(result.success, false)
+    if (!result.success) {
+      assert(result.error.issues[0].message.includes('invalid-date-val'))
     }
   })
 
