@@ -12,6 +12,10 @@ export interface JoinedTopic {
 export interface JoinedSubtopic {
   id?: string
   name: string
+  done?: boolean
+  done_on?: string | null
+  revision_log?: string[]
+  next_due?: string | null
 }
 
 export interface TodoItem {
@@ -70,7 +74,11 @@ export async function listTodosForDate(
       ),
       subtopic:subtopics (
         id,
-        name
+        name,
+        done,
+        done_on,
+        revision_log,
+        next_due
       )
     `
     )
@@ -137,7 +145,11 @@ export async function listUserTodos(
       ),
       subtopic:subtopics (
         id,
-        name
+        name,
+        done,
+        done_on,
+        revision_log,
+        next_due
       )
     `
     )
@@ -220,7 +232,11 @@ export async function createTodo(
       ),
       subtopic:subtopics (
         id,
-        name
+        name,
+        done,
+        done_on,
+        revision_log,
+        next_due
       )
     `
     )

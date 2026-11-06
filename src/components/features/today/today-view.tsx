@@ -10,6 +10,7 @@ import {
   RefreshCw,
   ChevronRight,
   Award,
+  Undo2,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
@@ -48,7 +49,7 @@ export function TodayView() {
     useDashboardData()
   const { setStatus } = useClassesData()
   const { data: ptsDashboard } = usePtsDashboard()
-  const { completeRevision } = useRevisionsData()
+  const { completeRevision, undoRevision } = useRevisionsData()
   const { data: ptsRevisions = [] } = usePtsRevisionsDue()
   const { completeRevision: completePtsRevision } = usePtsMutations()
 
@@ -72,6 +73,22 @@ export function TodayView() {
       setLocallyLoggedIds((prev) => new Set(prev).add(t.id))
     } catch (err) {
       showError(err, 'complete revision')
+    } finally {
+      setActiveActionId(null)
+    }
+  }
+
+  const handleUndoSyllabus = async (t: TopicItem) => {
+    setActiveActionId(t.id)
+    try {
+      await undoRevision({ topicId: t.topicId || t.id, subtopicId: t.subtopicId })
+      setLocallyLoggedIds((prev) => {
+        const next = new Set(prev)
+        next.delete(t.id)
+        return next
+      })
+    } catch (err) {
+      showError(err, 'undo revision')
     } finally {
       setActiveActionId(null)
     }
@@ -496,7 +513,7 @@ export function TodayView() {
                               )}
                             </div>
                             <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums">
-                              {t.isSubtopic ? `${t.topic} · ` : ''}{t.paper} · {t.subject} · Revision {t.stage + 1}
+                              {t.isSubtopic ? `${t.topic} · ` : ''}{t.paper} · {t.subject} · Rev {t.stage + 1} of {data.settings?.revisionGaps?.length || 3}
                             </p>
                           </div>
 
@@ -514,6 +531,17 @@ export function TodayView() {
                               currentAccentColor={currentAccentColor}
                               currentAccentForeground={currentAccentForeground}
                             />
+                            {t.stage > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => handleUndoSyllabus(t)}
+                                disabled={activeActionId === t.id}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                                title="Undo last revision"
+                              >
+                                <Undo2 className="size-4" />
+                              </button>
+                            )}
                           </div>
                         </GlassCardInner>
                       )
