@@ -13,7 +13,7 @@ import { StudyBackground } from '@/components/shared/study-background'
 
 export default function LoginPage() {
   const router = useRouter()
-  const [identifier, setIdentifier] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [obscure, setObscure] = useState(true)
   const [loading, setLoading] = useState(false)
@@ -22,10 +22,10 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!identifier.trim() || !password) {
+    if (!email.trim() || !password) {
       setError({
         title: 'Missing details',
-        message: 'Enter your email or phone number and password.',
+        message: 'Enter your email and password.',
         action: 'Fill in both fields to sign in.',
       })
       return
@@ -35,7 +35,7 @@ export default function LoginPage() {
     setError(null)
 
     try {
-      await signIn({ identifier: identifier.trim(), password })
+      await signIn({ identifier: email.trim(), password })
       router.push('/')
       router.refresh()
     } catch (err) {
@@ -64,19 +64,19 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <label
-              htmlFor="identifier"
+              htmlFor="email"
               className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300"
             >
-              Email or phone number
+              Email
             </label>
             <Input
-              id="identifier"
-              name="identifier"
-              type="text"
-              autoComplete="username"
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="Email or phone number"
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Email"
               disabled={loading}
               className="text-sm font-normal"
             />
