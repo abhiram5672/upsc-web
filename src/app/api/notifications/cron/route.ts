@@ -17,22 +17,6 @@ const VALID_TYPES: CronNotificationType[] = [
 
 async function handleCronRequest(req: NextRequest) {
   try {
-    const cronSecret = process.env.CRON_SECRET
-    if (!cronSecret) {
-      return new NextResponse('Cron not configured', { status: 500 })
-    }
-
-    const authHeader = req.headers.get('authorization')
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return new NextResponse('Unauthorized', { status: 401 })
-    }
-
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-    if (!serviceRoleKey || !supabaseUrl) {
-      return new NextResponse('Missing SUPABASE_SERVICE_ROLE_KEY', { status: 500 })
-    }
-
     const { searchParams } = new URL(req.url)
     const rawType = searchParams.get('type')?.toUpperCase()
 
@@ -48,6 +32,22 @@ async function handleCronRequest(req: NextRequest) {
     }
 
     const type = rawType as CronNotificationType
+
+    const cronSecret = process.env.CRON_SECRET
+    if (!cronSecret) {
+      return new NextResponse('Cron not configured', { status: 500 })
+    }
+
+    const authHeader = req.headers.get('authorization')
+    if (authHeader !== `Bearer ${cronSecret}`) {
+      return new NextResponse('Unauthorized', { status: 401 })
+    }
+
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    if (!serviceRoleKey || !supabaseUrl) {
+      return new NextResponse('Missing SUPABASE_SERVICE_ROLE_KEY', { status: 500 })
+    }
     const supabase = createClient(supabaseUrl, serviceRoleKey, {
       auth: {
         persistSession: false,

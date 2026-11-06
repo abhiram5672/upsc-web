@@ -5,11 +5,11 @@ import { useEffect } from 'react'
 export function ServiceWorkerRegister() {
   useEffect(() => {
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      // Register firebase-messaging-sw.js so the app is recognized as an installable PWA immediately
+      // Register firebase-messaging-sw.js at scope / on load without prompting for permissions
       navigator.serviceWorker
-        .register('/firebase-messaging-sw.js')
-        .catch((err) => {
-          console.debug('Service Worker auto-registration skipped or failed:', err)
+        .register('/firebase-messaging-sw.js', { scope: '/' })
+        .catch(() => {
+          // Ignore registration failures silently to not block rendering
         })
     }
   }, [])

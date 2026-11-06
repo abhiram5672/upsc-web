@@ -42,10 +42,37 @@ export const ptsUploadItemSchema = z.object({
     .trim()
     .nullable()
     .optional()
-    .transform((val) => {
+    .transform((val, ctx) => {
       if (!val || val.trim() === '') return null
       const trimmed = val.trim()
-      return /^\d{4}-\d{2}-\d{2}/.test(trimmed) ? trimmed.slice(0, 10) : null
+
+      // 1. ISO format: YYYY-MM-DD
+      const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed)
+      if (isoMatch) {
+        const [, y, m, d] = isoMatch
+        const month = Number(m)
+        const day = Number(d)
+        if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+          return `${y}-${m}-${d}`
+        }
+      }
+
+      // 2. DD-MM-YYYY or DD/MM/YYYY
+      const dmyMatch = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(trimmed)
+      if (dmyMatch) {
+        const [, d, m, y] = dmyMatch
+        const month = Number(m)
+        const day = Number(d)
+        if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+          return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+        }
+      }
+
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Invalid date: "${trimmed}". Expected YYYY-MM-DD, DD-MM-YYYY, or DD/MM/YYYY.`,
+      })
+      return z.NEVER
     }),
   covers: z
     .array(z.string().trim().min(1))

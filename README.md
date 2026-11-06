@@ -33,4 +33,18 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Testing
+
+Run the full automated test suite with a single command:
+
+```bash
+npm test
+```
+
+This runs both root integration/unit/security test suites in `tests/` and domain logic tests in `src/` using Node's test runner and `tsx`:
+- `tests/unit-logic.test.ts`: Spaced repetition, allocation, timezone, date formatting, and settings parsing logic.
+- `tests/pts-logic.test.ts`: Prelims Test Series (PTS) dashboard, next test calculations, CSV/JSON parser, and metrics.
+- `tests/schemas-and-errors.test.ts`: Zod schema validation, Postgres/RLS error translation, and API cron auth checks.
+- `tests/responsive-and-security.test.ts`: Breakpoint verification, secrets leak audit, injection resilience, upload DOS limits, and stress testing.
+- `src/lib/**/*.test.ts`: Existing unit tests for date helpers, notification helpers, syllabus parser, and subject normalization.
+

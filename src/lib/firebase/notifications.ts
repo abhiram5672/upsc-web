@@ -88,7 +88,8 @@ export async function requestNotificationPermission(): Promise<{
 
   // Register service worker
   const registration = await navigator.serviceWorker.register(
-    '/firebase-messaging-sw.js'
+    '/firebase-messaging-sw.js',
+    { scope: '/' }
   )
   await navigator.serviceWorker.ready
 
