@@ -22,6 +22,7 @@ import { daysOverdue, type TopicItem } from '@/lib/revisions'
 import { ErrorMessage, showError } from '@/components/shared/error-message'
 import { translateError } from '@/lib/errors/translate-error'
 import { TodoCard } from '@/components/features/todos/todo-card'
+import { ShowAllList } from '@/components/shared/show-all-list'
 import { scheduleRevisionNotification } from '@/lib/firebase/notifications'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
 import { addDaysToDateString } from '@/lib/pts'
@@ -375,8 +376,12 @@ export function ReviseView() {
                   </div>
                 </div>
 
-                <div className="space-y-[12px]">
-                  {overdueList.map((t) => {
+                <ShowAllList
+                  items={overdueList}
+                  initialLimit={5}
+                  listClassName="space-y-[12px]"
+                  keyExtractor={(t) => t.id}
+                  renderItem={(t) => {
                     const overdue = daysOverdue(t)
                     const isLoadingThis = activeActionId === t.id
 
@@ -429,8 +434,8 @@ export function ReviseView() {
                         </div>
                       </GlassCardInner>
                     )
-                  })}
-                </div>
+}}
+                />
               </GlassCard>
             )}
 
@@ -446,8 +451,12 @@ export function ReviseView() {
                   </div>
                 </div>
 
-                <div className="space-y-[12px]">
-                  {dueTodayList.map((t) => {
+                <ShowAllList
+                  items={dueTodayList}
+                  initialLimit={5}
+                  listClassName="space-y-[12px]"
+                  keyExtractor={(t) => t.id}
+                  renderItem={(t) => {
                     const isLoadingThis = activeActionId === t.id
 
                     return (
@@ -505,8 +514,8 @@ export function ReviseView() {
                         </div>
                       </GlassCardInner>
                     )
-                  })}
-                </div>
+}}
+                />
               </GlassCard>
             )}
 
@@ -522,8 +531,12 @@ export function ReviseView() {
                   </div>
                 </div>
 
-                <div className="space-y-[12px]">
-                  {upcomingList.map((t) => (
+                <ShowAllList
+                  items={upcomingList}
+                  initialLimit={5}
+                  listClassName="space-y-[12px]"
+                  keyExtractor={(t) => t.id}
+                  renderItem={(t) => (
                     <GlassCardInner
                       key={t.id}
                       className="p-4 flex items-center justify-between gap-3"
@@ -555,8 +568,8 @@ export function ReviseView() {
                         />
                       </div>
                     </GlassCardInner>
-                  ))}
-                </div>
+)}
+                />
               </GlassCard>
             )}
 

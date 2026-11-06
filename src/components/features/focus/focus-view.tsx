@@ -20,6 +20,7 @@ import { useFocusTimer, ACTIVITIES } from '@/hooks/use-focus-timer'
 import { useDashboardData } from '@/hooks/use-dashboard-data'
 import { allocationFor } from '@/lib/allocation'
 import { showError } from '@/components/shared/error-message'
+import { ShowAllList } from '@/components/shared/show-all-list'
 
 function formatSeconds(totalSeconds: number): string {
   const h = Math.floor(totalSeconds / 3600)
@@ -444,8 +445,12 @@ export function FocusView() {
               </p>
             </div>
           ) : (
-            <div className="space-y-[12px]">
-              {sessions.map((s) => (
+            <ShowAllList
+              items={sessions}
+              initialLimit={5}
+              listClassName="space-y-[12px]"
+              keyExtractor={(s) => s.id}
+              renderItem={(s) => (
                 <GlassCardInner
                   key={s.id}
                   className="p-4 flex items-center justify-between gap-3"
@@ -485,8 +490,8 @@ export function FocusView() {
                     </button>
                   </div>
                 </GlassCardInner>
-              ))}
-            </div>
+              )}
+            />
           )}
         </GlassCard>
       </div>

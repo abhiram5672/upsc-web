@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input'
 import { useAppTheme } from '@/context/theme-context'
 import { useSyllabus, type TopicItem } from '@/hooks/use-syllabus'
 import { TopicCard } from '@/components/features/syllabus/topic-card'
+import { ShowAllList } from '@/components/shared/show-all-list'
 import { AddTopicModal } from '@/components/features/syllabus/add-topic-modal'
 import { DeleteTopicModal } from '@/components/features/syllabus/delete-topic-modal'
 import { DeletePaperModal } from '@/components/features/syllabus/delete-paper-modal'
@@ -610,8 +611,12 @@ export function SyllabusView() {
 
                       {/* Topic Cards under this Subject */}
                       {!isCollapsed && (
-                        <div className="space-y-3 pl-1 sm:pl-2">
-                          {subjectTopics.map((topic) => (
+                        <ShowAllList
+                          items={subjectTopics}
+                          initialLimit={10}
+                          listClassName="space-y-3 pl-1 sm:pl-2"
+                          keyExtractor={(topic) => topic.id}
+                          renderItem={(topic) => (
                             <TopicCard
                               key={topic.id}
                               topic={topic}
@@ -650,8 +655,8 @@ export function SyllabusView() {
                                 setTopicToDelete(t)
                               }}
                             />
-                          ))}
-                        </div>
+)}
+                        />
                       )}
                     </div>
                   )

@@ -19,6 +19,7 @@ import {
   Loader2,
 } from 'lucide-react'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
+import { ShowAllList } from '@/components/shared/show-all-list'
 import { useAppTheme } from '@/context/theme-context'
 import { showError } from '@/components/shared/error-message'
 import type { TopicItem } from '@/hooks/use-syllabus'
@@ -371,8 +372,12 @@ export function TopicCard({
             </div>
 
             {topic.subtopics.length > 0 ? (
-              <div className="space-y-1.5">
-                {topic.subtopics.map((sub) => (
+              <ShowAllList
+                items={topic.subtopics}
+                initialLimit={5}
+                listClassName="space-y-1.5"
+                keyExtractor={(sub) => sub.id}
+                renderItem={(sub) => (
                   <GlassCardInner
                     key={sub.id}
                     onClick={() => {
@@ -564,8 +569,8 @@ export function TopicCard({
                       </div>
                     )}
                   </GlassCardInner>
-                ))}
-              </div>
+)}
+              />
             ) : (
               <p className="text-xs text-slate-400 italic py-1">
                 No subtopics yet. Add one below to start mapping this topic.

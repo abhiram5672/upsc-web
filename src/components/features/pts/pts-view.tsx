@@ -13,6 +13,7 @@ import { GlassCard } from '@/components/ui/glass-card'
 import { useAppTheme } from '@/context/theme-context'
 import { usePtsCards, usePtsDashboard, usePtsMutations } from '@/hooks/use-pts-data'
 import { PtsTestCard } from '@/components/features/pts/pts-test-card'
+import { ShowAllList } from '@/components/shared/show-all-list'
 import { PtsTestModal } from '@/components/features/pts/pts-test-modal'
 import { UploadExamsModal } from '@/components/features/pts/upload-exams-modal'
 import { type PtsCard } from '@/lib/pts'
@@ -283,11 +284,15 @@ export function PtsView() {
             </div>
           </GlassCard>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {filteredCards.map((card) => (
-              <PtsTestCard key={card.id} card={card} onEdit={handleOpenEdit} />
-            ))}
-          </div>
+          <ShowAllList
+            items={filteredCards}
+            initialLimit={5}
+            listClassName="grid grid-cols-1 lg:grid-cols-2 gap-6"
+            keyExtractor={(card) => card.id}
+            renderItem={(card) => (
+              <PtsTestCard card={card} onEdit={handleOpenEdit} />
+            )}
+          />
         )}
 
         {/* Add / Edit Test Modal */}
