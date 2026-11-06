@@ -13,7 +13,6 @@ import {
   X,
   Bell,
   Clock,
-  Compass,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard } from '@/components/ui/glass-card'
@@ -25,7 +24,6 @@ import { signOut } from '@/lib/auth'
 import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
 import { ErrorMessage } from '@/components/shared/error-message'
 import { EnableNotifications } from '@/components/features/notifications/enable-notifications'
-import { useTour } from '@/context/tour-context'
 
 interface RuleInputRow {
   fromHours: number | ''
@@ -36,7 +34,6 @@ interface RuleInputRow {
 
 export function SettingsView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
-  const { replayTour, hasCompletedTour } = useTour()
   const {
     settings,
     userEmail,
@@ -772,59 +769,6 @@ export function SettingsView() {
             </div>
 
             <EnableNotifications />
-          </div>
-        </GlassCard>
-
-        {/* 5. Onboarding Walkthrough & Product Tour */}
-        <GlassCard className="p-[24px]">
-          <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <div
-                  className="size-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
-                  style={{
-                    backgroundColor: `${currentAccentColor}1A`,
-                    color: currentAccentColor,
-                  }}
-                >
-                  <Compass className="size-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                      Product Walkthrough & Tour
-                    </h3>
-                    <span
-                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                        hasCompletedTour
-                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                          : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                      }`}
-                    >
-                      {hasCompletedTour ? 'Completed' : 'Pending'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Explore core features in priority order: Daily Focus Allocation, Active Spaced Revisions, Test Series & Analytics, and Syllabus.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1 sm:pt-0 shrink-0">
-                <button
-                  type="button"
-                  onClick={replayTour}
-                  className="h-9 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-all hover:opacity-95 active:scale-95 cursor-pointer"
-                  style={{
-                    backgroundColor: currentAccentColor,
-                    color: currentAccentForeground,
-                  }}
-                >
-                  <RotateCcw className="size-3.5" />
-                  <span>Replay Tour</span>
-                </button>
-              </div>
-            </div>
           </div>
         </GlassCard>
 
