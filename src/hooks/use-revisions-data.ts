@@ -9,6 +9,7 @@ import {
   undoSubtopicRevisionRpc,
 } from '@/lib/rpc/revisions'
 import { parseAppSettings } from '@/lib/settings'
+import { showError } from '@/components/shared/error-message'
 import {
   bucketRevisions,
   calculateRevisionNextDue,
@@ -123,14 +124,17 @@ export function useRevisionsData() {
           // Topic has subtopics: revisions are scheduled per completed subtopic separately
           let anySubAdded = false
           for (const s of rawSubs as Record<string, unknown>[]) {
-            if (!s.done || !s.done_on) continue
+            if (!s.done && !s.next_due) continue
             anySubAdded = true
             totalCompletedCount++
 
             const revLog = Array.isArray(s.revision_log) ? s.revision_log.map(String) : []
             const nextDue = s.next_due
               ? String(s.next_due)
-              : calculateRevisionNextDue(String(s.done_on), revLog, settings.revisionGaps)
+              : s.done_on
+              ? calculateRevisionNextDue(String(s.done_on), revLog, settings.revisionGaps)
+              : null
+            if (!nextDue) continue
 
             revisionItems.push({
               id: String(s.id),
@@ -142,7 +146,7 @@ export function useRevisionsData() {
               paper,
               subject,
               archived: false,
-              completedOn: String(s.done_on),
+              completedOn: String(s.done_on || nextDue),
               revisionLog: revLog,
               nextDue,
               stage: revLog.length,
@@ -255,65 +259,25 @@ export function useRevisionsData() {
 
       return { previousData }
     },
-    onError: (_err, _vars, context) => {
+    onError: (err, _vars, context) => {
       if (context?.previousData) {
         queryClient.setQueryData(['revisions_data'], context.previousData)
       }
+      showError(err, 'complete revision')
     },
     mutationFn: async ({ topicId, subtopicId }) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) return
+
       const todayStr = getKolkataTodayString()
 
       if (subtopicId) {
-        let rpcOk = false
-        try {
-          const { error } = await completeSubtopicRevisionRpc(supabase, {
-            p_subtopic_id: subtopicId,
-          })
-          if (!error) rpcOk = true
-        } catch {
-          rpcOk = false
-        }
-
-        // Direct fallback if RPC is not installed or fails
-        if (!rpcOk) {
-          const { data: subData } = await supabase
-            .from('subtopics')
-            .select('*')
-            .eq('id', subtopicId)
-            .maybeSingle()
-
-          if (subData) {
-            const hasSubRev = 'revision_log' in (subData as any) || 'next_due' in (subData as any)
-            if (hasSubRev) {
-              const revLog = Array.isArray((subData as any).revision_log)
-                ? (subData as any).revision_log.map(String)
-                : []
-              const newRevLog = [...revLog, todayStr]
-              const settingsRes = await supabase
-                .from('settings')
-                .select('revision_gaps')
-                .maybeSingle()
-              const gaps = settingsRes?.data?.revision_gaps || [1, 7, 30]
-              const nextDue = calculateRevisionNextDue(
-                (subData as any).done_on || todayStr,
-                newRevLog,
-                gaps
-              )
-
-              const { error: updErr } = await supabase
-                .from('subtopics')
-                .update({
-                  revision_log: newRevLog,
-                  next_due: nextDue,
-                })
-                .eq('id', subtopicId)
-              if (updErr) throw updErr
-            } else {
-              // Subtopic revision columns do not exist in DB yet: complete revision on topic
-              await completeRevisionRpc(supabase, { p_topic_id: topicId })
-            }
-          }
-        }
+        const { error } = await completeSubtopicRevisionRpc(supabase, {
+          p_subtopic_id: subtopicId,
+        })
+        if (error) throw error
       } else {
         let rpcOk = false
         try {
@@ -365,6 +329,7 @@ export function useRevisionsData() {
       queryClient.invalidateQueries({ queryKey: ['revisions_data'] })
       queryClient.invalidateQueries({ queryKey: ['syllabus'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      queryClient.invalidateQueries({ queryKey: ['todos'] })
     },
   })
 
@@ -372,57 +337,62 @@ export function useRevisionsData() {
   const undoRevisionMutation = useMutation<
     void,
     Error,
-    { topicId: string; subtopicId?: string }
+    { topicId: string; subtopicId?: string },
+    { previousData?: unknown }
   >({
-    mutationFn: async ({ topicId, subtopicId }) => {
-      if (subtopicId) {
-        let rpcOk = false
-        try {
-          const { error } = await undoSubtopicRevisionRpc(supabase, {
-            p_subtopic_id: subtopicId,
-          })
-          if (!error) rpcOk = true
-        } catch {
-          rpcOk = false
-        }
+    onMutate: async ({ topicId, subtopicId }) => {
+      await queryClient.cancelQueries({ queryKey: ['revisions_data'] })
+      const previousData = queryClient.getQueryData(['revisions_data'])
+      const targetId = subtopicId || topicId
 
-        if (!rpcOk) {
-          const { data: subData } = await supabase
-            .from('subtopics')
-            .select('*')
-            .eq('id', subtopicId)
-            .maybeSingle()
+      queryClient.setQueryData<{
+        buckets: RevisionBuckets
+        allCompletedCount: number
+        gapsCount: number
+      }>(['revisions_data'], (old) => {
+        if (!old?.buckets) return old
 
-          if (
-            subData &&
-            'revision_log' in (subData as any) &&
-            Array.isArray((subData as any).revision_log) &&
-            (subData as any).revision_log.length > 0
-          ) {
-            const newRevLog = (subData as any).revision_log.slice(0, -1).map(String)
-            const settingsRes = await supabase
-              .from('settings')
-              .select('revision_gaps')
-              .maybeSingle()
-            const gaps = settingsRes?.data?.revision_gaps || [1, 7, 30]
-            const nextDue = calculateRevisionNextDue(
-              (subData as any).done_on,
-              newRevLog,
-              gaps
-            )
-
-            const { error: updErr } = await supabase
-              .from('subtopics')
-              .update({
-                revision_log: newRevLog,
-                next_due: nextDue,
-              })
-              .eq('id', subtopicId)
-            if (updErr) throw updErr
-          } else {
-            await undoRevisionRpc(supabase, { p_topic_id: topicId })
+        const updateItem = (item: RevisionItem): RevisionItem => {
+          const revLog = (item.revisionLog || []).slice(0, -1)
+          return {
+            ...item,
+            revisionLog: revLog,
+            stage: revLog.length,
           }
         }
+
+        const matches = (item: RevisionItem) =>
+          item.id === targetId || item.topicId === targetId || item.subtopicId === targetId
+
+        return {
+          ...old,
+          buckets: {
+            dueToday: old.buckets.dueToday.map((it) => (matches(it) ? updateItem(it) : it)),
+            overdue: old.buckets.overdue.map((it) => (matches(it) ? updateItem(it) : it)),
+            upcoming: old.buckets.upcoming.map((it) => (matches(it) ? updateItem(it) : it)),
+          },
+        }
+      })
+
+      return { previousData }
+    },
+    onError: (err, _vars, context) => {
+      if (context?.previousData) {
+        queryClient.setQueryData(['revisions_data'], context.previousData)
+      }
+      showError(err, 'undo revision')
+    },
+    mutationFn: async ({ topicId, subtopicId }) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) return
+
+      if (subtopicId) {
+        const { error } = await undoSubtopicRevisionRpc(supabase, {
+          p_subtopic_id: subtopicId,
+        })
+        if (error) throw error
       } else {
         let rpcOk = false
         try {
@@ -471,6 +441,7 @@ export function useRevisionsData() {
       queryClient.invalidateQueries({ queryKey: ['revisions_data'] })
       queryClient.invalidateQueries({ queryKey: ['syllabus'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      queryClient.invalidateQueries({ queryKey: ['todos'] })
     },
   })
 

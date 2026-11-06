@@ -232,11 +232,11 @@ export function TodoCard({
                     <button
                       type="button"
                       onClick={() => toggleItem(item)}
-                      disabled={isOperating || (item.itemType !== 'manual' && item.done)}
-                      aria-label={item.done ? 'Marked complete' : 'Mark as complete'}
+                      disabled={isOperating || (item.itemType === 'exam_revision' && item.done)}
+                      aria-label={item.done ? 'Mark as incomplete' : 'Mark as complete'}
                       className={cn(
                         'size-11 sm:size-7 -m-2.5 sm:-m-0.5 rounded-full flex items-center justify-center shrink-0 cursor-pointer',
-                        item.done && 'cursor-default'
+                        item.done && item.itemType === 'exam_revision' && 'cursor-default'
                       )}
                     >
                       <span

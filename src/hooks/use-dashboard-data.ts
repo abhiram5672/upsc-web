@@ -209,13 +209,16 @@ export function useDashboardData() {
           // Revisions scheduled for each completed subtopic
           let anySubAdded = false
           for (const s of rawSubs as Record<string, unknown>[]) {
-            if (!s.done || !s.done_on) continue
+            if (!s.done && !s.next_due) continue
             anySubAdded = true
 
             const revLog = Array.isArray(s.revision_log) ? s.revision_log.map(String) : []
             const nextDue = s.next_due
               ? String(s.next_due)
-              : calculateRevisionNextDue(String(s.done_on), revLog, settings.revisionGaps)
+              : s.done_on
+              ? calculateRevisionNextDue(String(s.done_on), revLog, settings.revisionGaps)
+              : null
+            if (!nextDue) continue
 
             revisionItems.push({
               id: String(s.id),
@@ -227,7 +230,7 @@ export function useDashboardData() {
               paper,
               subject,
               archived: false,
-              completedOn: String(s.done_on),
+              completedOn: String(s.done_on || nextDue),
               revisionLog: revLog,
               nextDue,
               stage: revLog.length,

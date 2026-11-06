@@ -20,6 +20,10 @@ import {
 import type { PtsRevisionItem, PtsCard } from '@/lib/pts'
 import type { TopicItem as SyllabusTopicItem } from '@/hooks/use-syllabus'
 import type { RevisionBuckets } from '@/lib/revisions'
+import {
+  getUtcTodayString,
+  toUtcDatePart,
+} from '@/components/features/revise/revision-action-button'
 
 export type TodoItemType = 'manual' | 'syllabus_revision' | 'exam_revision'
 
@@ -45,14 +49,17 @@ export interface UnifiedTodoItem {
 }
 
 function extractSyllabusRevisionsDueToday(
-  revisionsData: { buckets: RevisionBuckets } | undefined,
+  revisionsData: { buckets: RevisionBuckets; gapsCount?: number } | undefined,
   cachedSyllabus: SyllabusTopicItem[] | undefined,
+  todos: TodoItem[] | undefined,
   isToday: (dateStr: string | null | undefined) => boolean,
+  isDueTodayOrEarlier: (dateStr: string | null | undefined) => boolean,
   isLoggedToday: (log: string[] | undefined) => boolean,
   locallyCompletedIds: Set<string>
 ): UnifiedTodoItem[] {
   const items: UnifiedTodoItem[] = []
   const seenIds = new Set<string>()
+  const gapsCount = revisionsData?.gapsCount || 3
 
   // 1. From revisionsData buckets
   if (revisionsData?.buckets) {
@@ -67,7 +74,9 @@ function extractSyllabusRevisionsDueToday(
       if (seenIds.has(rawId)) continue
 
       const revLog = item.revisionLog || []
-      const isDue = isToday(item.nextDue)
+      const isDue = item.isSubtopic
+        ? isDueTodayOrEarlier(item.nextDue)
+        : isToday(item.nextDue)
       const isDone = isLoggedToday(revLog) || locallyCompletedIds.has(rawId)
 
       if (isDue || isDone) {
@@ -76,7 +85,7 @@ function extractSyllabusRevisionsDueToday(
           id: `syl-${rawId}`,
           itemType: 'syllabus_revision',
           title: item.title || item.topic,
-          subtitle: `${item.isSubtopic ? `${item.topic} · ` : ''}${item.subject} · Rev ${item.stage + (isDone ? 0 : 1)}`,
+          subtitle: `${item.isSubtopic ? `${item.topic} · ` : ''}${item.subject} · Rev ${item.stage + (isDone ? 0 : 1)} of ${gapsCount}`,
           badge: item.paper || 'Syllabus',
           dueDate: item.nextDue || getKolkataTodayString(),
           done: isDone,
@@ -97,12 +106,12 @@ function extractSyllabusRevisionsDueToday(
       const subs = Array.isArray(topic.subtopics) ? topic.subtopics : []
       if (subs.length > 0) {
         for (const sub of subs) {
-          if (!sub.done) continue
+          if (!sub.done && !sub.next_due) continue
           const rawId = sub.id
           if (seenIds.has(rawId)) continue
 
           const revLog = sub.revision_log || []
-          const isDue = isToday(sub.next_due)
+          const isDue = isDueTodayOrEarlier(sub.next_due)
           const isDone = isLoggedToday(revLog) || locallyCompletedIds.has(rawId)
 
           if (isDue || isDone) {
@@ -111,7 +120,7 @@ function extractSyllabusRevisionsDueToday(
               id: `syl-${rawId}`,
               itemType: 'syllabus_revision',
               title: sub.name,
-              subtitle: `${topic.topic} · ${topic.subject}`,
+              subtitle: `${topic.topic} · ${topic.subject} · Rev ${revLog.length + (isDone ? 0 : 1)} of ${gapsCount}`,
               badge: topic.paper || 'Syllabus',
               dueDate: sub.next_due || getKolkataTodayString(),
               done: isDone,
@@ -139,7 +148,7 @@ function extractSyllabusRevisionsDueToday(
             id: `syl-${rawId}`,
             itemType: 'syllabus_revision',
             title: topic.topic,
-            subtitle: `${topic.paper} · ${topic.subject}`,
+            subtitle: `${topic.paper} · ${topic.subject} · Rev ${revLog.length + (isDone ? 0 : 1)} of ${gapsCount}`,
             badge: topic.paper || 'Syllabus',
             dueDate: topic.next_due || getKolkataTodayString(),
             done: isDone,
@@ -150,6 +159,39 @@ function extractSyllabusRevisionsDueToday(
             },
           })
         }
+      }
+    }
+  }
+
+  // 3. From todos list (subtopics queried with next_due, revision_log, done_on)
+  if (Array.isArray(todos)) {
+    for (const t of todos) {
+      if (!t.subtopic_id || !t.subtopic) continue
+      const rawId = t.subtopic_id
+      if (seenIds.has(rawId)) continue
+
+      const sub = t.subtopic
+      const revLog = Array.isArray(sub.revision_log) ? sub.revision_log.map(String) : []
+      const isDue = isDueTodayOrEarlier(sub.next_due)
+      const isDone = isLoggedToday(revLog) || locallyCompletedIds.has(rawId)
+
+      if (isDue || isDone) {
+        seenIds.add(rawId)
+        items.push({
+          id: `syl-${rawId}`,
+          itemType: 'syllabus_revision',
+          title: sub.name,
+          subtitle: `${t.topic?.topic ? `${t.topic.topic} · ` : ''}${t.topic?.subject || ''} · Rev ${revLog.length + (isDone ? 0 : 1)} of ${gapsCount}`,
+          badge: t.topic?.paper || 'Syllabus',
+          dueDate: sub.next_due || getKolkataTodayString(),
+          done: isDone,
+          doneOn: isDone ? revLog[revLog.length - 1] || getKolkataTodayString() : null,
+          syllabusItem: {
+            topicId: t.topic_id || '',
+            subtopicId: sub.id || rawId,
+            isSubtopic: true,
+          },
+        })
       }
     }
   }
@@ -261,7 +303,11 @@ function extractManualTodosDueToday(
 
 export function useTodos() {
   const queryClient = useQueryClient()
-  const { data: revisionsData, completeRevision: completeSyllabusRevision } = useRevisionsData()
+  const {
+    data: revisionsData,
+    completeRevision: completeSyllabusRevision,
+    undoRevision: undoSyllabusRevision,
+  } = useRevisionsData()
   const { data: ptsRevisions = [] } = usePtsRevisionsDue()
   const { completeRevision: completePtsRevision } = usePtsMutations()
 
@@ -276,24 +322,34 @@ export function useTodos() {
   })
 
   const todayStr = useMemo(() => getKolkataTodayString(), [])
-  const utcTodayStr = useMemo(() => new Date().toISOString().split('T')[0], [])
+  const utcTodayStr = useMemo(() => getUtcTodayString(), [])
 
   const isToday = useCallback(
     (dateStr: string | null | undefined): boolean => {
       if (!dateStr) return false
-      const part = dateStr.split('T')[0]
+      const part = toUtcDatePart(dateStr)
       return part === todayStr || part === utcTodayStr
     },
     [todayStr, utcTodayStr]
   )
 
+  const isDueTodayOrEarlier = useCallback(
+    (dateStr: string | null | undefined): boolean => {
+      const part = toUtcDatePart(dateStr)
+      if (!part) return false
+      const todayUtc = getUtcTodayString()
+      return part <= todayUtc
+    },
+    []
+  )
+
   const isLoggedToday = useCallback(
     (log: string[] = []): boolean => {
       if (!log || log.length === 0) return false
-      const lastEntry = log[log.length - 1]
-      return isToday(lastEntry)
+      const lastEntry = toUtcDatePart(log[log.length - 1])
+      return lastEntry === getUtcTodayString()
     },
-    [isToday]
+    []
   )
 
   // Toggle done mutation with optimistic update & triggering syllabus revision gap schedules
@@ -405,7 +461,9 @@ export function useTodos() {
     const syllabusList = extractSyllabusRevisionsDueToday(
       revisionsData,
       cachedSyllabus,
+      query.data,
       isToday,
+      isDueTodayOrEarlier,
       isLoggedToday,
       locallyCompletedIds
     )
@@ -432,6 +490,7 @@ export function useTodos() {
     ptsRevisions,
     query.data,
     isToday,
+    isDueTodayOrEarlier,
     isLoggedToday,
     locallyCompletedIds,
     queryClient,
@@ -450,10 +509,20 @@ export function useTodos() {
             subtopicId: item.manualTodo.subtopic_id,
           })
         } else if (item.itemType === 'syllabus_revision' && item.syllabusItem) {
+          const rawId = item.id.replace('syl-', '')
           if (!item.done) {
-            const rawId = item.id.replace('syl-', '')
             setLocallyCompletedIds((prev) => new Set(prev).add(rawId))
             await completeSyllabusRevision({
+              topicId: item.syllabusItem.topicId,
+              subtopicId: item.syllabusItem.subtopicId,
+            })
+          } else {
+            setLocallyCompletedIds((prev) => {
+              const next = new Set(prev)
+              next.delete(rawId)
+              return next
+            })
+            await undoSyllabusRevision({
               topicId: item.syllabusItem.topicId,
               subtopicId: item.syllabusItem.subtopicId,
             })
@@ -471,7 +540,11 @@ export function useTodos() {
           const rawId = item.id.replace('syl-', '')
           setLocallyCompletedIds((prev) => {
             const next = new Set(prev)
-            next.delete(rawId)
+            if (item.done) {
+              next.add(rawId)
+            } else {
+              next.delete(rawId)
+            }
             return next
           })
         } else if (item.itemType === 'exam_revision' && item.ptsItem) {
@@ -481,13 +554,13 @@ export function useTodos() {
             return next
           })
         }
-        showError(err, 'update to-do item')
+        showError(err, 'update revision')
         throw err
       } finally {
         setActiveItemId(null)
       }
     },
-    [toggleDoneMutation, completeSyllabusRevision, completePtsRevision]
+    [toggleDoneMutation, completeSyllabusRevision, undoSyllabusRevision, completePtsRevision]
   )
 
   return {

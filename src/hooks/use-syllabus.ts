@@ -16,6 +16,7 @@ import { calculateRevisionNextDue } from '@/lib/revisions'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
 import { scheduleRevisionNotification } from '@/lib/firebase/notifications'
 import { useSettingsData } from '@/hooks/use-settings'
+import { showError } from '@/components/shared/error-message'
 
 export interface SubtopicItem {
   id: string
@@ -215,6 +216,7 @@ export function useSyllabus() {
       queryClient.invalidateQueries({ queryKey: ['today_summary'] })
       queryClient.invalidateQueries({ queryKey: ['pts_cards'] })
       queryClient.invalidateQueries({ queryKey: ['pts_dashboard'] })
+      queryClient.invalidateQueries({ queryKey: ['todos'] })
     }
   }
 
@@ -443,6 +445,7 @@ export function useSyllabus() {
       if (context?.previousTopics) {
         queryClient.setQueryData(['syllabus'], context.previousTopics)
       }
+      showError(err, 'complete subtopic revision')
     },
     onSettled: () => {
       invalidateIfAuthenticated()
@@ -594,6 +597,7 @@ export function useSyllabus() {
       if (context?.previousTopics) {
         queryClient.setQueryData(['syllabus'], context.previousTopics)
       }
+      showError(err, 'complete subtopic revision')
     },
     onSettled: () => {
       invalidateIfAuthenticated()
@@ -684,6 +688,7 @@ export function useSyllabus() {
       if (context?.previousTopics) {
         queryClient.setQueryData(['syllabus'], context.previousTopics)
       }
+      showError(err, 'complete subtopic revision')
     },
     onSettled: () => {
       invalidateIfAuthenticated()
@@ -732,6 +737,7 @@ export function useSyllabus() {
       if (context?.previousTopics) {
         queryClient.setQueryData(['syllabus'], context.previousTopics)
       }
+      showError(err, 'complete subtopic revision')
     },
     onSettled: () => {
       invalidateIfAuthenticated()
@@ -751,44 +757,10 @@ export function useSyllabus() {
       } = await supabase.auth.getUser()
       if (!user) return
 
-      const todayStr = getKolkataTodayString()
-      let rpcSucceeded = false
-      try {
-        const { error } = await completeSubtopicRevisionRpc(supabase, {
-          p_subtopic_id: subtopicId,
-        })
-        if (!error) rpcSucceeded = true
-      } catch {
-        rpcSucceeded = false
-      }
-
-      if (!rpcSucceeded) {
-        const { data: subData } = await supabase
-          .from('subtopics')
-          .select('done_on, revision_log')
-          .eq('id', subtopicId)
-          .maybeSingle()
-
-        if (subData) {
-          const revLog = Array.isArray(subData.revision_log)
-            ? subData.revision_log.map(String)
-            : []
-          const newRevLog = [...revLog, todayStr]
-          const nextDue = calculateRevisionNextDue(
-            subData.done_on || todayStr,
-            newRevLog,
-            revisionGaps
-          )
-
-          await supabase
-            .from('subtopics')
-            .update({
-              revision_log: newRevLog,
-              next_due: nextDue,
-            })
-            .eq('id', subtopicId)
-        }
-      }
+      const { error } = await completeSubtopicRevisionRpc(supabase, {
+        p_subtopic_id: subtopicId,
+      })
+      if (error) throw error
     },
     onMutate: async ({ subtopicId, topicId }) => {
       await queryClient.cancelQueries({ queryKey: ['syllabus'] })
@@ -837,6 +809,7 @@ export function useSyllabus() {
       if (context?.previousTopics) {
         queryClient.setQueryData(['syllabus'], context.previousTopics)
       }
+      showError(err, 'complete subtopic revision')
     },
     onSettled: () => {
       invalidateIfAuthenticated()
@@ -856,40 +829,10 @@ export function useSyllabus() {
       } = await supabase.auth.getUser()
       if (!user) return
 
-      let rpcSucceeded = false
-      try {
-        const { error } = await undoSubtopicRevisionRpc(supabase, {
-          p_subtopic_id: subtopicId,
-        })
-        if (!error) rpcSucceeded = true
-      } catch {
-        rpcSucceeded = false
-      }
-
-      if (!rpcSucceeded) {
-        const { data: subData } = await supabase
-          .from('subtopics')
-          .select('done_on, revision_log')
-          .eq('id', subtopicId)
-          .maybeSingle()
-
-        if (subData && Array.isArray(subData.revision_log) && subData.revision_log.length > 0) {
-          const newRevLog = subData.revision_log.slice(0, -1).map(String)
-          const nextDue = calculateRevisionNextDue(
-            subData.done_on,
-            newRevLog,
-            revisionGaps
-          )
-
-          await supabase
-            .from('subtopics')
-            .update({
-              revision_log: newRevLog,
-              next_due: nextDue,
-            })
-            .eq('id', subtopicId)
-        }
-      }
+      const { error } = await undoSubtopicRevisionRpc(supabase, {
+        p_subtopic_id: subtopicId,
+      })
+      if (error) throw error
     },
     onMutate: async ({ subtopicId, topicId }) => {
       await queryClient.cancelQueries({ queryKey: ['syllabus'] })
@@ -925,6 +868,7 @@ export function useSyllabus() {
       if (context?.previousTopics) {
         queryClient.setQueryData(['syllabus'], context.previousTopics)
       }
+      showError(err, 'complete subtopic revision')
     },
     onSettled: () => {
       invalidateIfAuthenticated()

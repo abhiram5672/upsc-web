@@ -397,7 +397,7 @@ export function ReviseView() {
                             )}
                           </div>
                           <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums">
-                            {t.isSubtopic ? `${t.topic} · ` : ''}{t.paper} · {t.subject} · Revision {t.stage + 1} of {gapsCount}
+                            {t.isSubtopic ? `${t.topic} · ` : ''}{t.paper} · {t.subject} · Rev {t.stage + 1} of {gapsCount}
                           </p>
                         </div>
 
@@ -467,7 +467,7 @@ export function ReviseView() {
                             )}
                           </div>
                           <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums">
-                            {t.isSubtopic ? `${t.topic} · ` : ''}{t.paper} · {t.subject} · Revision {t.stage + 1} of {gapsCount}
+                            {t.isSubtopic ? `${t.topic} · ` : ''}{t.paper} · {t.subject} · Rev {t.stage + 1} of {gapsCount}
                           </p>
                         </div>
 
@@ -540,7 +540,7 @@ export function ReviseView() {
                           )}
                         </div>
                         <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400">
-                          {t.isSubtopic ? `${t.topic} · ` : ''}{t.paper} · {t.subject} · Scheduled for {formatDate(t.nextDue)}
+                          {t.isSubtopic ? `${t.topic} · ` : ''}{t.paper} · {t.subject} · Rev {t.stage + 1} of {gapsCount} · Scheduled for {formatDate(t.nextDue)}
                         </p>
                       </div>
 
