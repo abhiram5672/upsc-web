@@ -372,7 +372,7 @@ export function TodayView() {
               {/* ----------------------------------------------------- */}
               {/* CARD 2: CLASSES TODAY                                 */}
               {/* ----------------------------------------------------- */}
-              <GlassCard className="p-[24px] flex flex-col">
+              <GlassCard className="p-[24px] flex flex-col relative z-20">
                 <div className="flex items-center justify-between mb-4 pb-3 border-b border-black/5 dark:border-white/10">
                   <div className="flex items-center gap-2">
                     <GraduationCap
@@ -402,7 +402,7 @@ export function TodayView() {
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-[12px]">
+                  <div className="space-y-[12px] flex-1 overflow-visible">
                     {data.todayClasses.map((c) => {
                       const getTriggerStyle = (status: string) => {
                         switch (status) {
@@ -442,6 +442,7 @@ export function TodayView() {
                             <CustomSelect
                               size="sm"
                               align="right"
+                              direction="down"
                               className="w-[124px] sm:w-36 shrink-0"
                               triggerClassName={`min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-3 rounded-xl text-xs sm:text-[13px] font-semibold ${getTriggerStyle(
                                 c.status
