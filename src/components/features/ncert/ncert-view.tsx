@@ -28,6 +28,7 @@ import { DeleteChapterModal } from './delete-chapter-modal'
 import { EditBookModal } from './edit-book-modal'
 import { ChapterModal } from './chapter-modal'
 import { CustomSelect } from '@/components/ui/custom-select'
+import { ShowAllList } from '@/components/shared/show-all-list'
 
 export function NcertView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
@@ -584,9 +585,13 @@ export function NcertView() {
 
                     {/* Chapters Grid */}
                     {!isCollapsed && (
-                      <div className="px-4 pb-5 sm:px-5 border-t border-black/5 dark:border-white/10 pt-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                          {subjChapters.map((ch) => (
+                      <div className="px-4 pb-5 sm:px-5 border-t border-black/5 dark:border-white/10 pt-4 space-y-3">
+                        <ShowAllList
+                          items={subjChapters}
+                          initialLimit={10}
+                          listClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"
+                          keyExtractor={(ch) => ch.id}
+                          renderItem={(ch) => (
                             <GlassCardInner
                               key={ch.id}
                               onClick={() => handleToggleChapter(ch.id, !ch.done)}
@@ -675,26 +680,26 @@ export function NcertView() {
                                 </div>
                               </div>
                             </GlassCardInner>
-                          ))}
+                          )}
+                        />
 
-                          {/* Quick Add Chapter Card */}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setChapterModalState({
-                                isOpen: true,
-                                mode: 'add',
-                                classLevel: effectiveClass,
-                                subject: subj,
-                                suggestedChapterNo: maxChapterNo + 1,
-                              })
-                            }
-                            className="p-3 rounded-xl border border-dashed border-black/15 dark:border-white/15 hover:border-black/30 dark:hover:border-white/30 bg-transparent flex items-center justify-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer min-h-[50px]"
-                          >
-                            <Plus className="size-3.5" />
-                            <span>Add Chapter {maxChapterNo + 1}</span>
-                          </button>
-                        </div>
+                        {/* Quick Add Chapter Card */}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setChapterModalState({
+                              isOpen: true,
+                              mode: 'add',
+                              classLevel: effectiveClass,
+                              subject: subj,
+                              suggestedChapterNo: maxChapterNo + 1,
+                            })
+                          }
+                          className="w-full p-3 rounded-xl border border-dashed border-black/15 dark:border-white/15 hover:border-black/30 dark:hover:border-white/30 bg-transparent flex items-center justify-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer min-h-[44px]"
+                        >
+                          <Plus className="size-3.5" />
+                          <span>Add Chapter {maxChapterNo + 1}</span>
+                        </button>
                       </div>
                     )}
                   </GlassCard>

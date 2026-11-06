@@ -14,6 +14,7 @@ import { useAppTheme } from '@/context/theme-context'
 import { useTodos, type UnifiedTodoItem } from '@/hooks/use-todos'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
 import { TodoPopup } from './todo-popup'
+import { ShowAllList } from '@/components/shared/show-all-list'
 import type { TodoItem } from '@/lib/rpc/todos'
 import { cn } from '@/lib/utils'
 
@@ -215,8 +216,12 @@ export function TodoCard({
         {/* VIEW 1: Filter = 'today' (Unified: Syllabus, Exam, Manual)    */}
         {/* ============================================================= */}
         {!isLoading && !isError && filter === 'today' && todayItems.length > 0 && (
-          <div className="space-y-2.5 flex-1 overflow-y-auto max-h-[380px] pr-0.5">
-            {todayItems.map((item) => {
+          <ShowAllList
+            items={todayItems}
+            initialLimit={5}
+            listClassName="space-y-2.5"
+            keyExtractor={(item) => item.id}
+            renderItem={(item) => {
               const isOperating = activeItemId === item.id
 
               return (
@@ -315,16 +320,20 @@ export function TodoCard({
                   )}
                 </GlassCardInner>
               )
-            })}
-          </div>
+}}
+          />
         )}
 
         {/* ============================================================= */}
         {/* VIEW 2: Filter = 'all' or 'done' (Manual to-do items)          */}
         {/* ============================================================= */}
         {!isLoading && !isError && filter !== 'today' && (
-          <div className="space-y-2.5 flex-1 overflow-y-auto max-h-[380px] pr-0.5">
-            {(filter === 'all' ? activeTodos : doneTodos).map((t) => {
+          <ShowAllList
+            items={filter === 'all' ? activeTodos : doneTodos}
+            initialLimit={5}
+            listClassName="space-y-2.5"
+            keyExtractor={(t) => t.id}
+            renderItem={(t) => {
               const isOperating = activeItemId === `manual-${t.id}`
               const isOverdue = !t.done && t.due_date < todayStr
               const isDueToday = t.due_date === todayStr
@@ -451,8 +460,8 @@ export function TodoCard({
                   </div>
                 </GlassCardInner>
               )
-            })}
-          </div>
+}}
+          />
         )}
       </GlassCard>
 

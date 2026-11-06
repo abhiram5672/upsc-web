@@ -30,6 +30,7 @@ import { DeleteGroupModal } from './delete-group-modal'
 import { createClient } from '@/lib/supabase/client'
 import { sendWakeUpPoke } from '@/app/actions/notificationActions'
 import { cn } from '@/lib/utils'
+import { ShowAllList } from '@/components/shared/show-all-list'
 
 function formatXhYm(totalSeconds: number): string {
   if (totalSeconds <= 0) return '0m'
@@ -626,8 +627,12 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
 
               {/* Members List - never empty if group has members */}
               {!isLoading && filteredMembers.length > 0 && (
-                <div className="space-y-2.5">
-                  {filteredMembers.map((m) => {
+                <ShowAllList
+                  items={filteredMembers}
+                  initialLimit={5}
+                  listClassName="space-y-2.5"
+                  keyExtractor={(m) => m.user_id}
+                  renderItem={(m) => {
                     const isMe =
                       m.user_id === currentUserId ||
                       (leaderboard.some((e) => e.user_id === m.user_id && e.is_me))
@@ -742,8 +747,8 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
                         </div>
                       </GlassCardInner>
                     )
-                  })}
-                </div>
+}}
+                />
               )}
 
               {/* Empty state for filter */}
@@ -842,8 +847,12 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
 
               {/* Ranked Rows */}
               {!isLoading && hasLoggedTime && leaderboard.length > 0 && (
-                <div className="space-y-2.5">
-                  {leaderboard.map((entry, index) => {
+                <ShowAllList
+                  items={leaderboard}
+                  initialLimit={5}
+                  listClassName="space-y-2.5"
+                  keyExtractor={(entry) => entry.user_id}
+                  renderItem={(entry, index) => {
                     const rank = index + 1
                     const isRank1 = rank === 1
                     const isTopThree = rank <= 3
@@ -966,8 +975,8 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
                         </GlassCardInner>
                       </div>
                     )
-                  })}
-                </div>
+}}
+                />
               )}
 
               {/* Footnote */}

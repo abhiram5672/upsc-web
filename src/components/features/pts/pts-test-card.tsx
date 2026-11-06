@@ -18,6 +18,7 @@ import {
   Check,
 } from 'lucide-react'
 import { type PtsCard, type PtsTopic, addDaysToDateString } from '@/lib/pts'
+import { ShowAllList } from '@/components/shared/show-all-list'
 import { usePtsMutations } from '@/hooks/use-pts-data'
 import { cn } from '@/lib/utils'
 import { showError } from '@/components/shared/error-message'
@@ -359,7 +360,12 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
               No topics added yet. Add key syllabus topics below to track coverage and spaced revisions.
             </p>
           ) : (
-            card.topics.map((tp) => {
+            <ShowAllList
+              items={card.topics}
+              initialLimit={5}
+              listClassName="space-y-2"
+              keyExtractor={(tp) => tp.id}
+              renderItem={(tp) => {
               // Status text color
               let statusColorClass = 'text-slate-500 dark:text-slate-400'
               if (tp.isOverdue) {
@@ -517,8 +523,10 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
                   </div>
                 </div>
               )
-            })
-          )}
+            }}
+          />
+        )}
+          
 
           {/* Inline Add Topic Input */}
           {!isArt && !isMockOrComp && !card.completed && (
