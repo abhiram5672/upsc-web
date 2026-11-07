@@ -79,9 +79,10 @@ export function useSettingsData() {
     {
       revisionGaps?: number[]
       ptsRevisionGaps?: number[]
+      notifications_enabled?: boolean
     }
   >({
-    mutationFn: async ({ revisionGaps, ptsRevisionGaps }) => {
+    mutationFn: async ({ revisionGaps, ptsRevisionGaps, notifications_enabled }) => {
       const {
         data: { user },
       } = await supabase.auth.getUser()
@@ -90,11 +91,16 @@ export function useSettingsData() {
       const current = query.data?.settings ?? DEFAULT_APP_SETTINGS
       const gapsToSave = revisionGaps ?? current.revisionGaps
       const ptsGapsToSave = ptsRevisionGaps ?? current.ptsRevisionGaps
+      const notifToSave =
+        notifications_enabled !== undefined
+          ? notifications_enabled
+          : current.notifications_enabled ?? true
 
       const { error } = await updateUserSettings(supabase, {
         user_id: user.id,
         revision_gaps: gapsToSave,
         pts_revision_gaps: ptsGapsToSave,
+        notifications_enabled: notifToSave,
       })
 
       if (error) throw error

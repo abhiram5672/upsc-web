@@ -16,6 +16,7 @@ export async function updateUserSettings(
     revision_gaps: number[]
     pts_revision_gaps?: number[]
     mandatory_rules?: MandatoryRule[] | unknown[]
+    notifications_enabled?: boolean
   }
 ) {
   const payload: Record<string, unknown> = {
@@ -28,6 +29,9 @@ export async function updateUserSettings(
   }
   if (params.mandatory_rules !== undefined) {
     payload.mandatory_rules = params.mandatory_rules
+  }
+  if (params.notifications_enabled !== undefined) {
+    payload.notifications_enabled = params.notifications_enabled
   }
   return supabase.from('settings').upsert(payload)
 }

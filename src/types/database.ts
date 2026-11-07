@@ -55,6 +55,7 @@ export interface SettingsRow {
   exam_date: string | null
   pts_revision_gaps: number[]
   updated_at: string
+  notifications_enabled?: boolean
 }
 
 export interface TopicRow {
