@@ -9,8 +9,7 @@ export interface DeviceTokenRow {
 }
 
 /**
- * Upserts a row into device_tokens with token, user_id (the current user),
- * platform 'web', and updated_at.
+ * Claims a device token for the current user via the claim_device_token RPC.
  */
 export async function saveDeviceToken(
   token: string,
@@ -25,18 +24,10 @@ export async function saveDeviceToken(
     throw new Error('Not signed in.')
   }
 
-  const { error } = await supabase.from('device_tokens').upsert(
-    {
-      token,
-      user_id: user.id,
-      platform: 'web',
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'token' }
-  )
+  const { error } = await supabase.rpc('claim_device_token', { p_token: token })
 
   if (error) {
-    throw error
+    throw new Error("We couldn't turn on notifications right now. Please try again.")
   }
 }
 
