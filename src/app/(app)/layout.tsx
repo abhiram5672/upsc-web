@@ -15,10 +15,6 @@ export default function AppLayoutGroup({
 
   useEffect(() => {
     setMounted(true)
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('preview') === 'true') {
-      return
-    }
 
     const supabase = createClient()
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -30,7 +26,7 @@ export default function AppLayoutGroup({
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session && new URLSearchParams(window.location.search).get('preview') !== 'true') {
+      if (!session) {
         router.replace('/login')
       }
     })
