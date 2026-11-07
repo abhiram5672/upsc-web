@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, Send } from 'lucide-react'
+import { SUPPORT_TELEGRAM_URL } from '@/lib/constants/support'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { signIn } from '@/lib/auth'
@@ -150,6 +151,18 @@ export default function LoginPage() {
             </Link>
           </div>
         </form>
+
+        <div className="mt-6 pt-5 border-t border-slate-200/80 dark:border-slate-800/80">
+          <a
+            href={SUPPORT_TELEGRAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full h-10 px-4 rounded-xl text-sm font-medium inline-flex items-center justify-center gap-2 transition-all duration-200 border border-primary/25 bg-primary/10 hover:bg-primary/15 text-primary active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-primary/40"
+          >
+            <Send className="size-4" />
+            <span>Any issues? Ask here</span>
+          </a>
+        </div>
       </div>
     </div>
   )
