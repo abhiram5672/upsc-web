@@ -17,8 +17,8 @@ export async function updateSession(request: NextRequest) {
     pathname === '/favicon.ico' ||
     /\.(?:json|js|webmanifest|txt|xml|ico|png|jpg|jpeg|svg|webp|gif)$/i.test(pathname)
 
-  // Early return for public files and static assets to skip session checks and redirects
-  if (isPublicStatic) {
+  // Early return for public files, static assets, and background cron route to skip session checks and redirects
+  if (isPublicStatic || pathname === '/api/notifications/cron') {
     return supabaseResponse
   }
 
@@ -56,8 +56,8 @@ export async function updateSession(request: NextRequest) {
     pathname === '/signup' ||
     pathname === '/forgot-password' ||
     pathname === '/reset-password'
-  // Route protection: protect every page except auth pages
-  if (!user && !isAuthPage) {
+  // Route protection: protect every page except auth pages and the cron route
+  if (!user && !isAuthPage && pathname !== '/api/notifications/cron') {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)

@@ -190,4 +190,20 @@ describe('INT-001 & INT-002: Cron API Route Behavior Audit', () => {
       else delete process.env.CRON_SECRET
     }
   })
+
+  it('returns 401 Unauthorized when authorization Bearer header is missing (without the secret)', async () => {
+    const originalSecret = process.env.CRON_SECRET
+    process.env.CRON_SECRET = 'test-cron-secret-12345'
+
+    try {
+      const req = new NextRequest('http://localhost:3000/api/notifications/cron?type=MORNING')
+      const res = await GET(req)
+      assert.strictEqual(res.status, 401)
+      const text = await res.text()
+      assert.strictEqual(text, 'Unauthorized')
+    } finally {
+      if (originalSecret) process.env.CRON_SECRET = originalSecret
+      else delete process.env.CRON_SECRET
+    }
+  })
 })

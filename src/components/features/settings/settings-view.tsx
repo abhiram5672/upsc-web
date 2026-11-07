@@ -26,6 +26,7 @@ import { translateError, type TranslatedError } from '@/lib/errors/translate-err
 import { ErrorMessage } from '@/components/shared/error-message'
 import { EnableNotifications } from '@/components/features/notifications/enable-notifications'
 import { useTour } from '@/context/tour-context'
+import { cn } from '@/lib/utils'
 import { DEFAULT_MANDATORY_RULE_LABELS, type MandatoryRuleLabels } from '@/lib/settings'
 
 interface RuleInputRow {
@@ -50,6 +51,7 @@ export function SettingsView() {
   } = useSettingsData()
 
   const [savedSuccess, setSavedSuccess] = useState(false)
+  const [notificationsEnabled, setNotificationsEnabled] = useState(settings?.notifications_enabled ?? true)
   const [syllabusGaps, setSyllabusGaps] = useState<(number | '')[]>([1, 7, 30])
   const [ptsGaps, setPtsGaps] = useState<(number | '')[]>([1, 2, 4, 7])
   const [error, setError] = useState<TranslatedError | null>(null)
@@ -66,6 +68,9 @@ export function SettingsView() {
   const [ruleLabels, setRuleLabels] = useState<MandatoryRuleLabels>(DEFAULT_MANDATORY_RULE_LABELS)
 
   useEffect(() => {
+    if (settings?.notifications_enabled !== undefined) {
+      setNotificationsEnabled(settings.notifications_enabled)
+    }
     if (settings?.revisionGaps && settings.revisionGaps.length > 0) {
       setSyllabusGaps(settings.revisionGaps)
     }
@@ -227,6 +232,7 @@ export function SettingsView() {
       await updateSettings({
         revisionGaps: validSyllabus,
         ptsRevisionGaps: validPts,
+        notifications_enabled: notificationsEnabled,
       })
       // Reload both lists from database
       const refetched = await refetch()
@@ -412,6 +418,18 @@ export function SettingsView() {
       setTimeout(() => setRulesSavedSuccess(false), 3000)
     } catch (err) {
       setRulesError(translateError(err, 'Mandatory time rules'))
+    }
+  }
+
+  const handleToggleNotifications = async () => {
+    const nextVal = !notificationsEnabled
+    setNotificationsEnabled(nextVal)
+    try {
+      await updateSettings({
+        notifications_enabled: nextVal,
+      })
+    } catch (err) {
+      setError(translateError(err, 'Notifications'))
     }
   }
 
@@ -833,23 +851,62 @@ export function SettingsView() {
 
         {/* 4. Notifications */}
         <GlassCard className="p-[24px]">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div
-                className="size-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div
+                  className="size-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
+                  style={{
+                    backgroundColor: `${currentAccentColor}1A`,
+                    color: currentAccentColor,
+                  }}
+                >
+                  <Bell className="size-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Notifications
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Master switch for all Revizora notifications
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={notificationsEnabled}
+                aria-label="Toggle notifications"
+                onClick={handleToggleNotifications}
+                className={cn(
+                  'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
+                  notificationsEnabled ? 'bg-[var(--app-accent)]' : 'bg-slate-300 dark:bg-slate-700'
+                )}
                 style={{
-                  backgroundColor: `${currentAccentColor}1A`,
-                  color: currentAccentColor,
+                  backgroundColor: notificationsEnabled ? currentAccentColor : undefined,
                 }}
               >
-                <Bell className="size-5" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Notifications
-              </h3>
+                <span
+                  className={cn(
+                    'pointer-events-none inline-block size-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out',
+                    notificationsEnabled ? 'translate-x-5' : 'translate-x-0'
+                  )}
+                />
+              </button>
             </div>
 
-            <EnableNotifications />
+            <div className="pt-3 border-t border-black/5 dark:border-white/10 flex items-center justify-between">
+              <div>
+                <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Device Push Registration
+                </span>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Allow push alerts on this browser
+                </p>
+              </div>
+              <EnableNotifications />
+            </div>
           </div>
         </GlassCard>
 

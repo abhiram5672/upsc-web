@@ -24,6 +24,8 @@ export interface AppSettings {
   rules: MandatoryRule[]
   mandatory_rule_labels?: MandatoryRuleLabels
   mandatoryRuleLabels?: MandatoryRuleLabels
+  notifications_enabled?: boolean
+  notificationsEnabled?: boolean
 }
 
 /**
@@ -41,6 +43,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   ],
   mandatory_rule_labels: DEFAULT_MANDATORY_RULE_LABELS,
   mandatoryRuleLabels: DEFAULT_MANDATORY_RULE_LABELS,
+  notifications_enabled: true,
+  notificationsEnabled: true,
 }
 
 /**
@@ -105,15 +109,23 @@ export function parseAppSettings(m: Record<string, unknown> | null): AppSettings
     }
   }
 
+  const notificationsEnabled =
+    m.notifications_enabled !== undefined && m.notifications_enabled !== null
+      ? Boolean(m.notifications_enabled)
+      : m.notificationsEnabled !== undefined && m.notificationsEnabled !== null
+      ? Boolean(m.notificationsEnabled)
+      : true
+
   return {
     revisionGaps: gaps,
     ptsRevisionGaps: ptsGaps,
     rules: rulesList,
     mandatory_rule_labels: labels,
     mandatoryRuleLabels: labels,
+    notifications_enabled: notificationsEnabled,
+    notificationsEnabled: notificationsEnabled,
   }
 }
-
 
 /**
  * Resolves user activity labels from settings, falling back to DEFAULT_MANDATORY_RULE_LABELS

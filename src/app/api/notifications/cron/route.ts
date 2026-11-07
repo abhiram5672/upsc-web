@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
-import { getKolkataTodayString } from '@/lib/kolkata-date'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { getKolkataTodayString, isSameKolkataDay } from '@/lib/kolkata-date'
 import {
   getNotificationPayload,
   type NotificationType,
 } from '@/lib/utils/notificationHelper'
 import { sendWebPushToUser } from '@/lib/utils/sendWebPush'
+import { allocationFor } from '@/lib/allocation'
+import { parseAppSettings, type AppSettings } from '@/lib/settings'
 
 export type CronNotificationType = 'MORNING' | 'INACTIVITY_6PM' | 'PENDING_8PM'
 
@@ -14,6 +16,139 @@ const VALID_TYPES: CronNotificationType[] = [
   'INACTIVITY_6PM',
   'PENDING_8PM',
 ]
+
+/**
+ * Calculates session duration in whole minutes from start_time and end_time.
+ * Returns 0 if end_time or start_time is missing, if either timestamp is invalid,
+ * or if end_time is earlier than start_time.
+ */
+export function calculateSessionMinutes(log?: {
+  start_time?: string | null
+  end_time?: string | null
+}): number {
+  if (!log || !log.start_time || !log.end_time) {
+    return 0
+  }
+  const startMs = new Date(log.start_time).getTime()
+  const endMs = new Date(log.end_time).getTime()
+  if (isNaN(startMs) || isNaN(endMs) || endMs < startMs) {
+    return 0
+  }
+  return Math.round((endMs - startMs) / 60000)
+}
+
+/**
+ * Checks if daily focus targets are met for today and sends DAILY_FOCUS_COMPLETE
+ * once per user per day.
+ */
+export async function checkAndSendDailyFocusComplete(
+  supabase: SupabaseClient,
+  userId: string,
+  today: string,
+  userSettings: AppSettings,
+  timeLogs: Array<{
+    activity?: string
+    start_time?: string | null
+    end_time?: string | null
+  }> | null
+): Promise<{ sent: boolean; inAppSaved?: boolean; pushAttempted?: boolean; reason?: string }> {
+  // 1. Only proceed if notifications are enabled
+  if (userSettings.notifications_enabled === false) {
+    return { sent: false, reason: 'notifications_disabled' }
+  }
+
+  // 2. Read attended classes for today (read-only query)
+  const { data: attendedClasses } = await supabase
+    .from('classes')
+    .select('start_time, end_time, status')
+    .eq('user_id', userId)
+    .eq('class_date', today)
+    .eq('status', 'Attended')
+
+  const classHoursAttended = (attendedClasses || []).reduce((sum, c) => {
+    const start = String(c.start_time || '00:00').substring(0, 5)
+    const end = String(c.end_time || '00:00').substring(0, 5)
+    const [sh, sm] = start.split(':').map((n) => parseInt(n, 10) || 0)
+    const [eh, em] = end.split(':').map((n) => parseInt(n, 10) || 0)
+    const durationMins = eh * 60 + em - (sh * 60 + sm)
+    return sum + Math.max(0, durationMins / 60.0)
+  }, 0)
+
+  // 3. Compute allocation for classHoursAttended (or 0-hour rule if 0 hours attended)
+  const allocation = allocationFor(classHoursAttended, userSettings)
+
+  // 4. Compute hours studied today per activity from timeLogs (start_time & end_time)
+  const rawLogs = timeLogs || []
+  const hoursCaStudied =
+    rawLogs
+      .filter((t) => t.activity === 'ca')
+      .reduce((sum, t) => sum + calculateSessionMinutes(t), 0) / 60.0
+  const hoursAwStudied =
+    rawLogs
+      .filter((t) => t.activity === 'aw')
+      .reduce((sum, t) => sum + calculateSessionMinutes(t), 0) / 60.0
+  const hoursRevStudied =
+    rawLogs
+      .filter((t) => t.activity === 'rev')
+      .reduce((sum, t) => sum + calculateSessionMinutes(t), 0) / 60.0
+
+  // 5. Target met condition: identical to Today page
+  const isDailyFocusComplete =
+    hoursCaStudied >= allocation.ca &&
+    hoursAwStudied >= allocation.aw &&
+    hoursRevStudied >= allocation.rev
+
+  if (!isDailyFocusComplete) {
+    return { sent: false, reason: 'targets_not_met' }
+  }
+
+  // 6. Dedupe: check if DAILY_FOCUS_COMPLETE was already sent today for this user
+  const { data: existingDailyFocus } = await supabase
+    .from('notifications')
+    .select('id, created_at')
+    .eq('user_id', userId)
+    .eq('type', 'DAILY_FOCUS_COMPLETE')
+    .order('created_at', { ascending: false })
+    .limit(10)
+
+  const alreadySentToday = (existingDailyFocus || []).some((n) =>
+    isSameKolkataDay(n.created_at, today)
+  )
+
+  if (alreadySentToday) {
+    return { sent: false, reason: 'already_sent_today' }
+  }
+
+  // 7. Send notification using existing helper
+  const payload = getNotificationPayload('DAILY_FOCUS_COMPLETE')
+  try {
+    await supabase.from('notifications').insert({
+      user_id: userId,
+      type: payload.type,
+      title: payload.title,
+      body: payload.body,
+      action_route: payload.action_route,
+      priority: payload.priority,
+      is_read: false,
+      created_at: new Date().toISOString(),
+    })
+
+    await sendWebPushToUser(
+      userId,
+      {
+        title: payload.title,
+        body: payload.body,
+        action_route: payload.action_route,
+      },
+      supabase
+    ).catch((pushErr) => console.warn('[WebPush] Daily focus push failed:', pushErr))
+
+    return { sent: true, inAppSaved: true, pushAttempted: true }
+  } catch (err) {
+    console.warn('Could not persist DAILY_FOCUS_COMPLETE notification:', err)
+    return { sent: false, reason: 'insert_failed' }
+  }
+}
 
 async function handleCronRequest(req: NextRequest) {
   try {
@@ -74,6 +209,21 @@ async function handleCronRequest(req: NextRequest) {
     for (const profile of targetUsers) {
       const userId = profile.id
       if (!userId) continue
+
+      // Fetch user settings to check notifications_enabled and mandatory rules
+      const { data: userSettingsRaw } = await supabase
+        .from('settings')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle()
+
+      const userSettings = parseAppSettings(
+        userSettingsRaw as Record<string, unknown> | null
+      )
+
+      if (userSettings.notifications_enabled === false) {
+        continue
+      }
 
       let templateType: NotificationType
       let variables: Record<string, string | number> = {}
@@ -144,12 +294,12 @@ async function handleCronRequest(req: NextRequest) {
         // Time logged today
         const { data: timeLogs } = await supabase
           .from('time_log')
-          .select('duration_minutes, activity')
+          .select('start_time, end_time, activity')
           .eq('user_id', userId)
           .eq('log_date', today)
 
         const totalMinutes = (timeLogs || []).reduce(
-          (sum, t) => sum + (Number(t.duration_minutes) || 0),
+          (sum, t) => sum + calculateSessionMinutes(t),
           0
         )
         const hours = totalMinutes / 60
@@ -166,6 +316,15 @@ async function handleCronRequest(req: NextRequest) {
           task_name: 'Evening Target',
           sender_name: 'Study Buddy',
         }
+
+        // Daily Focus Complete check during 6 PM cron
+        await checkAndSendDailyFocusComplete(
+          supabase,
+          userId,
+          today,
+          userSettings,
+          timeLogs
+        )
       }
 
       // -------------------------------------------------------------
@@ -202,6 +361,22 @@ async function handleCronRequest(req: NextRequest) {
           task_name: topTask,
           sender_name: 'Tracker Bot',
         }
+
+        // Time logged today for daily focus check
+        const { data: timeLogs } = await supabase
+          .from('time_log')
+          .select('start_time, end_time, activity')
+          .eq('user_id', userId)
+          .eq('log_date', today)
+
+        // Daily Focus Complete check during 8 PM cron
+        await checkAndSendDailyFocusComplete(
+          supabase,
+          userId,
+          today,
+          userSettings,
+          timeLogs
+        )
       }
 
       // Generate pop-culture Malayalam template payload
