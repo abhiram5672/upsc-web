@@ -53,16 +53,20 @@ describe('SEC-001: Configuration & Secrets Security Audit', () => {
     const envPath = path.join(process.cwd(), '.env.local')
     if (fs.existsSync(envPath)) {
       const envContent = fs.readFileSync(envPath, 'utf8')
-      const hasCronSecret = envContent.includes('CRON_SECRET=')
-
-      // Documents whether CRON_SECRET is present in .env.local
-      // In discovery we found CRON_SECRET is missing, causing cron route to return 500
-      assert.strictEqual(
-        hasCronSecret,
-        false,
-        'CRON_SECRET is missing from .env.local; documented as finding'
-      )
+      for (const line of envContent.split(/\r?\n/)) {
+        const match = line.match(/^([^=]+)=(.*)$/)
+        if (match && !process.env[match[1]]) {
+          process.env[match[1]] = match[2].trim()
+        }
+      }
     }
+
+    const hasCronSecret = Boolean(process.env.CRON_SECRET)
+    assert.strictEqual(
+      hasCronSecret,
+      true,
+      'CRON_SECRET must be present in the test environment'
+    )
   })
 })
 
@@ -229,5 +233,18 @@ describe('SEC-006: Route Protection & Preview Bypass Prevention', () => {
     const loginReq = new NextRequest('http://localhost:3000/login')
     const loginRes = await updateSession(loginReq)
     assert.strictEqual(loginRes.headers.get('location'), null)
+  })
+
+  it('does not redirect logged-out requests to /api/notifications/cron to /login, while /today is redirected', async () => {
+    const cronReq = new NextRequest('http://localhost:3000/api/notifications/cron')
+    const cronRes = await updateSession(cronReq)
+    assert.notStrictEqual(cronRes.status, 307)
+    assert.strictEqual(cronRes.headers.get('location'), null)
+
+    const todayReq = new NextRequest('http://localhost:3000/today')
+    const todayRes = await updateSession(todayReq)
+    assert.strictEqual(todayRes.status, 307)
+    const todayLocation = new URL(todayRes.headers.get('location')!)
+    assert.strictEqual(todayLocation.pathname, '/login')
   })
 })
