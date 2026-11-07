@@ -7,6 +7,8 @@ import { parseSyllabusFile } from '../src/lib/syllabus/parse-upload'
 import { parsePtsFile } from '../src/lib/pts/parse-upload'
 import { getKolkataTodayString } from '../src/lib/kolkata-date'
 import { addDaysToDateString } from '../src/lib/pts'
+import { updateSession } from '../src/lib/supabase/middleware'
+import { NextRequest } from 'next/server'
 
 describe('E2E-003: Responsive Layout & Breakpoints Rules Audit', () => {
   it('verifies responsive classes and media queries in app-layout and globals', () => {
@@ -196,5 +198,36 @@ describe('SEC-005: Service Resilience on Corrupted and Malformed Syntax', () => 
     assert.strictEqual(result.items.length, 0)
     assert(result.errors.length > 0)
     assert(result.errors.some((e) => e.includes('Unclosed quoted field')))
+  })
+})
+
+describe('SEC-006: Route Protection & Preview Bypass Prevention', () => {
+  it('redirects logged-out requests to /login even when ?preview=true is present', async () => {
+    const envPath = path.join(process.cwd(), '.env.local')
+    if (fs.existsSync(envPath)) {
+      const envContent = fs.readFileSync(envPath, 'utf8')
+      for (const line of envContent.split(/\r?\n/)) {
+        const match = line.match(/^([^=]+)=(.*)$/)
+        if (match && !process.env[match[1]]) {
+          process.env[match[1]] = match[2].trim()
+        }
+      }
+    }
+
+    const normalReq = new NextRequest('http://localhost:3000/today')
+    const normalRes = await updateSession(normalReq)
+    assert.strictEqual(normalRes.status, 307)
+    const normalLocation = new URL(normalRes.headers.get('location')!)
+    assert.strictEqual(normalLocation.pathname, '/login')
+
+    const previewReq = new NextRequest('http://localhost:3000/today?preview=true')
+    const previewRes = await updateSession(previewReq)
+    assert.strictEqual(previewRes.status, 307)
+    const previewLocation = new URL(previewRes.headers.get('location')!)
+    assert.strictEqual(previewLocation.pathname, '/login')
+
+    const loginReq = new NextRequest('http://localhost:3000/login')
+    const loginRes = await updateSession(loginReq)
+    assert.strictEqual(loginRes.headers.get('location'), null)
   })
 })

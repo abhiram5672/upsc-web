@@ -56,10 +56,8 @@ export async function updateSession(request: NextRequest) {
     pathname === '/signup' ||
     pathname === '/forgot-password' ||
     pathname === '/reset-password'
-  const isPreview = request.nextUrl.searchParams.get('preview') === 'true'
-
-  // Route protection: protect every page except login and signup (or preview mode)
-  if (!user && !isAuthPage && !isPreview) {
+  // Route protection: protect every page except auth pages
+  if (!user && !isAuthPage) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)
