@@ -187,4 +187,95 @@
   .study-bg-icon {
     animation: none !important;
   }
+  .animate-coffee-float {
+    animation: none !important;
+  }
+  .animate-coffee-glow {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  .animate-coffee-wiggle {
+    animation: none !important;
+    transform: none !important;
+  }
+  .coffee-steam-1,
+  .coffee-steam-2,
+  .coffee-steam-3 {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+
+@keyframes coffee-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes coffee-glow {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.4;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.7;
+  }
+}
+
+@keyframes coffee-wiggle {
+  0% {
+    transform: rotate(0deg);
+  }
+  7.5% {
+    transform: rotate(-6deg);
+  }
+  15% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes coffee-steam {
+  0% {
+    transform: translateY(0px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.8;
+  }
+  70% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-coffee-float {
+    animation: coffee-float 3s ease-in-out infinite;
+  }
+  .animate-coffee-glow {
+    animation: coffee-glow 3s ease-in-out infinite;
+  }
+  .animate-coffee-wiggle {
+    animation: coffee-wiggle 4s ease-in-out infinite;
+    transform-origin: 50% 90%;
+  }
+  .coffee-steam-1 {
+    animation: coffee-steam 2.5s ease-out 0s infinite;
+  }
+  .coffee-steam-2 {
+    animation: coffee-steam 2.5s ease-out 0.8s infinite;
+  }
+  .coffee-steam-3 {
+    animation: coffee-steam 2.5s ease-out 1.6s infinite;
+  }
 }

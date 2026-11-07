@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { TodoFab } from '@/components/features/todos/todo-fab'
+import { CoffeeButton } from '@/components/shared/coffee-button'
 
 export default function AppLayoutGroup({
   children,
@@ -39,6 +40,7 @@ export default function AppLayoutGroup({
   return (
     <>
       {children}
+      <CoffeeButton />
       <TodoFab />
     </>
   )
