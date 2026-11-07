@@ -13,6 +13,17 @@ export function getKolkataTodayString(date: Date = new Date()): string {
   return formatter.format(date) // Returns "YYYY-MM-DD"
 }
 
+/**
+ * Returns tomorrow's date string in Asia/Kolkata (YYYY-MM-DD)
+ */
+export function getKolkataTomorrowString(
+  todayStr: string = getKolkataTodayString()
+): string {
+  const [year, month, day] = todayStr.split('-').map(Number)
+  const tomorrow = new Date(Date.UTC(year, month - 1, day + 1))
+  return tomorrow.toISOString().slice(0, 10)
+}
+
 export function getKolkataDateParts(date: Date = new Date()): {
   year: number
   month: number

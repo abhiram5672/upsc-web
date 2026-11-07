@@ -163,6 +163,24 @@
         "action_route": "/analytics",
         "priority": "normal"
       }
+    ],
+    "REVISION_DUE_TOMORROW": [
+      {
+        "id": "rev_tom_01",
+        "title": "📚 Revisions Due Tomorrow",
+        "body": "You have {{count}} revisions lined up for tomorrow. Plan ahead to stay on track!",
+        "action_route": "/revisions",
+        "priority": "normal"
+      }
+    ],
+    "TEST_REMINDER_1DAY": [
+      {
+        "id": "test_rem_01",
+        "title": "📝 Upcoming Test Tomorrow!",
+        "body": "{{test_name}} is scheduled for tomorrow. Give it a final review today!",
+        "action_route": "/pts",
+        "priority": "high"
+      }
     ]
   }
 }
