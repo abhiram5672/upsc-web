@@ -1,4 +1,32 @@
 /**
+ * Formats a date into "Weekday, D Month YYYY" in Asia/Kolkata timezone (e.g. "Sunday, 8 November 2026")
+ */
+export function formatKolkataDateLong(date?: Date | string | null): string {
+  let d: Date
+  if (!date) {
+    d = new Date()
+  } else if (typeof date === 'string') {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      const [year, month, day] = date.split('-').map(Number)
+      d = new Date(Date.UTC(year, month - 1, day, 12, 0, 0))
+    } else {
+      d = new Date(date)
+    }
+  } else {
+    d = date
+  }
+
+  const formatter = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+  return formatter.format(d)
+}
+
+/**
  * Timezone helpers for Asia/Kolkata (Indian Standard Time, UTC+5:30)
  * Matching DateTime.now() behavior on IST devices in the Flutter app.
  */

@@ -10,7 +10,6 @@ import {
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard } from '@/components/ui/glass-card'
-import { useAppTheme } from '@/context/theme-context'
 import { usePtsCards, usePtsDashboard, usePtsMutations } from '@/hooks/use-pts-data'
 import { PtsTestCard } from '@/components/features/pts/pts-test-card'
 import { ShowAllList } from '@/components/shared/show-all-list'
@@ -22,7 +21,6 @@ import { ErrorMessage } from '@/components/shared/error-message'
 import { translateError } from '@/lib/errors/translate-error'
 
 export function PtsView() {
-  const { currentAccentColor } = useAppTheme()
   const { data: cards = [], isLoading, isFetching, isError, error, refetch } = usePtsCards()
   const { data: dashboard } = usePtsDashboard()
   const { importSchedule } = usePtsMutations()
@@ -82,27 +80,9 @@ export function PtsView() {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-              <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
-                Evaluation &amp; Revisions
-              </span>
-              <span className="size-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
-              <span
-                className="text-[13px] font-medium px-2.5 py-0.5 rounded-full tabular-nums"
-                style={{
-                  backgroundColor: `${currentAccentColor}1F`,
-                  color: currentAccentColor,
-                }}
-              >
-                Exam Module
-              </span>
-            </div>
             <h1 className="text-[28px] sm:text-[32px] font-bold tracking-[-0.02em] text-slate-900 dark:text-white leading-tight">
               Exam Series &amp; Revisions
             </h1>
-            <p className="text-[16px] font-normal leading-relaxed text-slate-600 dark:text-slate-400 mt-1">
-              Sectional exam coverage, exam syllabus breakdown, and 4-tier spaced repetitions
-            </p>
           </div>
 
           <div className="flex items-center gap-3">

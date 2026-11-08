@@ -31,27 +31,9 @@ export function AnalyticsView() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-              <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
-                Performance &amp; Time Insights
-              </span>
-              <span className="size-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
-              <span
-                className="text-[13px] font-medium px-2.5 py-0.5 rounded-full tabular-nums"
-                style={{
-                  backgroundColor: `${currentAccentColor}1F`,
-                  color: currentAccentColor,
-                }}
-              >
-                {data?.streakDays || 0} Day Study Streak 🔥
-              </span>
-            </div>
             <h1 className="text-[28px] sm:text-[32px] font-bold tracking-[-0.02em] text-slate-900 dark:text-white leading-tight">
               Study Analytics
             </h1>
-            <p className="text-[16px] font-normal leading-relaxed text-slate-600 dark:text-slate-400 mt-1">
-              Time distribution, daily focus consistency, and subject allocation
-            </p>
           </div>
         </div>
 

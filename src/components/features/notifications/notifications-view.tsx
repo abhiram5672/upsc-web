@@ -105,17 +105,9 @@ export function NotificationsView() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[11px] font-bold tracking-widest uppercase text-slate-500 dark:text-slate-400">
-                Alerts &amp; Activity
-              </span>
-            </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Notifications
             </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-              All received squad wake-up pokes, study break reminders, and accountability alerts.
-            </p>
           </div>
 
           <div className="flex items-center gap-2 self-start sm:self-auto">

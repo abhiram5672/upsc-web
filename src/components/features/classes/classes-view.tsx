@@ -497,37 +497,15 @@ export function ClassesView() {
       ? classes
       : classes.filter((c) => c.status === statusFilter)
 
-  const attendedHoursToday = classes
-    .filter((c) => c.class_date === todayStr && c.status === 'Attended')
-    .reduce((sum, c) => sum + c.hours, 0)
-
   return (
     <AppLayout>
       <div className="animate-in fade-in duration-300 pb-16">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-[16px]">
           <div>
-            <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-              <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
-                Coaching &amp; Lecture Schedule
-              </span>
-              <span className="size-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
-              <span
-                className="text-[13px] font-medium px-2.5 py-0.5 rounded-full tabular-nums"
-                style={{
-                  backgroundColor: `${currentAccentColor}1F`,
-                  color: currentAccentColor,
-                }}
-              >
-                {attendedHoursToday.toFixed(1)} h Attended Today
-              </span>
-            </div>
             <h1 className="text-[28px] sm:text-[32px] font-bold tracking-[-0.02em] text-slate-900 dark:text-white leading-tight">
               Classes &amp; Lectures
             </h1>
-            <p className="text-[16px] font-normal leading-relaxed text-slate-600 dark:text-slate-400 mt-1">
-              Track attendance and dynamically adjust daily self-study targets
-            </p>
           </div>
 
           <button

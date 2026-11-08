@@ -23,6 +23,7 @@ import { useClassesData, type ClassStatus } from '@/hooks/use-classes-data'
 import { CustomSelect, type SelectOption } from '@/components/ui/custom-select'
 import { daysOverdue, type TopicItem } from '@/lib/revisions'
 import { getActivityLabels } from '@/lib/settings'
+import { formatKolkataDateLong } from '@/lib/kolkata-date'
 import { translateError } from '@/lib/errors/translate-error'
 import { ErrorMessage, showError } from '@/components/shared/error-message'
 import { TodoCard } from '@/components/features/todos/todo-card'
@@ -51,6 +52,7 @@ export function TodayView() {
   const { data, isLoading, isError, error, refetch, isFetching } =
     useDashboardData()
   const activityLabels = getActivityLabels(data?.settings)
+  const formattedToday = formatKolkataDateLong(data?.todayDateStr)
   const { setStatus } = useClassesData()
   const { data: ptsDashboard } = usePtsDashboard()
   const { completeRevision, undoRevision } = useRevisionsData()
@@ -126,21 +128,9 @@ export function TodayView() {
         {/* ========================================================= */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-[16px]">
           <div>
-            <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-              <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
-                Today in Asia/Kolkata
-              </span>
-              <span className="size-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
-              <span
-                className="text-[13px] font-medium px-2.5 py-0.5 rounded-full tabular-nums"
-                style={{
-                  backgroundColor: `${currentAccentColor}1F`,
-                  color: currentAccentColor,
-                }}
-              >
-                {data?.todayDateStr || 'Loading...'}
-              </span>
-            </div>
+            <p className="text-[13px] sm:text-[14px] font-normal text-slate-500 dark:text-slate-400 mb-1">
+              {formattedToday}
+            </p>
             <h1 className="text-[28px] sm:text-[32px] font-bold tracking-[-0.02em] text-slate-900 dark:text-white leading-tight">
               Today&apos;s Schedule
             </h1>
