@@ -21,10 +21,12 @@ export interface ClassItem {
   end_time: string
   subject: string
   teacher: string
+  venue?: string
   status: ClassStatus
   hours: number
   sync_to_calendar?: boolean
   calendar_event_id?: string | null
+  venueDropped?: boolean
 }
 
 function timeStringToMinutes(hhmmss: string): number {
@@ -56,6 +58,7 @@ export function useClassesData() {
             end_time: '11:00',
             subject: 'Indian Polity (Executive & Parliament)',
             teacher: 'Dr. M. Sharma',
+            venue: 'Annex',
             status: 'Attended',
             hours: 2.0,
             sync_to_calendar: true,
@@ -69,6 +72,7 @@ export function useClassesData() {
             end_time: '16:00',
             subject: 'Economic Survey & Budget Analysis',
             teacher: 'Prof. V. Rao',
+            venue: '',
             status: 'Pending',
             hours: 1.5,
             sync_to_calendar: true,
@@ -82,6 +86,7 @@ export function useClassesData() {
             end_time: '12:00',
             subject: 'Modern Indian History (Freedom Struggle)',
             teacher: 'A. Verma',
+            venue: 'Nalanda',
             status: 'Attended',
             hours: 2.0,
             sync_to_calendar: true,
@@ -109,6 +114,7 @@ export function useClassesData() {
           end_time: end,
           subject: c.subject,
           teacher: c.teacher || '',
+          venue: c.venue || '',
           status: c.status as ClassStatus,
           hours,
           sync_to_calendar: c.sync_to_calendar ?? true,
@@ -185,25 +191,27 @@ export function useClassesData() {
       end: string
       subject: string
       teacher: string
+      venue?: string
       sync_to_calendar?: boolean
     }
   >({
-    mutationFn: async ({ date, start, end, subject, teacher, sync_to_calendar = true }) => {
+    mutationFn: async ({ date, start, end, subject, teacher, venue, sync_to_calendar = true }) => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) throw new Error('Not authenticated')
 
-      const { data, error } = await insertClass(supabase, {
+      const { data, error, venueDropped } = await insertClass(supabase, {
         user_id: user.id,
         class_date: date,
         start_time: `${start}:00`,
         end_time: `${end}:00`,
         subject: subject.trim(),
         teacher: teacher.trim(),
+        venue: venue?.trim(),
         status: 'Pending',
         sync_to_calendar,
       })
 
-      if (error) throw error
+      if (error || !data) throw error || new Error('Failed to insert class')
 
       return {
         id: data.id,
@@ -213,6 +221,8 @@ export function useClassesData() {
         end_time: end,
         subject: data.subject,
         teacher: data.teacher || '',
+        venue: venueDropped ? '' : (data.venue || venue?.trim() || ''),
+        venueDropped: Boolean(venueDropped),
         status: data.status as ClassStatus,
         hours: Math.max(0, (timeStringToMinutes(end) - timeStringToMinutes(start)) / 60),
         sync_to_calendar: data.sync_to_calendar ?? sync_to_calendar,
@@ -236,22 +246,24 @@ export function useClassesData() {
       end: string
       subject: string
       teacher: string
+      venue?: string
       sync_to_calendar?: boolean
       calendar_event_id?: string | null
     }
   >({
-    mutationFn: async ({ id, date, start, end, subject, teacher, sync_to_calendar, calendar_event_id }) => {
+    mutationFn: async ({ id, date, start, end, subject, teacher, venue, sync_to_calendar, calendar_event_id }) => {
       const { data, error } = await updateClass(supabase, id, {
         class_date: date,
         start_time: `${start}:00`,
         end_time: `${end}:00`,
         subject: subject.trim(),
         teacher: teacher.trim(),
+        venue: venue?.trim(),
         sync_to_calendar,
         calendar_event_id,
       })
 
-      if (error) throw error
+      if (error || !data) throw error || new Error('Failed to update class')
 
       return {
         id: data.id,
@@ -261,6 +273,7 @@ export function useClassesData() {
         end_time: end,
         subject: data.subject,
         teacher: data.teacher || '',
+        venue: data.venue || venue?.trim() || '',
         status: data.status as ClassStatus,
         hours: Math.max(0, (timeStringToMinutes(end) - timeStringToMinutes(start)) / 60),
         sync_to_calendar: data.sync_to_calendar ?? sync_to_calendar,

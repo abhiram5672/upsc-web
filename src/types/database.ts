@@ -92,6 +92,8 @@ export interface ClassRow {
   end_time: string
   subject: string
   teacher: string | null
+  venue?: string | null
+  sync_to_calendar?: boolean
   status: ClassStatus
   calendar_event_id: string | null
   created_at: string
