@@ -1,0 +1,23 @@
+[
+  {
+    "Date": "09-11-2026",
+    "Time": "9:00 AM - 1:00 PM",
+    "Subject": "Indian Polity",
+    "Faculty": "Dr. Sharma",
+    "Venue": "Annex"
+  },
+  {
+    "Date": "10-11-2026",
+    "Time": "2:00 PM - 5:00 PM",
+    "Subject": "Modern Indian History",
+    "Faculty": "Prof. Rao",
+    "Venue": "Nalanda"
+  },
+  {
+    "Date": "11-11-2026",
+    "Time": "10:00 AM - 1:00 PM",
+    "Subject": "Geography & Environment",
+    "Faculty": "Dr. Patel",
+    "Venue": "Room 4"
+  }
+]

@@ -15,6 +15,8 @@ import {
   Sparkles,
   AlertTriangle,
   RefreshCw,
+  Upload,
+  MapPin,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { ShowAllList } from '@/components/shared/show-all-list'
@@ -41,6 +43,8 @@ import { updateClassCalendarEventId } from '@/lib/rpc/classes'
 import { CustomSelect, type SelectOption } from '@/components/ui/custom-select'
 import { DatePicker } from '@/components/ui/date-picker'
 import { TimePicker } from '@/components/ui/time-picker'
+import { UploadTimetableModal } from '@/components/features/classes/upload-timetable-modal'
+import { importTimetableSchedule } from '@/lib/classes/import-classes'
 
 const STATUS_OPTIONS: ClassStatus[] = [
   'Pending',
@@ -83,6 +87,8 @@ export function ClassesView() {
 
   const [statusFilter, setStatusFilter] = useState<string>('All')
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
+  const [venueNotice, setVenueNotice] = useState<string | null>(null)
 
   // Add class form state
   const [date, setDate] = useState(todayStr)
@@ -90,6 +96,7 @@ export function ClassesView() {
   const [end, setEnd] = useState('11:00')
   const [subject, setSubject] = useState('')
   const [teacher, setTeacher] = useState('')
+  const [venue, setVenue] = useState('')
   const [syncToCalendar, setSyncToCalendar] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<TranslatedError | null>(null)
@@ -101,6 +108,7 @@ export function ClassesView() {
   const [editEnd, setEditEnd] = useState('')
   const [editSubject, setEditSubject] = useState('')
   const [editTeacher, setEditTeacher] = useState('')
+  const [editVenue, setEditVenue] = useState('')
   const [editStatus, setEditStatus] = useState<ClassStatus>('Pending')
   const [editSyncToCalendar, setEditSyncToCalendar] = useState(false)
   const [editSubmitting, setEditSubmitting] = useState(false)
@@ -339,8 +347,13 @@ export function ClassesView() {
         end,
         subject: subject.trim(),
         teacher: teacher.trim(),
+        venue: venue.trim() ? venue.trim().slice(0, 60) : undefined,
         sync_to_calendar: syncToCalendar,
       })
+
+      if (newClass.venueDropped) {
+        setVenueNotice('Venue could not be saved yet. The class was added without it.')
+      }
 
       // Check calendar connection state
       if (syncToCalendar) {
@@ -370,6 +383,7 @@ export function ClassesView() {
 
       setSubject('')
       setTeacher('')
+      setVenue('')
       setSyncToCalendar(false)
       setIsAddModalOpen(false)
     } catch (err: unknown) {
@@ -386,6 +400,7 @@ export function ClassesView() {
     setEditEnd(c.end_time)
     setEditSubject(c.subject)
     setEditTeacher(c.teacher || '')
+    setEditVenue(c.venue || '')
     setEditStatus(c.status)
     setEditSyncToCalendar(c.sync_to_calendar ?? true)
     setEditFormError(null)
@@ -424,6 +439,7 @@ export function ClassesView() {
         end: editEnd,
         subject: editSubject.trim(),
         teacher: editTeacher.trim(),
+        venue: editVenue.trim() ? editVenue.trim().slice(0, 60) : undefined,
         sync_to_calendar: editSyncToCalendar,
         calendar_event_id: editingClass.calendar_event_id,
       })
@@ -508,18 +524,31 @@ export function ClassesView() {
             </h1>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsAddModalOpen(true)}
-            className="inline-flex items-center gap-2 h-[40px] px-4 rounded-xl text-[14px] font-semibold shadow-md transition-all hover:opacity-95 active:scale-95 cursor-pointer self-start sm:self-auto"
-            style={{
-              backgroundColor: currentAccentColor,
-              color: currentAccentForeground,
-            }}
-          >
-            <Plus className="size-4" />
-            <span>Add class</span>
-          </button>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setIsUploadModalOpen(true)}
+              title="Upload timetable from CSV or JSON"
+              className="inline-flex items-center gap-2 h-[40px] px-3.5 sm:px-4 rounded-xl text-[14px] font-semibold border border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/5 text-slate-800 dark:text-slate-200 hover:bg-white/95 dark:hover:bg-white/10 transition-all shadow-xs cursor-pointer"
+            >
+              <Upload className="size-4 text-slate-500 dark:text-slate-400 shrink-0" />
+              <span className="hidden sm:inline">Upload timetable</span>
+              <span className="sm:hidden">Upload</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="inline-flex items-center gap-2 h-[40px] px-4 rounded-xl text-[14px] font-semibold shadow-md transition-all hover:opacity-95 active:scale-95 cursor-pointer"
+              style={{
+                backgroundColor: currentAccentColor,
+                color: currentAccentForeground,
+              }}
+            >
+              <Plus className="size-4" />
+              <span>Add class</span>
+            </button>
+          </div>
         </div>
 
         {/* Google Calendar Connection Status Card (Hidden for now) */}
@@ -654,6 +683,29 @@ export function ClassesView() {
             />
           )}
         </div>
+
+        {/* Venue Fallback Notice */}
+        {venueNotice && (
+          <div
+            role="status"
+            className="rounded-2xl border-[1.2px] border-amber-500/30 border-l-4 border-l-amber-500 bg-amber-50/80 dark:bg-amber-950/20 backdrop-blur-xl p-4 mb-4 flex items-center justify-between gap-3 animate-in fade-in"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                {venueNotice}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setVenueNotice(null)}
+              aria-label="Dismiss notice"
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        )}
 
         {/* Filter Chips */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 mb-[24px] scrollbar-none">
@@ -808,6 +860,12 @@ export function ClassesView() {
                             <span>{c.teacher}</span>
                           </span>
                         )}
+                        {c.venue && (
+                          <span className="flex items-center gap-1">
+                            <MapPin className="size-3.5" />
+                            <span>{c.venue}</span>
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -902,6 +960,12 @@ export function ClassesView() {
                           <span className="flex items-center gap-1">
                             <User className="size-3.5" />
                             <span>{c.teacher}</span>
+                          </span>
+                        )}
+                        {c.venue && (
+                          <span className="flex items-center gap-1">
+                            <MapPin className="size-3.5" />
+                            <span>{c.venue}</span>
                           </span>
                         )}
                       </div>
@@ -1032,6 +1096,20 @@ export function ClassesView() {
                       value={teacher}
                       onChange={(e) => setTeacher(e.target.value)}
                       placeholder="e.g. Dr. Sharma, Prof. Rao"
+                      disabled={submitting}
+                      className="h-10 text-sm"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
+                      Venue (optional)
+                    </label>
+                    <Input
+                      value={venue}
+                      onChange={(e) => setVenue(e.target.value.slice(0, 60))}
+                      placeholder="e.g. Annex, Nalanda, Room 4"
+                      maxLength={60}
                       disabled={submitting}
                       className="h-10 text-sm"
                     />
@@ -1202,6 +1280,20 @@ export function ClassesView() {
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
+                      Venue (optional)
+                    </label>
+                    <Input
+                      value={editVenue}
+                      onChange={(e) => setEditVenue(e.target.value.slice(0, 60))}
+                      placeholder="e.g. Annex, Nalanda, Room 4"
+                      maxLength={60}
+                      disabled={editSubmitting}
+                      className="h-10 text-sm"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-600 dark:text-slate-300">
                       Status
                     </label>
                     <CustomSelect
@@ -1284,6 +1376,23 @@ export function ClassesView() {
             </div>
           </div>
         )}
+
+        {/* Upload Timetable Modal */}
+        <UploadTimetableModal
+          isOpen={isUploadModalOpen}
+          onClose={() => setIsUploadModalOpen(false)}
+          onImport={async (items) => {
+            const res = await importTimetableSchedule(items, supabase)
+            refetch()
+            if (res.venueDropped) {
+              setVenueNotice('Venue could not be saved yet. The class was added without it.')
+            }
+            return res
+          }}
+          onSuccess={() => {
+            refetch()
+          }}
+        />
       </div>
     </AppLayout>
   )
