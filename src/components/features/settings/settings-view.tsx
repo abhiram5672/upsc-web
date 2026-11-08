@@ -661,7 +661,7 @@ export function SettingsView() {
         </GlassCard>
 
         {/* 3. Mandatory time rules */}
-        <GlassCard className="p-[24px]">
+        <GlassCard id="mandatory-time-rules" className="p-[24px] scroll-mt-20">
           <div className="flex items-center gap-2 mb-2 pb-3 border-b border-black/5 dark:border-white/10">
             <Clock className="size-5" style={{ color: currentAccentColor }} />
             <div>

@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 import Link from 'next/link'
 import {
   Clock,
+  ArrowRight,
   RotateCcw,
   GraduationCap,
   AlertCircle,
@@ -242,12 +243,24 @@ export function TodayView() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <div className="px-3 py-1 rounded-full text-[13px] font-semibold tracking-[0.08em] uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                    TARGET FORMULA
-                  </div>
-                  <div className="text-[14px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-                    Attended Class: {data.classHoursAttended.toFixed(1)} h
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/settings#mandatory-time-rules"
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 text-[13px] sm:text-[14px] font-semibold hover:underline transition-opacity group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] rounded"
+                    style={{ color: currentAccentColor }}
+                  >
+                    <span>Set your time allocation</span>
+                    <ArrowRight className="size-3.5 group-hover:translate-x-0.5 transition-transform" />
+                  </Link>
+
+                  <div className="flex items-center gap-2">
+                    <div className="px-3 py-1 rounded-full text-[13px] font-semibold tracking-[0.08em] uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                      TARGET FORMULA
+                    </div>
+                    <div className="text-[14px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                      Attended Class: {data.classHoursAttended.toFixed(1)} h
+                    </div>
                   </div>
                 </div>
               </div>
@@ -267,14 +280,23 @@ export function TodayView() {
                 {/* Breakdown Pills: CA, AW, Rev */}
                 <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   {/* Current Affairs */}
-                  <GlassCardInner className="p-4 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[16px] font-semibold text-slate-700 dark:text-slate-300">
+                  <Link
+                    href="/focus"
+                    prefetch={false}
+                    aria-label={`${activityLabels.ca} focus session`}
+                    className="group block rounded-2xl border-[1.2px] border-black/5 dark:border-white/10 bg-white/45 dark:bg-white/[0.04] p-4 space-y-2 transition-all duration-200 motion-safe:hover:-translate-y-0.5 motion-reduce:transform-none hover:border-black/20 dark:hover:border-white/25 hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 cursor-pointer"
+                    style={{ borderWidth: '1.2px' }}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-[16px] font-semibold text-slate-700 dark:text-slate-300 truncate">
                         {activityLabels.ca}
                       </span>
-                      <span className="text-[16px] font-semibold tabular-nums" style={{ color: currentAccentColor }}>
-                        {data.allocation.ca.toFixed(1)} h
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[16px] font-semibold tabular-nums" style={{ color: currentAccentColor }}>
+                          {data.allocation.ca.toFixed(1)} h
+                        </span>
+                        <ChevronRight className="size-4 text-slate-400 dark:text-slate-500 group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-transform motion-safe:group-hover:translate-x-0.5" />
+                      </div>
                     </div>
                     <div className="h-2 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
                       <div
@@ -296,17 +318,26 @@ export function TodayView() {
                         {data.hoursCaStudied.toFixed(1)} h
                       </span>
                     </div>
-                  </GlassCardInner>
+                  </Link>
 
                   {/* Answer Writing */}
-                  <GlassCardInner className="p-4 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[16px] font-semibold text-slate-700 dark:text-slate-300">
+                  <Link
+                    href="/focus"
+                    prefetch={false}
+                    aria-label={`${activityLabels.aw} focus session`}
+                    className="group block rounded-2xl border-[1.2px] border-black/5 dark:border-white/10 bg-white/45 dark:bg-white/[0.04] p-4 space-y-2 transition-all duration-200 motion-safe:hover:-translate-y-0.5 motion-reduce:transform-none hover:border-black/20 dark:hover:border-white/25 hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 cursor-pointer"
+                    style={{ borderWidth: '1.2px' }}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-[16px] font-semibold text-slate-700 dark:text-slate-300 truncate">
                         {activityLabels.aw}
                       </span>
-                      <span className="text-[16px] font-semibold tabular-nums" style={{ color: currentAccentColor }}>
-                        {data.allocation.aw.toFixed(1)} h
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[16px] font-semibold tabular-nums" style={{ color: currentAccentColor }}>
+                          {data.allocation.aw.toFixed(1)} h
+                        </span>
+                        <ChevronRight className="size-4 text-slate-400 dark:text-slate-500 group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-transform motion-safe:group-hover:translate-x-0.5" />
+                      </div>
                     </div>
                     <div className="h-2 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
                       <div
@@ -328,17 +359,26 @@ export function TodayView() {
                         {data.hoursAwStudied.toFixed(1)} h
                       </span>
                     </div>
-                  </GlassCardInner>
+                  </Link>
 
                   {/* Revision */}
-                  <GlassCardInner className="p-4 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[16px] font-semibold text-slate-700 dark:text-slate-300">
+                  <Link
+                    href="/revise"
+                    prefetch={false}
+                    aria-label={`${activityLabels.rev} revisions`}
+                    className="group block rounded-2xl border-[1.2px] border-black/5 dark:border-white/10 bg-white/45 dark:bg-white/[0.04] p-4 space-y-2 transition-all duration-200 motion-safe:hover:-translate-y-0.5 motion-reduce:transform-none hover:border-black/20 dark:hover:border-white/25 hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 cursor-pointer"
+                    style={{ borderWidth: '1.2px' }}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-[16px] font-semibold text-slate-700 dark:text-slate-300 truncate">
                         {activityLabels.rev}
                       </span>
-                      <span className="text-[16px] font-semibold tabular-nums" style={{ color: currentAccentColor }}>
-                        {data.allocation.rev.toFixed(1)} h
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[16px] font-semibold tabular-nums" style={{ color: currentAccentColor }}>
+                          {data.allocation.rev.toFixed(1)} h
+                        </span>
+                        <ChevronRight className="size-4 text-slate-400 dark:text-slate-500 group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-transform motion-safe:group-hover:translate-x-0.5" />
+                      </div>
                     </div>
                     <div className="h-2 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
                       <div
@@ -360,7 +400,7 @@ export function TodayView() {
                         {data.hoursRevStudied.toFixed(1)} h
                       </span>
                     </div>
-                  </GlassCardInner>
+                  </Link>
                 </div>
               </div>
             </GlassCard>
@@ -373,21 +413,29 @@ export function TodayView() {
               {/* CARD 2: CLASSES TODAY                                 */}
               {/* ----------------------------------------------------- */}
               <GlassCard className="p-[24px] flex flex-col relative z-20">
-                <div className="flex items-center justify-between mb-4 pb-3 border-b border-black/5 dark:border-white/10">
+                <Link
+                  href="/classes"
+                  prefetch={false}
+                  aria-label="Classes today"
+                  className="group flex items-center justify-between mb-4 pb-3 border-b border-black/5 dark:border-white/10 rounded-xl transition-all duration-200 motion-safe:hover:-translate-y-0.5 motion-reduce:transform-none hover:border-black/20 dark:hover:border-white/25 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 cursor-pointer"
+                >
                   <div className="flex items-center gap-2">
                     <GraduationCap
                       className="size-5"
                       style={{ color: currentAccentColor }}
                     />
-                    <h3 className="font-semibold text-[13px] tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300">
+                    <h3 className="font-semibold text-[13px] tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
                       Classes Today
                     </h3>
                   </div>
-                  <span className="text-[13px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-                    {data.todayClasses.length}{' '}
-                    {data.todayClasses.length === 1 ? 'class' : 'classes'}
-                  </span>
-                </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[13px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                      {data.todayClasses.length}{' '}
+                      {data.todayClasses.length === 1 ? 'class' : 'classes'}
+                    </span>
+                    <ChevronRight className="size-4 text-slate-400 dark:text-slate-500 group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-transform motion-safe:group-hover:translate-x-0.5" />
+                  </div>
+                </Link>
 
                 {data.todayClasses.length === 0 ? (
                   <div className="py-10 text-center space-y-2 flex-1 flex flex-col items-center justify-center">
