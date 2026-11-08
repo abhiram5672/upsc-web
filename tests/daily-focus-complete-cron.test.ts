@@ -5,6 +5,7 @@ import {
   calculateSessionMinutes,
 } from '../src/app/api/notifications/cron/route'
 import { DEFAULT_APP_SETTINGS, type AppSettings } from '../src/lib/settings'
+import { getKolkataTodayString } from '../src/lib/kolkata-date'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 function createMockSupabase(options: {
@@ -497,6 +498,8 @@ describe('DAILY_FOCUS_COMPLETE Cron Notification (6 PM Job)', () => {
     const insertedRows: Array<Record<string, unknown>> = []
     const deviceTokensQueries: Array<string> = []
     const existingNotifications: Array<{ id: string; created_at: string; type: string }> = []
+    const now = new Date()
+    const testToday = getKolkataTodayString(now)
 
     const { mockClient } = createMockSupabase({
       classes: [], // 0 class hours -> CA: 2.5h, AW: 1.5h, Rev: 0.5h
@@ -508,18 +511,18 @@ describe('DAILY_FOCUS_COMPLETE Cron Notification (6 PM Job)', () => {
     const timeLogs = [
       {
         activity: 'ca',
-        start_time: '2026-11-07T09:00:00.000Z',
-        end_time: '2026-11-07T11:30:00.000Z', // 150m = 2.5h
+        start_time: `${testToday}T09:00:00.000Z`,
+        end_time: `${testToday}T11:30:00.000Z`, // 150m = 2.5h
       },
       {
         activity: 'aw',
-        start_time: '2026-11-07T12:00:00.000Z',
-        end_time: '2026-11-07T13:30:00.000Z', // 90m = 1.5h
+        start_time: `${testToday}T12:00:00.000Z`,
+        end_time: `${testToday}T13:30:00.000Z`, // 90m = 1.5h
       },
       {
         activity: 'rev',
-        start_time: '2026-11-07T14:00:00.000Z',
-        end_time: '2026-11-07T14:30:00.000Z', // 30m = 0.5h
+        start_time: `${testToday}T14:00:00.000Z`,
+        end_time: `${testToday}T14:30:00.000Z`, // 30m = 0.5h
       },
     ]
 
@@ -527,7 +530,7 @@ describe('DAILY_FOCUS_COMPLETE Cron Notification (6 PM Job)', () => {
     const run6pmResult = await checkAndSendDailyFocusComplete(
       mockClient,
       userId,
-      today,
+      testToday,
       DEFAULT_APP_SETTINGS,
       timeLogs
     )
@@ -539,7 +542,7 @@ describe('DAILY_FOCUS_COMPLETE Cron Notification (6 PM Job)', () => {
     // Simulate the inserted notification being present in database for subsequent queries
     existingNotifications.push({
       id: 'dfc-6pm-001',
-      created_at: new Date().toISOString(),
+      created_at: now.toISOString(),
       type: 'DAILY_FOCUS_COMPLETE',
     })
 
@@ -547,7 +550,7 @@ describe('DAILY_FOCUS_COMPLETE Cron Notification (6 PM Job)', () => {
     const run8pmResult = await checkAndSendDailyFocusComplete(
       mockClient,
       userId,
-      today,
+      testToday,
       DEFAULT_APP_SETTINGS,
       timeLogs
     )

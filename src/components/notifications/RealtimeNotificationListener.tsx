@@ -290,6 +290,7 @@ export function RealtimeNotificationListener() {
             {activeToast.action_route && (
               <div className="mt-2.5 flex items-center gap-2">
                 <Link
+                  prefetch={false}
                   href={activeToast.action_route}
                   onClick={dismissToast}
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-900 dark:text-white hover:underline"
