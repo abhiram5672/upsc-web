@@ -209,7 +209,6 @@ export function FocusView() {
     todayMinutesByActivity,
     totalMinutesToday,
     todaySecondsByActivity,
-    totalSecondsToday,
     startTimer,
     isStarting,
     stopTimer,
@@ -272,27 +271,9 @@ export function FocusView() {
       <div className="animate-in fade-in duration-300">
         {/* Header Block */}
         <div className="mb-[16px]">
-          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-            <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
-              Deep Work &amp; Pomodoro Engine
-            </span>
-            <span className="size-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
-            <span
-              className="text-[13px] font-medium px-2.5 py-0.5 rounded-full tabular-nums"
-              style={{
-                backgroundColor: `${currentAccentColor}1F`,
-                color: currentAccentColor,
-              }}
-            >
-              {formatSecondsDetailed(totalSecondsToday)} Logged Today
-            </span>
-          </div>
           <h1 className="text-[28px] sm:text-[32px] font-bold tracking-[-0.02em] text-slate-900 dark:text-white leading-tight">
             Focus Timer
           </h1>
-          <p className="text-[16px] font-normal leading-relaxed text-slate-600 dark:text-slate-400 mt-1">
-            Zero-distraction study sessions synced across devices
-          </p>
         </div>
 
         {/* 1. RUNNING TIMER HERO CARD (WHEN ACTIVE) */}

@@ -163,96 +163,109 @@ export function ReviseView() {
   const dueTodayList = buckets.dueToday
   const upcomingList = buckets.upcoming
 
-  const totalDue = overdueList.length + dueTodayList.length
-
   return (
     <AppLayout>
       <div className="animate-in fade-in duration-300 pb-16">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-[16px]">
           <div>
-            <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-              <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
-                Spaced Repetition Schedule
-              </span>
-              <span className="size-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
-              <span
-                className="text-[13px] font-medium px-2.5 py-0.5 rounded-full tabular-nums"
-                style={{
-                  backgroundColor: `${currentAccentColor}1F`,
-                  color: currentAccentColor,
-                }}
-              >
-                {totalDue} Due Right Now
-              </span>
-            </div>
             <h1 className="text-[28px] sm:text-[32px] font-bold tracking-[-0.02em] text-slate-900 dark:text-white leading-tight">
               Revision Queues
             </h1>
-            <p className="text-[16px] font-normal leading-relaxed text-slate-600 dark:text-slate-400 mt-1">
-              Ebbinghaus forgetting curve intervals ({gapsCount} stages)
-            </p>
           </div>
         </div>
 
         {/* 1. TOP 4 SUMMARY METRIC CARDS */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[16px] lg:gap-[20px] mb-[24px]">
           {/* Overdue */}
-          <GlassCard className="p-5 flex items-center justify-between">
-            <div className="space-y-1">
-              <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
-                Overdue
-              </span>
-              <div className="text-3xl font-bold text-red-600 dark:text-red-400 tabular-nums">
-                {overdueList.length}
+          <Link
+            href="#revise-overdue"
+            prefetch={false}
+            aria-label={`Overdue, ${overdueList.length} items. Go to overdue section`}
+            className="group block rounded-3xl motion-safe:hover:-translate-y-0.5 active:scale-[0.98] transition-all focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900"
+            style={{ ['--tw-ring-color' as string]: currentAccentColor, outlineColor: currentAccentColor }}
+          >
+            <GlassCard className="p-5 flex items-center justify-between group-hover:border-black/20 dark:group-hover:border-white/30 group-hover:shadow-md transition-all">
+              <div className="space-y-1 min-w-0 pr-2">
+                <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
+                  Overdue
+                </span>
+                <div className="text-3xl font-bold text-red-600 dark:text-red-400 tabular-nums">
+                  {overdueList.length}
+                </div>
+                <p className="text-[13px] font-medium text-slate-400">Requires immediate review</p>
               </div>
-              <p className="text-[13px] font-medium text-slate-400">Requires immediate review</p>
-            </div>
-            <div className="size-11 rounded-2xl bg-red-500/15 text-red-600 dark:text-red-400 flex items-center justify-center">
-              <AlertTriangle className="size-5" />
-            </div>
-          </GlassCard>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <div className="size-11 rounded-2xl bg-red-500/15 text-red-600 dark:text-red-400 flex items-center justify-center">
+                  <AlertTriangle className="size-5" />
+                </div>
+                <ChevronRight className="size-5 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors" />
+              </div>
+            </GlassCard>
+          </Link>
 
           {/* Due Today */}
-          <GlassCard className="p-5 flex items-center justify-between">
-            <div className="space-y-1">
-              <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
-                Due Today
-              </span>
-              <div
-                className="text-3xl font-bold tabular-nums"
-                style={{ color: currentAccentColor }}
-              >
-                {dueTodayList.length}
+          <Link
+            href="#revise-due-today"
+            prefetch={false}
+            aria-label={`Due Today, ${dueTodayList.length} items. Go to due today section`}
+            className="group block rounded-3xl motion-safe:hover:-translate-y-0.5 active:scale-[0.98] transition-all focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900"
+            style={{ ['--tw-ring-color' as string]: currentAccentColor, outlineColor: currentAccentColor }}
+          >
+            <GlassCard className="p-5 flex items-center justify-between group-hover:border-black/20 dark:group-hover:border-white/30 group-hover:shadow-md transition-all">
+              <div className="space-y-1 min-w-0 pr-2">
+                <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
+                  Due Today
+                </span>
+                <div
+                  className="text-3xl font-bold tabular-nums"
+                  style={{ color: currentAccentColor }}
+                >
+                  {dueTodayList.length}
+                </div>
+                <p className="text-[13px] font-medium text-slate-400">Scheduled for today</p>
               </div>
-              <p className="text-[13px] font-medium text-slate-400">Scheduled for today</p>
-            </div>
-            <div
-              className="size-11 rounded-2xl flex items-center justify-center"
-              style={{
-                backgroundColor: `${currentAccentColor}1A`,
-                color: currentAccentColor,
-              }}
-            >
-              <Calendar className="size-5" />
-            </div>
-          </GlassCard>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <div
+                  className="size-11 rounded-2xl flex items-center justify-center"
+                  style={{
+                    backgroundColor: `${currentAccentColor}1A`,
+                    color: currentAccentColor,
+                  }}
+                >
+                  <Calendar className="size-5" />
+                </div>
+                <ChevronRight className="size-5 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors" />
+              </div>
+            </GlassCard>
+          </Link>
 
           {/* Next 7 Days */}
-          <GlassCard className="p-5 flex items-center justify-between">
-            <div className="space-y-1">
-              <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
-                Next 7 Days
-              </span>
-              <div className="text-3xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">
-                {upcomingList.length}
+          <Link
+            href="#revise-next-7-days"
+            prefetch={false}
+            aria-label={`Next 7 Days, ${upcomingList.length} items. Go to next 7 days section`}
+            className="group block rounded-3xl motion-safe:hover:-translate-y-0.5 active:scale-[0.98] transition-all focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900"
+            style={{ ['--tw-ring-color' as string]: currentAccentColor, outlineColor: currentAccentColor }}
+          >
+            <GlassCard className="p-5 flex items-center justify-between group-hover:border-black/20 dark:group-hover:border-white/30 group-hover:shadow-md transition-all">
+              <div className="space-y-1 min-w-0 pr-2">
+                <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
+                  Next 7 Days
+                </span>
+                <div className="text-3xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">
+                  {upcomingList.length}
+                </div>
+                <p className="text-[13px] font-medium text-slate-400">Upcoming this week</p>
               </div>
-              <p className="text-[13px] font-medium text-slate-400">Upcoming this week</p>
-            </div>
-            <div className="size-11 rounded-2xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-              <Clock className="size-5" />
-            </div>
-          </GlassCard>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <div className="size-11 rounded-2xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <Clock className="size-5" />
+                </div>
+                <ChevronRight className="size-5 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors" />
+              </div>
+            </GlassCard>
+          </Link>
 
           {/* Mastered */}
           <GlassCard className="p-5 flex items-center justify-between">
@@ -365,8 +378,9 @@ export function ReviseView() {
             )}
 
             {/* OVERDUE SECTION */}
-            {overdueList.length > 0 && (
-              <GlassCard className="p-[24px] sm:p-7 border-red-500/20">
+            <div id="revise-overdue" className="scroll-mt-24">
+              {overdueList.length > 0 && (
+                <GlassCard className="p-[24px] sm:p-7 border-red-500/20">
                 <div className="flex items-center justify-between pb-4 mb-4 border-b border-black/5 dark:border-white/10">
                   <div className="flex items-center gap-2">
                     <AlertTriangle className="size-5 text-red-500" />
@@ -438,10 +452,12 @@ export function ReviseView() {
                 />
               </GlassCard>
             )}
+            </div>
 
             {/* DUE TODAY SECTION */}
-            {dueTodayList.length > 0 && (
-              <GlassCard className="p-[24px] sm:p-7">
+            <div id="revise-due-today" className="scroll-mt-24">
+              {dueTodayList.length > 0 && (
+                <GlassCard className="p-[24px] sm:p-7">
                 <div className="flex items-center justify-between pb-4 mb-4 border-b border-black/5 dark:border-white/10">
                   <div className="flex items-center gap-2">
                     <Calendar className="size-5" style={{ color: currentAccentColor }} />
@@ -518,10 +534,12 @@ export function ReviseView() {
                 />
               </GlassCard>
             )}
+            </div>
 
             {/* UPCOMING NEXT 7 DAYS SECTION */}
-            {upcomingList.length > 0 && (
-              <GlassCard className="p-[24px] sm:p-7">
+            <div id="revise-next-7-days" className="scroll-mt-24">
+              {upcomingList.length > 0 && (
+                <GlassCard className="p-[24px] sm:p-7">
                 <div className="flex items-center justify-between pb-4 mb-4 border-b border-black/5 dark:border-white/10">
                   <div className="flex items-center gap-2">
                     <Clock className="size-5 text-blue-500" />
@@ -572,6 +590,7 @@ export function ReviseView() {
                 />
               </GlassCard>
             )}
+            </div>
 
             {/* EMPTY STATE */}
             {overdueList.length === 0 && dueTodayList.length === 0 && upcomingList.length === 0 && (
