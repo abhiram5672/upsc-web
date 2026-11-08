@@ -225,6 +225,7 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
               <TimePicker
                 value={endTime}
                 onChange={(val) => setEndTime(val)}
+                align="right"
               />
             </div>
           </div>

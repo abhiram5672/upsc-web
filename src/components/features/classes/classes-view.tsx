@@ -1028,6 +1028,7 @@ export function ClassesView() {
                         value={end}
                         onChange={(val) => setEnd(val)}
                         disabled={submitting}
+                        align="right"
                       />
                     </div>
                   </div>
@@ -1190,6 +1191,7 @@ export function ClassesView() {
                         value={editEnd}
                         onChange={(val) => setEditEnd(val)}
                         disabled={editSubmitting}
+                        align="right"
                       />
                     </div>
                   </div>
