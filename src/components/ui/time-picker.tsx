@@ -13,6 +13,7 @@ export interface TimePickerProps {
   disabled?: boolean
   className?: string
   required?: boolean
+  align?: 'left' | 'right' | 'auto'
 }
 
 // Convert 24-hour "HH:mm" to 12-hour display "hh:mm AM/PM"
@@ -54,10 +55,12 @@ export function TimePicker({
   placeholder = 'Select time',
   disabled = false,
   className,
+  align = 'auto',
 }: TimePickerProps) {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const [isOpen, setIsOpen] = useState(false)
   const [openUpwards, setOpenUpwards] = useState(false)
+  const [openLeftwards, setOpenLeftwards] = useState(false)
 
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -74,7 +77,7 @@ export function TimePicker({
     return { selectedHour: h12, selectedMinute: m, selectedPeriod: period }
   }, [value])
 
-  // Handle outside click & auto-flip position
+  // Handle outside click, auto-flip vertical & collision-aware horizontal position
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
@@ -82,19 +85,32 @@ export function TimePicker({
       }
     }
 
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside)
+    function updatePosition() {
       if (containerRef.current) {
         const rect = containerRef.current.getBoundingClientRect()
         const spaceBelow = window.innerHeight - rect.bottom
         setOpenUpwards(spaceBelow < 320 && rect.top > 320)
+
+        if (align === 'auto') {
+          const spaceRight = window.innerWidth - rect.left
+          const spaceLeft = rect.right
+          const popoverWidth = 290
+          setOpenLeftwards(spaceRight < popoverWidth && spaceLeft >= popoverWidth)
+        }
       }
+    }
+
+    if (isOpen) {
+      updatePosition()
+      document.addEventListener('mousedown', handleClickOutside)
+      window.addEventListener('resize', updatePosition)
     }
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside)
+      window.removeEventListener('resize', updatePosition)
     }
-  }, [isOpen])
+  }, [isOpen, align])
 
   const handleHourSelect = (h: number) => {
     const time24 = convertTo24Hour(h, selectedMinute, selectedPeriod)
@@ -160,11 +176,14 @@ export function TimePicker({
       {isOpen && (
         <div
           className={cn(
-            'absolute z-50 w-[290px] p-3 rounded-2xl shadow-xl border border-slate-200/80 dark:border-slate-800/80',
+            'absolute z-50 p-3 rounded-2xl shadow-xl border border-slate-200/80 dark:border-slate-800/80',
+            'w-[290px] max-w-[min(290px,calc(100vw-32px))]',
             'bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl',
             'animate-in fade-in-0 zoom-in-95 duration-150',
             openUpwards ? 'bottom-full mb-2' : 'top-full mt-2',
-            'left-0 sm:left-auto sm:right-0 md:left-0'
+            (align === 'right' || (align === 'auto' && openLeftwards))
+              ? 'right-0 left-auto'
+              : 'left-0 sm:left-auto sm:right-0 md:left-0'
           )}
         >
           {/* Header & Now Button */}
