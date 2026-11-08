@@ -244,7 +244,7 @@ describe('Group 2 Daily Cron Notifications', () => {
       assert.strictEqual(result.count, 2)
       assert.strictEqual(inserted.length, 1)
       assert.strictEqual(inserted[0].type, 'REVISION_DUE_TOMORROW')
-      assert.strictEqual(inserted[0].action_route, '/revisions')
+      assert.strictEqual(inserted[0].action_route, '/revise')
       assert((inserted[0].body as string).includes('2 revisions'))
     })
 
@@ -774,7 +774,7 @@ describe('Group 2 Daily Cron Notifications', () => {
     it('correctly interpolates REVISION_DUE_TOMORROW template with count', () => {
       const payload = getNotificationPayload('REVISION_DUE_TOMORROW', { count: 7 })
       assert.strictEqual(payload.type, 'REVISION_DUE_TOMORROW')
-      assert.strictEqual(payload.action_route, '/revisions')
+      assert.strictEqual(payload.action_route, '/revise')
       assert(payload.body.includes('7 revisions'))
       assert.strictEqual(payload.priority, 'normal')
     })

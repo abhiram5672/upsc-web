@@ -250,6 +250,7 @@ export function NotificationsView() {
                           <div className="flex items-center gap-2">
                             {notif.action_route && (
                               <Link
+                                prefetch={false}
                                 href={notif.action_route}
                                 className="px-3 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition-opacity hover:opacity-90 cursor-pointer shadow-xs"
                                 style={{
