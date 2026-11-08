@@ -15,6 +15,7 @@ import {
   Clock,
   Compass,
   Send,
+  AlertCircle,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard } from '@/components/ui/glass-card'
@@ -30,6 +31,47 @@ import { useTour } from '@/context/tour-context'
 import { cn } from '@/lib/utils'
 import { DEFAULT_MANDATORY_RULE_LABELS, type MandatoryRuleLabels } from '@/lib/settings'
 import { SUPPORT_TELEGRAM_URL } from '@/lib/constants/support'
+
+export function hasDuplicateClassHours(
+  rows: Array<{ fromHours: number | string | '' }>
+): boolean {
+  const seen = new Set<number>()
+  for (let i = 0; i < rows.length; i++) {
+    const val = i === 0 ? 0 : rows[i].fromHours
+    if (val !== '' && val !== null && val !== undefined) {
+      const num = typeof val === 'number' ? val : parseFloat(String(val))
+      if (!isNaN(num)) {
+        if (seen.has(num)) {
+          return true
+        }
+        seen.add(num)
+      }
+    }
+  }
+  return false
+}
+
+export function getDuplicateClassHoursIndices(
+  rows: Array<{ fromHours: number | string | '' }>
+): Set<number> {
+  const seen = new Map<number, number>()
+  const duplicates = new Set<number>()
+  rows.forEach((row, idx) => {
+    const val = idx === 0 ? 0 : row.fromHours
+    if (val !== '' && val !== null && val !== undefined) {
+      const num = typeof val === 'number' ? val : parseFloat(String(val))
+      if (!isNaN(num)) {
+        if (seen.has(num)) {
+          duplicates.add(seen.get(num)!)
+          duplicates.add(idx)
+        } else {
+          seen.set(num, idx)
+        }
+      }
+    }
+  })
+  return duplicates
+}
 
 interface RuleInputRow {
   fromHours: number | ''
@@ -68,6 +110,8 @@ export function SettingsView() {
   const [rulesSavedSuccess, setRulesSavedSuccess] = useState(false)
   const [rulesError, setRulesError] = useState<TranslatedError | null>(null)
   const [ruleLabels, setRuleLabels] = useState<MandatoryRuleLabels>(DEFAULT_MANDATORY_RULE_LABELS)
+  const duplicateIndices = getDuplicateClassHoursIndices(rules)
+  const hasDuplicateFromHours = duplicateIndices.size > 0
 
   useEffect(() => {
     if (settings?.notifications_enabled !== undefined) {
@@ -305,9 +349,17 @@ export function SettingsView() {
     setRules((prev) => {
       let nextFrom = 0
       if (prev.length > 0) {
+        const existing = new Set<number>()
+        prev.forEach((r, i) => {
+          const val = i === 0 ? 0 : r.fromHours
+          if (typeof val === 'number' && !isNaN(val)) existing.add(val)
+        })
         const lastRow = prev[prev.length - 1]
         const lastFrom = typeof lastRow.fromHours === 'number' ? lastRow.fromHours : 0
         nextFrom = lastFrom + 2
+        while (existing.has(nextFrom)) {
+          nextFrom += 2
+        }
       }
       return [
         ...prev,
@@ -331,6 +383,16 @@ export function SettingsView() {
         title: 'Missing rules',
         message: 'Add at least one rule',
         action: 'Click + Add rule to configure daily targets.',
+      })
+      return
+    }
+
+    // Prevent duplicate class-hour values before save
+    if (hasDuplicateClassHours(rules)) {
+      setRulesError({
+        title: 'Duplicate class hours',
+        message: 'Each row needs a different number of class hours.',
+        action: 'Enter a unique number of class hours for each row.',
       })
       return
     }
@@ -671,7 +733,7 @@ export function SettingsView() {
             </div>
           </div>
           <p className="text-[13px] font-normal text-slate-600 dark:text-slate-400 mb-6">
-            Your daily study targets depend on how many coaching class hours you attended today. Find the row where your attended hours are at or above the &apos;From&apos; value, and use its targets. Enter 0 in the first row for days when there is no class today. You can change the numbers to suit your own schedule.
+            You can change the class hours, the study time for each section, and the names of the sections to suit your schedule. The first row (0) is for days with no class and stays fixed. Your study time for the day is picked automatically: the app adds up the class time you attend in the Classes section, and uses the last row whose class hours are at or below that total. Use a different number for each row.
           </p>
 
           <div>
@@ -743,7 +805,11 @@ export function SettingsView() {
                       onChange={(e) => handleRuleChange(index, 'fromHours', e.target.value)}
                       placeholder="0"
                       className={`h-10 text-xs sm:text-sm text-center font-normal tabular-nums ${
-                        index === 0 ? 'bg-black/[0.03] dark:bg-white/[0.03] cursor-not-allowed text-slate-500 font-medium' : ''
+                        index === 0
+                          ? 'bg-black/[0.03] dark:bg-white/[0.03] cursor-not-allowed text-slate-500 font-medium'
+                          : duplicateIndices.has(index)
+                          ? 'border-red-500 dark:border-red-500 focus:border-red-500 ring-1 ring-red-500/20'
+                          : ''
                       }`}
                     />
                   </div>
@@ -797,6 +863,17 @@ export function SettingsView() {
               ))}
             </div>
 
+            {/* Inline duplicate error near table */}
+            {hasDuplicateFromHours && (
+              <div
+                className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400"
+                role="alert"
+              >
+                <AlertCircle className="size-3.5 shrink-0" />
+                <span>Each row needs a different number of class hours.</span>
+              </div>
+            )}
+
             {/* + Add rule button */}
             <div className="pt-3">
               <button
@@ -828,7 +905,7 @@ export function SettingsView() {
                 <button
                   type="button"
                   onClick={handleSaveRules}
-                  disabled={isSavingRules || isLoading}
+                  disabled={isSavingRules || isLoading || hasDuplicateFromHours}
                   className="h-[38px] px-5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm hover:opacity-95 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
                   style={{
                     backgroundColor: currentAccentColor,
