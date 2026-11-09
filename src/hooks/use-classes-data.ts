@@ -138,28 +138,37 @@ export function useClassesData() {
       const previousClasses = queryClient.getQueryData<ClassItem[]>(['classes'])
       const previousDashboard = queryClient.getQueryData(['dashboard'])
 
-      // Optimistically update classes cache
-      queryClient.setQueryData<ClassItem[]>(['classes'], (old) => {
-        if (!old) return []
-        return old.map((c) => (c.id === id ? { ...c, status } : c))
-      })
+      // Optimistically update classes cache only if that cache already exists; never set it to []
+      if (previousClasses) {
+        queryClient.setQueryData<ClassItem[]>(['classes'], (old) => {
+          if (!old) return old
+          return old.map((c) => (c.id === id ? { ...c, status } : c))
+        })
+      }
 
-      // Optimistically update dashboard todayClasses cache so badge and hours update instantly
-      queryClient.setQueryData(['dashboard'], (old: any) => {
-        if (!old?.todayClasses) return old
-        const updatedClasses = old.todayClasses.map((c: any) =>
-          c.id === id ? { ...c, status } : c
-        )
-        const classHoursAttended = updatedClasses
-          .filter((c: any) => c.status === 'Attended')
-          .reduce((sum: number, c: any) => sum + (c.hours || 0), 0)
+      // Optimistically update dashboard todayClasses cache only if it exists and has todayClasses
+      if (
+        previousDashboard &&
+        typeof previousDashboard === 'object' &&
+        'todayClasses' in previousDashboard &&
+        Array.isArray((previousDashboard as { todayClasses: unknown }).todayClasses)
+      ) {
+        queryClient.setQueryData(['dashboard'], (old: any) => {
+          if (!old?.todayClasses) return old
+          const updatedClasses = old.todayClasses.map((c: any) =>
+            c.id === id ? { ...c, status } : c
+          )
+          const classHoursAttended = updatedClasses
+            .filter((c: any) => c.status === 'Attended')
+            .reduce((sum: number, c: any) => sum + (c.hours || 0), 0)
 
-        return {
-          ...old,
-          todayClasses: updatedClasses,
-          classHoursAttended,
-        }
-      })
+          return {
+            ...old,
+            todayClasses: updatedClasses,
+            classHoursAttended,
+          }
+        })
+      }
 
       return { previousClasses, previousDashboard }
     },
@@ -176,8 +185,8 @@ export function useClassesData() {
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['classes'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      queryClient.invalidateQueries({ queryKey: ['classes'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'all' })
     },
   })
 
