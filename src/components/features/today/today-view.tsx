@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Award,
   Undo2,
+  MapPin,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
@@ -466,10 +467,18 @@ export function TodayView() {
                             <h4 className="text-[15px] sm:text-[16px] font-semibold text-slate-900 dark:text-white truncate">
                               {c.subject}
                             </h4>
-                            <p className="text-[12.5px] sm:text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums truncate">
-                              {c.start_time} - {c.end_time}
-                              {c.teacher ? ` · ${c.teacher}` : ''}
-                            </p>
+                            <div className="flex items-center gap-2 text-[12.5px] sm:text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums flex-wrap">
+                              <span>
+                                {c.start_time} - {c.end_time}
+                                {c.teacher ? ` · ${c.teacher}` : ''}
+                              </span>
+                              {c.venue && (
+                                <span className="inline-flex items-center gap-1">
+                                  <MapPin className="size-3.5 shrink-0" />
+                                  <span>{c.venue}</span>
+                                </span>
+                              )}
+                            </div>
                           </div>
 
                           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
