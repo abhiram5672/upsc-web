@@ -167,11 +167,25 @@ export function ReviseView() {
     <AppLayout>
       <div className="animate-in fade-in duration-300 pb-16">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-[16px]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-[16px]">
           <div>
             <h1 className="text-[28px] sm:text-[32px] font-bold tracking-[-0.02em] text-slate-900 dark:text-white leading-tight">
               Revision Queues
             </h1>
+          </div>
+          <div>
+            <Link
+              href="/settings#revision-gaps"
+              prefetch={false}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold shadow-sm hover:opacity-95 hover:brightness-95 active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]"
+              style={{
+                backgroundColor: currentAccentColor,
+                color: currentAccentForeground,
+              }}
+            >
+              <RotateCcw className="size-3.5 shrink-0" />
+              <span>Change revision gaps in Settings</span>
+            </Link>
           </div>
         </div>
 
@@ -182,10 +196,10 @@ export function ReviseView() {
             href="#revise-overdue"
             prefetch={false}
             aria-label={`Overdue, ${overdueList.length} items. Go to overdue section`}
-            className="group block rounded-3xl motion-safe:hover:-translate-y-0.5 active:scale-[0.98] transition-all focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900"
+            className="group block h-full rounded-3xl motion-safe:hover:-translate-y-0.5 active:scale-[0.98] transition-all focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900"
             style={{ ['--tw-ring-color' as string]: currentAccentColor, outlineColor: currentAccentColor }}
           >
-            <GlassCard className="p-5 flex items-center justify-between group-hover:border-black/20 dark:group-hover:border-white/30 group-hover:shadow-md transition-all">
+            <GlassCard className="p-5 h-full min-h-[140px] flex items-center justify-between group-hover:border-black/20 dark:group-hover:border-white/30 group-hover:shadow-md transition-all">
               <div className="space-y-1 min-w-0 pr-2">
                 <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
                   Overdue
@@ -209,10 +223,10 @@ export function ReviseView() {
             href="#revise-due-today"
             prefetch={false}
             aria-label={`Due Today, ${dueTodayList.length} items. Go to due today section`}
-            className="group block rounded-3xl motion-safe:hover:-translate-y-0.5 active:scale-[0.98] transition-all focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900"
+            className="group block h-full rounded-3xl motion-safe:hover:-translate-y-0.5 active:scale-[0.98] transition-all focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900"
             style={{ ['--tw-ring-color' as string]: currentAccentColor, outlineColor: currentAccentColor }}
           >
-            <GlassCard className="p-5 flex items-center justify-between group-hover:border-black/20 dark:group-hover:border-white/30 group-hover:shadow-md transition-all">
+            <GlassCard className="p-5 h-full min-h-[140px] flex items-center justify-between group-hover:border-black/20 dark:group-hover:border-white/30 group-hover:shadow-md transition-all">
               <div className="space-y-1 min-w-0 pr-2">
                 <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
                   Due Today
@@ -245,10 +259,10 @@ export function ReviseView() {
             href="#revise-next-7-days"
             prefetch={false}
             aria-label={`Next 7 Days, ${upcomingList.length} items. Go to next 7 days section`}
-            className="group block rounded-3xl motion-safe:hover:-translate-y-0.5 active:scale-[0.98] transition-all focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900"
+            className="group block h-full rounded-3xl motion-safe:hover:-translate-y-0.5 active:scale-[0.98] transition-all focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900"
             style={{ ['--tw-ring-color' as string]: currentAccentColor, outlineColor: currentAccentColor }}
           >
-            <GlassCard className="p-5 flex items-center justify-between group-hover:border-black/20 dark:group-hover:border-white/30 group-hover:shadow-md transition-all">
+            <GlassCard className="p-5 h-full min-h-[140px] flex items-center justify-between group-hover:border-black/20 dark:group-hover:border-white/30 group-hover:shadow-md transition-all">
               <div className="space-y-1 min-w-0 pr-2">
                 <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
                   Next 7 Days
@@ -268,7 +282,7 @@ export function ReviseView() {
           </Link>
 
           {/* Mastered */}
-          <GlassCard className="p-5 flex items-center justify-between">
+          <GlassCard className="p-5 h-full min-h-[140px] flex items-center justify-between">
             <div className="space-y-1">
               <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
                 Completed Topics
@@ -278,7 +292,7 @@ export function ReviseView() {
               </div>
               <p className="text-[13px] font-medium text-slate-400">In spaced rotation</p>
             </div>
-            <div className="size-11 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <div className="size-11 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <CheckCircle2 className="size-5" />
             </div>
           </GlassCard>

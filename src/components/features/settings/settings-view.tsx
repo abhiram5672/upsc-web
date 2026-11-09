@@ -114,6 +114,27 @@ export function SettingsView() {
   const hasDuplicateFromHours = duplicateIndices.size > 0
 
   useEffect(() => {
+    if (typeof window === 'undefined') return
+    const handleHashScroll = () => {
+      const hash = window.location.hash
+      if (hash) {
+        const id = hash.replace(/^#/, '')
+        const el = document.getElementById(id)
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth' })
+        }
+      }
+    }
+
+    const timer = setTimeout(handleHashScroll, 100)
+    window.addEventListener('hashchange', handleHashScroll)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('hashchange', handleHashScroll)
+    }
+  }, [])
+
+  useEffect(() => {
     if (settings?.notifications_enabled !== undefined) {
       setNotificationsEnabled(settings.notifications_enabled)
     }
@@ -533,26 +554,26 @@ export function SettingsView() {
 
         {/* 1. Theme & Appearance */}
         <GlassCard className="p-[24px]">
-          <div className="flex items-center gap-2 mb-2">
+          <div className="flex items-center gap-2 mb-6">
             <Sparkles className="size-5" style={{ color: currentAccentColor }} />
             <h3 className="font-semibold text-[20px] text-slate-900 dark:text-white">
               Appearance &amp; Palette
             </h3>
           </div>
-          <p className="text-[15px] font-normal leading-relaxed text-slate-600 dark:text-slate-400 mb-6">
-            Choose System, Light, or Dark mode with one of the 5 UPSC Flutter accent palettes.
-          </p>
           <ThemeSwitcher />
         </GlassCard>
 
         {/* 2. Revision gaps */}
-        <GlassCard className="p-[24px]">
-          <div className="flex items-center gap-2 mb-6 pb-3 border-b border-black/5 dark:border-white/10">
+        <GlassCard id="revision-gaps" className="p-[24px] scroll-mt-20">
+          <div className="flex items-center gap-2 mb-2 pb-3 border-b border-black/5 dark:border-white/10">
             <RotateCcw className="size-5" style={{ color: currentAccentColor }} />
             <h3 className="font-semibold text-[20px] text-slate-900 dark:text-white">
               Revision gaps
             </h3>
           </div>
+          <p className="text-[13px] font-normal text-slate-600 dark:text-slate-400 mb-6">
+            These are the days between your revisions. Syllabus and Exam tests use separate lists (defaults: 1, 7, 30 and 1, 2, 4, 7 days).
+          </p>
 
           <div>
             {/* Section 1: Syllabus */}
