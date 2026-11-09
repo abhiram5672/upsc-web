@@ -11,6 +11,7 @@ import {
   daysOverdue,
   type TopicItem,
 } from '@/lib/revisions'
+import { isMissingVenueError } from '@/lib/rpc/classes'
 
 export interface ClassRow {
   id: string
@@ -20,6 +21,7 @@ export interface ClassRow {
   end_time: string
   subject: string
   teacher: string
+  venue?: string
   status: 'Pending' | 'Attended' | 'Missed' | 'Watch again' | 'Cancelled'
   hours: number
 }
@@ -95,10 +97,10 @@ export function useDashboardData() {
       }
 
       // 2. Fetch parallel data using same Supabase queries as Flutter services
-      const [classesRes, settingsRes, topicsRes, timeLogRes] = await Promise.all([
+      const [classesResInitial, settingsRes, topicsRes, timeLogRes] = await Promise.all([
         supabase
           .from('classes')
-          .select('id, user_id, class_date, start_time, end_time, subject, teacher, status')
+          .select('id, user_id, class_date, start_time, end_time, subject, teacher, venue, status')
           .eq('user_id', uid)
           .eq('class_date', todayStr)
           .order('start_time'),
@@ -118,6 +120,16 @@ export function useDashboardData() {
           .eq('user_id', uid)
           .gte('log_date', todayStr),
       ])
+
+      let classesRes: { data: unknown[] | null; error: unknown } = classesResInitial
+      if (classesRes.error && isMissingVenueError(classesRes.error)) {
+        classesRes = await supabase
+          .from('classes')
+          .select('id, user_id, class_date, start_time, end_time, subject, teacher, status')
+          .eq('user_id', uid)
+          .eq('class_date', todayStr)
+          .order('start_time')
+      }
 
       if (classesRes.error) throw classesRes.error
       if (settingsRes.error) throw settingsRes.error
@@ -145,6 +157,7 @@ export function useDashboardData() {
             end_time: end,
             subject: String(c.subject || ''),
             teacher: String(c.teacher || ''),
+            venue: c.venue ? String(c.venue).trim() : undefined,
             status: (c.status || 'Pending') as ClassRow['status'],
             hours,
           }
