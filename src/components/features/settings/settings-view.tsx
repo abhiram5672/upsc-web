@@ -737,7 +737,7 @@ export function SettingsView() {
                   placeholder="Current Affairs"
                   aria-label="Current Affairs column title"
                   title="Click to edit column title (max 30 chars)"
-                  className="h-7 sm:h-8 text-[11px] sm:text-xs font-semibold tracking-wider text-center uppercase text-slate-700 dark:text-slate-200 bg-black/[0.02] dark:bg-white/[0.02] border-dashed hover:border-solid focus:border-solid px-1.5"
+                  className="h-7 sm:h-8 text-[11px] sm:text-xs font-semibold tracking-wider text-center text-slate-700 dark:text-slate-200 bg-black/[0.02] dark:bg-white/[0.02] border-dashed hover:border-solid focus:border-solid px-1.5"
                 />
               </div>
               <div>
@@ -750,7 +750,7 @@ export function SettingsView() {
                   placeholder="Answer Writing"
                   aria-label="Answer Writing column title"
                   title="Click to edit column title (max 30 chars)"
-                  className="h-7 sm:h-8 text-[11px] sm:text-xs font-semibold tracking-wider text-center uppercase text-slate-700 dark:text-slate-200 bg-black/[0.02] dark:bg-white/[0.02] border-dashed hover:border-solid focus:border-solid px-1.5"
+                  className="h-7 sm:h-8 text-[11px] sm:text-xs font-semibold tracking-wider text-center text-slate-700 dark:text-slate-200 bg-black/[0.02] dark:bg-white/[0.02] border-dashed hover:border-solid focus:border-solid px-1.5"
                 />
               </div>
               <div>
@@ -763,7 +763,7 @@ export function SettingsView() {
                   placeholder="Revision"
                   aria-label="Revision column title"
                   title="Click to edit column title (max 30 chars)"
-                  className="h-7 sm:h-8 text-[11px] sm:text-xs font-semibold tracking-wider text-center uppercase text-slate-700 dark:text-slate-200 bg-black/[0.02] dark:bg-white/[0.02] border-dashed hover:border-solid focus:border-solid px-1.5"
+                  className="h-7 sm:h-8 text-[11px] sm:text-xs font-semibold tracking-wider text-center text-slate-700 dark:text-slate-200 bg-black/[0.02] dark:bg-white/[0.02] border-dashed hover:border-solid focus:border-solid px-1.5"
                 />
               </div>
               <div className="w-8 shrink-0" aria-hidden="true" />
