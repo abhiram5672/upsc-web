@@ -68,7 +68,7 @@ export function TopicCard({
   onDeleteTopic,
 }: TopicCardProps) {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
-  const [expanded, setExpanded] = useState(topic.hasSubtopics && !topic.isDone)
+  const [expanded, setExpanded] = useState(false)
   const [actionLoading, setActionLoading] = useState(false)
 
   // Subtopic local state
