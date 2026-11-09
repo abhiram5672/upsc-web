@@ -45,6 +45,10 @@ import { DatePicker } from '@/components/ui/date-picker'
 import { TimePicker } from '@/components/ui/time-picker'
 import { UploadTimetableModal } from '@/components/features/classes/upload-timetable-modal'
 import { importTimetableSchedule } from '@/lib/classes/import-classes'
+import {
+  partitionClasses,
+  getClassStatusTriggerStyle,
+} from '@/lib/classes/sort-classes'
 
 const STATUS_OPTIONS: ClassStatus[] = [
   'Pending',
@@ -513,6 +517,11 @@ export function ClassesView() {
       ? classes
       : classes.filter((c) => c.status === statusFilter)
 
+  const { upcoming: upcomingClasses, past: pastClasses } = useMemo(
+    () => partitionClasses(filteredClasses, todayStr),
+    [filteredClasses, todayStr]
+  )
+
   return (
     <AppLayout>
       <div className="animate-in fade-in duration-300 pb-16">
@@ -806,14 +815,14 @@ export function ClassesView() {
             ) : (
               <div className="space-y-6">
                 {/* Upcoming Classes */}
-                {filteredClasses.filter((c) => c.class_date >= todayStr).length > 0 && (
+                {upcomingClasses.length > 0 && (
                   <div>
                     <h4 className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-2">
                       <Clock className="size-3.5 text-blue-500" />
-                      <span>Upcoming Classes ({filteredClasses.filter((c) => c.class_date >= todayStr).length})</span>
+                      <span>Upcoming Classes ({upcomingClasses.length})</span>
                     </h4>
                     <ShowAllList
-                      items={filteredClasses.filter((c) => c.class_date >= todayStr)}
+                      items={upcomingClasses}
                       initialLimit={5}
                       listClassName="space-y-[12px]"
                       keyExtractor={(c) => c.id}
@@ -873,7 +882,11 @@ export function ClassesView() {
                       <CustomSelect
                         size="sm"
                         align="right"
+                        direction="down"
                         className="w-36 min-w-[135px]"
+                        triggerClassName={`min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-3 rounded-xl text-xs sm:text-[13px] font-semibold ${getClassStatusTriggerStyle(
+                          c.status
+                        )}`}
                         value={c.status}
                         onChange={(val) =>
                           handleSetStatus(c, val as ClassStatus)
@@ -908,14 +921,14 @@ export function ClassesView() {
                 )}
 
                 {/* Past Classes */}
-                {filteredClasses.filter((c) => c.class_date < todayStr).length > 0 && (
-                  <div className={filteredClasses.filter((c) => c.class_date >= todayStr).length > 0 ? "pt-4 border-t border-black/5 dark:border-white/10" : ""}>
+                {pastClasses.length > 0 && (
+                  <div className={upcomingClasses.length > 0 ? "pt-4 border-t border-black/5 dark:border-white/10" : ""}>
                     <h4 className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-2">
                       <Calendar className="size-3.5 text-slate-400" />
-                      <span>Past Classes ({filteredClasses.filter((c) => c.class_date < todayStr).length})</span>
+                      <span>Past Classes ({pastClasses.length})</span>
                     </h4>
                     <ShowAllList
-                      items={filteredClasses.filter((c) => c.class_date < todayStr)}
+                      items={pastClasses}
                       initialLimit={10}
                       listClassName="space-y-[12px]"
                       keyExtractor={(c) => c.id}
@@ -975,7 +988,11 @@ export function ClassesView() {
                       <CustomSelect
                         size="sm"
                         align="right"
+                        direction="down"
                         className="w-36 min-w-[135px]"
+                        triggerClassName={`min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-3 rounded-xl text-xs sm:text-[13px] font-semibold ${getClassStatusTriggerStyle(
+                          c.status
+                        )}`}
                         value={c.status}
                         onChange={(val) =>
                           handleSetStatus(c, val as ClassStatus)
@@ -1302,6 +1319,9 @@ export function ClassesView() {
                       disabled={editSubmitting}
                       options={STATUS_SELECT_OPTIONS}
                       placeholder="Select status"
+                      triggerClassName={`h-10 px-3.5 rounded-xl text-sm font-semibold ${getClassStatusTriggerStyle(
+                        editStatus
+                      )}`}
                     />
                   </div>
 
