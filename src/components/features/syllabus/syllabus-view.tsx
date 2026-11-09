@@ -67,7 +67,7 @@ export function SyllabusView() {
   const [topicToEdit, setTopicToEdit] = useState<TopicItem | null>(null)
   const [topicToDelete, setTopicToDelete] = useState<TopicItem | null>(null)
   const [paperToDelete, setPaperToDelete] = useState<string | null>(null)
-  const [collapsedSubjects, setCollapsedSubjects] = useState<Record<string, boolean>>({})
+  const [expandedSubjects, setExpandedSubjects] = useState<Record<string, boolean>>({})
   const [dismissedFirstVisit, setDismissedFirstVisit] = useState(false)
   const [loadResult, setLoadResult] = useState<{
     count: number
@@ -94,6 +94,7 @@ export function SyllabusView() {
     note?: string
   }) => {
     setLoadResult(result)
+    setExpandedSubjects({})
     refetch()
   }
 
@@ -204,11 +205,45 @@ export function SyllabusView() {
   const hasMoreSubjects = sortedGroupKeys.length > visibleSubjectsCount
   const remainingSubjectsCount = sortedGroupKeys.length - visibleSubjectsCount
 
-  const toggleSubjectCollapsed = (key: string) => {
-    setCollapsedSubjects((prev) => ({
+  const toggleSubjectExpanded = (key: string) => {
+    setExpandedSubjects((prev) => ({
       ...prev,
       [key]: !prev[key],
     }))
+  }
+
+  const areAllExpanded = useMemo(() => {
+    return (
+      visibleGroupKeys.length > 0 &&
+      visibleGroupKeys.every((key) => Boolean(expandedSubjects[key]))
+    )
+  }, [visibleGroupKeys, expandedSubjects])
+
+  const areAllCollapsed = useMemo(() => {
+    return (
+      visibleGroupKeys.length > 0 &&
+      visibleGroupKeys.every((key) => !expandedSubjects[key])
+    )
+  }, [visibleGroupKeys, expandedSubjects])
+
+  const handleExpandAll = () => {
+    setExpandedSubjects((prev) => {
+      const next = { ...prev }
+      visibleGroupKeys.forEach((key) => {
+        next[key] = true
+      })
+      return next
+    })
+  }
+
+  const handleCollapseAll = () => {
+    setExpandedSubjects((prev) => {
+      const next = { ...prev }
+      visibleGroupKeys.forEach((key) => {
+        next[key] = false
+      })
+      return next
+    })
   }
 
   const isSearching = searchQuery.trim().length > 0
@@ -513,29 +548,62 @@ export function SyllabusView() {
               </GlassCard>
             ) : (
               <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <h3 className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400">
+                {/* Paper Header with Muted Topic Counts, Divider & Expand/Collapse All Control */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-black/5 dark:border-white/10">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2.5">
+                      <h3 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+                        {isSearching
+                          ? 'Search Results'
+                          : effectivePaper || 'Topics'}
+                      </h3>
+                      {!isSearching && effectivePaper && (
+                        <button
+                          type="button"
+                          onClick={() => setPaperToDelete(effectivePaper)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                          title={`Delete ${effectivePaper} and all its topics`}
+                        >
+                          <Trash2 className="size-3.5" />
+                          <span>Delete paper</span>
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 font-medium tabular-nums">
                       {isSearching
-                        ? 'SEARCH RESULTS'
-                        : (effectivePaper || 'TOPICS').toUpperCase()}
-                    </h3>
-                    {!isSearching && effectivePaper && (
-                      <button
-                        type="button"
-                        onClick={() => setPaperToDelete(effectivePaper)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
-                        title={`Delete ${effectivePaper} and all its topics`}
-                      >
-                        <Trash2 className="size-3.5" />
-                        <span>Delete paper</span>
-                      </button>
-                    )}
+                        ? `${filteredTopics.length} ${filteredTopics.length === 1 ? 'topic' : 'topics'} found`
+                        : `${progress[effectivePaper || '']?.total ?? filteredTopics.length} topics · ${progress[effectivePaper || '']?.done ?? 0} completed`}
+                    </p>
                   </div>
-                  <span className="text-xs text-slate-400 font-medium tabular-nums">
-                    {filteredTopics.length}{' '}
-                    {filteredTopics.length === 1 ? 'topic' : 'topics'}
-                  </span>
+
+                  {visibleGroupKeys.length > 0 && (
+                    <div className="flex items-center self-start sm:self-auto shrink-0">
+                      <div className="inline-flex items-center rounded-xl border border-black/5 dark:border-white/10 bg-white/60 dark:bg-white/5 p-0.5 text-xs font-semibold shadow-2xs">
+                        <button
+                          type="button"
+                          onClick={handleExpandAll}
+                          className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                            areAllExpanded
+                              ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-white shadow-2xs font-bold'
+                              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                          }`}
+                        >
+                          Expand all
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCollapseAll}
+                          className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                            areAllCollapsed
+                              ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-white shadow-2xs font-bold'
+                              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                          }`}
+                        >
+                          Collapse all
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {visibleGroupKeys.map((key) => {
@@ -543,7 +611,11 @@ export function SyllabusView() {
                   const subjectDone = subjectTopics.filter((t) => t.isDone).length
                   const subjectTotal = subjectTopics.length
                   const isAllDone = subjectDone === subjectTotal && subjectTotal > 0
-                  const isCollapsed = Boolean(collapsedSubjects[key])
+                  const subjectPercent =
+                    subjectTotal > 0
+                      ? Math.round((subjectDone / subjectTotal) * 100)
+                      : 0
+                  const isExpanded = Boolean(expandedSubjects[key])
 
                   const subjectLabel = isSearching
                     ? `${subjectTopics[0].paper} · ${subjectTopics[0].subject}`
@@ -553,10 +625,10 @@ export function SyllabusView() {
                     <div key={key} className="space-y-3">
                       {/* Subject Section Header */}
                       <div
-                        onClick={() => toggleSubjectCollapsed(key)}
-                        className="flex items-center justify-between p-3.5 rounded-2xl bg-white/40 dark:bg-white/[0.03] border border-black/5 dark:border-white/10 backdrop-blur-sm cursor-pointer hover:bg-white/60 dark:hover:bg-white/[0.06] transition-all"
+                        onClick={() => toggleSubjectExpanded(key)}
+                        className="flex items-center justify-between gap-3 p-4 min-h-[58px] rounded-2xl bg-white/60 dark:bg-white/[0.04] border border-black/5 dark:border-white/10 hover:bg-white/80 dark:hover:bg-white/[0.08] hover:border-black/10 dark:hover:border-white/15 backdrop-blur-sm cursor-pointer transition-all shadow-2xs"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                           <Folder
                             className="size-4 shrink-0"
                             style={{ color: currentAccentColor }}
@@ -566,33 +638,47 @@ export function SyllabusView() {
                           </h4>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span
-                            className={`text-xs font-semibold px-2.5 py-0.5 rounded-full tabular-nums ${
-                              isAllDone
-                                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                                : 'bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-400'
-                            }`}
-                          >
-                            {subjectDone}/{subjectTotal}
-                          </span>
+                        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                          <div className="flex flex-col sm:flex-row items-end sm:items-center gap-1 sm:gap-2.5">
+                            <div className="w-14 sm:w-20 h-1.5 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
+                              <div
+                                className="h-full rounded-full transition-all duration-300"
+                                style={{
+                                  width: `${subjectPercent}%`,
+                                  backgroundColor: isAllDone
+                                    ? '#10B981'
+                                    : currentAccentColor,
+                                }}
+                              />
+                            </div>
+
+                            <span
+                              className={`text-xs font-semibold px-2.5 py-0.5 rounded-full tabular-nums ${
+                                isAllDone
+                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                  : 'bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-400'
+                              }`}
+                            >
+                              {subjectDone}/{subjectTotal}
+                            </span>
+                          </div>
 
                           <button
                             type="button"
-                            aria-label={isCollapsed ? 'Expand subject' : 'Collapse subject'}
-                            className="p-1 rounded-md text-slate-400"
+                            aria-label={isExpanded ? 'Collapse subject' : 'Expand subject'}
+                            className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
                           >
-                            {isCollapsed ? (
-                              <ChevronDown className="size-4" />
-                            ) : (
+                            {isExpanded ? (
                               <ChevronUp className="size-4" />
+                            ) : (
+                              <ChevronDown className="size-4" />
                             )}
                           </button>
                         </div>
                       </div>
 
                       {/* Topic Cards under this Subject */}
-                      {!isCollapsed && (
+                      {isExpanded && (
                         <ShowAllList
                           items={subjectTopics}
                           initialLimit={10}
@@ -743,6 +829,7 @@ export function SyllabusView() {
             return res
           }}
           onSuccess={() => {
+            setExpandedSubjects({})
             refetch()
           }}
         />
