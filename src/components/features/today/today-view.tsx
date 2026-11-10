@@ -397,7 +397,7 @@ export function TodayView() {
             </GlassCard>
 
             {/* ------------------------------------------------------- */}
-            {/* TWO COLUMNS: Classes Today & Revisions Due              */}
+            {/* TWO COLUMNS: Classes Today & To-Do Topics                */}
             {/* ------------------------------------------------------- */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-[20px]">
               {/* ----------------------------------------------------- */}
@@ -509,158 +509,13 @@ export function TodayView() {
               </GlassCard>
 
               {/* ----------------------------------------------------- */}
-              {/* CARD 3: REVISIONS DUE                                 */}
+              {/* CARD 3: TO-DO TOPICS                                  */}
               {/* ----------------------------------------------------- */}
-              <GlassCard className="p-[24px] flex flex-col">
-                <div className="flex items-center justify-between mb-4 pb-3 border-b border-black/5 dark:border-white/10">
-                  <div className="flex items-center gap-2">
-                    <RotateCcw
-                      className="size-5"
-                      style={{ color: currentAccentColor }}
-                    />
-                    <h3 className="font-semibold text-[13px] tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300">
-                      Revisions Due
-                    </h3>
-                  </div>
-                  <span className="text-[13px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-                    {data.revisionsDue.length + ptsRevisions.length}{' '}
-                    {data.revisionsDue.length + ptsRevisions.length === 1 ? 'item' : 'items'}
-                  </span>
-                </div>
-
-                {data.revisionsDue.length === 0 && ptsRevisions.length === 0 ? (
-                  <div className="py-10 text-center space-y-2 flex-1 flex flex-col items-center justify-center">
-                    <div className="size-12 rounded-2xl bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-400">
-                      <RotateCcw className="size-6" />
-                    </div>
-                    <p className="text-[15px] font-medium text-slate-600 dark:text-slate-400">
-                      Nothing here yet
-                    </p>
-                    <p className="text-[14px] font-normal text-slate-400 max-w-xs">
-                      Great job staying on top of your spaced repetition schedules!
-                    </p>
-                  </div>
-                ) : (
-                  <ShowAllList
-                    items={[
-                      ...data.revisionsDue.map((t) => ({ kind: 'syllabus' as const, item: t })),
-                      ...ptsRevisions.map((item) => ({ kind: 'pts' as const, item })),
-                    ]}
-                    initialLimit={5}
-                    listClassName="space-y-[12px]"
-                    keyExtractor={(rev) =>
-                      rev.kind === 'syllabus' ? rev.item.id : `pts-${rev.item.topicId}`
-                    }
-                    renderItem={(rev) => {
-                      if (rev.kind === 'syllabus') {
-                        const t = rev.item
-                        const overdue = daysOverdue(t)
-                        const isOverdue = overdue > 0
-
-                        return (
-                          <GlassCardInner
-                            key={t.id}
-                            className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                          >
-                            <div className="space-y-1 min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
-                                  {t.title || t.topic}
-                                </h4>
-                                {t.isSubtopic && (
-                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
-                                    Subtopic
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums">
-                                {t.isSubtopic ? `${t.topic} · ` : ''}{t.paper} · {t.subject} · Rev {t.stage + 1} of {data.settings?.revisionGaps?.length || 3}
-                              </p>
-                            </div>
-
-                            <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 w-full sm:w-auto pt-1 sm:pt-0">
-                              {isOverdue && (
-                                <span className="text-[13px] font-semibold px-2.5 py-1 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 tabular-nums">
-                                  {overdue}d overdue
-                                </span>
-                              )}
-                              <RevisionActionButton
-                                nextDue={t.nextDue}
-                                revisionLog={getEffectiveLog(t.id, t.revisionLog)}
-                                isLoading={activeActionId === t.id}
-                                onLog={() => handleCompleteSyllabus(t)}
-                                currentAccentColor={currentAccentColor}
-                                currentAccentForeground={currentAccentForeground}
-                              />
-                              {t.stage > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleUndoSyllabus(t)}
-                                  disabled={activeActionId === t.id}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                                  title="Undo last revision"
-                                >
-                                  <Undo2 className="size-4" />
-                                </button>
-                              )}
-                            </div>
-                          </GlassCardInner>
-                        )
-                      } else {
-                        const item = rev.item
-                        const isOverdue = item.bucket === 'overdue'
-
-                        return (
-                          <GlassCardInner
-                            key={`pts-${item.topicId}`}
-                            className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                          >
-                            <div className="space-y-1 min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
-                                  {item.topicLabel}
-                                </h4>
-                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
-                                  PTS
-                                </span>
-                              </div>
-                              <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums">
-                                {item.testNo} · {item.testTitle} · Rev {item.revisionStage} of{' '}
-                                {item.totalRevisions}
-                              </p>
-                            </div>
-
-                            <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 w-full sm:w-auto pt-1 sm:pt-0">
-                              {isOverdue && (
-                                <span className="text-[13px] font-semibold px-2.5 py-1 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 tabular-nums">
-                                  {Math.abs(item.daysDiff)}d overdue
-                                </span>
-                              )}
-                              <RevisionActionButton
-                                nextDue={item.nextDue}
-                                revisionLog={getEffectiveLog(item.topicId, item.revisionLog)}
-                                isLoading={activeActionId === item.topicId}
-                                onLog={() => handleCompletePts(item)}
-                                currentAccentColor={currentAccentColor}
-                                currentAccentForeground={currentAccentForeground}
-                              />
-                            </div>
-                          </GlassCardInner>
-                        )
-                      }
-                    }}
-                  />
-                )}
-              </GlassCard>
+              <TodoCard />
             </div>
 
             {/* ------------------------------------------------------- */}
-            {/* CARD 4: TO-DO TOPICS                                    */}
-            {/* ------------------------------------------------------- */}
-            <TodoCard />
-
-            {/* ------------------------------------------------------- */}
-            {/* CARD 5: EXAM SERIES CARD                              */}
+            {/* CARD 4: EXAM SERIES CARD                                */}
             {/* ------------------------------------------------------- */}
             <GlassCard className="p-[24px]">
               <div className="flex items-center justify-between mb-4 pb-3 border-b border-black/5 dark:border-white/10">
@@ -714,6 +569,151 @@ export function TodayView() {
                   </Link>{' '}
                   to start tracking exam syllabus and spaced revisions.
                 </div>
+              )}
+            </GlassCard>
+
+            {/* ------------------------------------------------------- */}
+            {/* CARD 5: REVISIONS DUE                                   */}
+            {/* ------------------------------------------------------- */}
+            <GlassCard className="p-[24px] flex flex-col">
+              <div className="flex items-center justify-between mb-4 pb-3 border-b border-black/5 dark:border-white/10">
+                <div className="flex items-center gap-2">
+                  <RotateCcw
+                    className="size-5"
+                    style={{ color: currentAccentColor }}
+                  />
+                  <h3 className="font-semibold text-[13px] tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300">
+                    Revisions Due
+                  </h3>
+                </div>
+                <span className="text-[13px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                  {data.revisionsDue.length + ptsRevisions.length}{' '}
+                  {data.revisionsDue.length + ptsRevisions.length === 1 ? 'item' : 'items'}
+                </span>
+              </div>
+
+              {data.revisionsDue.length === 0 && ptsRevisions.length === 0 ? (
+                <div className="py-10 text-center space-y-2 flex-1 flex flex-col items-center justify-center">
+                  <div className="size-12 rounded-2xl bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-400">
+                    <RotateCcw className="size-6" />
+                  </div>
+                  <p className="text-[15px] font-medium text-slate-600 dark:text-slate-400">
+                    Nothing here yet
+                  </p>
+                  <p className="text-[14px] font-normal text-slate-400 max-w-xs">
+                    Great job staying on top of your spaced repetition schedules!
+                  </p>
+                </div>
+              ) : (
+                <ShowAllList
+                  items={[
+                    ...data.revisionsDue.map((t) => ({ kind: 'syllabus' as const, item: t })),
+                    ...ptsRevisions.map((item) => ({ kind: 'pts' as const, item })),
+                  ]}
+                  initialLimit={5}
+                  listClassName="space-y-[12px]"
+                  keyExtractor={(rev) =>
+                    rev.kind === 'syllabus' ? rev.item.id : `pts-${rev.item.topicId}`
+                  }
+                  renderItem={(rev) => {
+                    if (rev.kind === 'syllabus') {
+                      const t = rev.item
+                      const overdue = daysOverdue(t)
+                      const isOverdue = overdue > 0
+
+                      return (
+                        <GlassCardInner
+                          key={t.id}
+                          className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
+                                {t.title || t.topic}
+                              </h4>
+                              {t.isSubtopic && (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+                                  Subtopic
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums">
+                              {t.isSubtopic ? `${t.topic} · ` : ''}{t.paper} · {t.subject} · Rev {t.stage + 1} of {data.settings?.revisionGaps?.length || 3}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 w-full sm:w-auto pt-1 sm:pt-0">
+                            {isOverdue && (
+                              <span className="text-[13px] font-semibold px-2.5 py-1 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 tabular-nums">
+                                {overdue}d overdue
+                              </span>
+                            )}
+                            <RevisionActionButton
+                              nextDue={t.nextDue}
+                              revisionLog={getEffectiveLog(t.id, t.revisionLog)}
+                              isLoading={activeActionId === t.id}
+                              onLog={() => handleCompleteSyllabus(t)}
+                              currentAccentColor={currentAccentColor}
+                              currentAccentForeground={currentAccentForeground}
+                            />
+                            {t.stage > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => handleUndoSyllabus(t)}
+                                disabled={activeActionId === t.id}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                                title="Undo last revision"
+                              >
+                                <Undo2 className="size-4" />
+                              </button>
+                            )}
+                          </div>
+                        </GlassCardInner>
+                      )
+                    } else {
+                      const item = rev.item
+                      const isOverdue = item.bucket === 'overdue'
+
+                      return (
+                        <GlassCardInner
+                          key={`pts-${item.topicId}`}
+                          className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
+                                {item.topicLabel}
+                              </h4>
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+                                PTS
+                              </span>
+                            </div>
+                            <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums">
+                              {item.testNo} · {item.testTitle} · Rev {item.revisionStage} of{' '}
+                              {item.totalRevisions}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 w-full sm:w-auto pt-1 sm:pt-0">
+                            {isOverdue && (
+                              <span className="text-[13px] font-semibold px-2.5 py-1 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 tabular-nums">
+                                {Math.abs(item.daysDiff)}d overdue
+                              </span>
+                            )}
+                            <RevisionActionButton
+                              nextDue={item.nextDue}
+                              revisionLog={getEffectiveLog(item.topicId, item.revisionLog)}
+                              isLoading={activeActionId === item.topicId}
+                              onLog={() => handleCompletePts(item)}
+                              currentAccentColor={currentAccentColor}
+                              currentAccentForeground={currentAccentForeground}
+                            />
+                          </div>
+                        </GlassCardInner>
+                      )
+                    }
+                  }}
+                />
               )}
             </GlassCard>
           </div>
