@@ -209,14 +209,14 @@ export function useSyllabus() {
       data: { user },
     } = await supabase.auth.getUser()
     if (user) {
-      queryClient.invalidateQueries({ queryKey: ['syllabus'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      queryClient.invalidateQueries({ queryKey: ['revisions_data'] })
-      queryClient.invalidateQueries({ queryKey: ['today_classes'] })
-      queryClient.invalidateQueries({ queryKey: ['today_summary'] })
-      queryClient.invalidateQueries({ queryKey: ['pts_cards'] })
-      queryClient.invalidateQueries({ queryKey: ['pts_dashboard'] })
-      queryClient.invalidateQueries({ queryKey: ['todos'] })
+      queryClient.invalidateQueries({ queryKey: ['syllabus'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['revisions_data'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['today_classes'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['today_summary'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['pts_cards'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['pts_dashboard'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['todos'], refetchType: 'all' })
     }
   }
 

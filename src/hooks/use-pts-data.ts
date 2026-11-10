@@ -555,7 +555,7 @@ export function usePtsRevisionsDue() {
         if (!user) return fallbackList
 
         const { data, error } = await ptsRevisionsDueRpc(supabase)
-        if (!error && Array.isArray(data) && data.length > 0) {
+        if (!error && Array.isArray(data)) {
           return data.map((item: Record<string, unknown>) => {
             const matchingTopic = cards
               .flatMap((c) => c.topics)
@@ -597,9 +597,12 @@ export function usePtsMutations() {
   const today = getKolkataTodayString()
 
   const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ['pts_cards'] })
-    queryClient.invalidateQueries({ queryKey: ['pts_dashboard'] })
-    queryClient.invalidateQueries({ queryKey: ['pts_revisions_due'] })
+    queryClient.invalidateQueries({ queryKey: ['pts_cards'], refetchType: 'all' })
+    queryClient.invalidateQueries({ queryKey: ['pts_dashboard'], refetchType: 'all' })
+    queryClient.invalidateQueries({ queryKey: ['pts_revisions_due'], refetchType: 'all' })
+    queryClient.invalidateQueries({ queryKey: ['todos'], refetchType: 'all' })
+    queryClient.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'all' })
+    queryClient.invalidateQueries({ queryKey: ['revisions_data'], refetchType: 'all' })
   }
 
   // 1. Upsert test

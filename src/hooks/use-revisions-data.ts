@@ -8,6 +8,10 @@ import {
   undoRevisionRpc,
   undoSubtopicRevisionRpc,
 } from '@/lib/rpc/revisions'
+import {
+  setTopicDoneRpc,
+  setSubtopicDoneRpc,
+} from '@/lib/rpc/syllabus-mutations'
 import { parseAppSettings } from '@/lib/settings'
 import { showError } from '@/components/shared/error-message'
 import {
@@ -326,10 +330,12 @@ export function useRevisionsData() {
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['revisions_data'] })
-      queryClient.invalidateQueries({ queryKey: ['syllabus'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      queryClient.invalidateQueries({ queryKey: ['todos'] })
+      queryClient.invalidateQueries({ queryKey: ['revisions_data'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['syllabus'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['todos'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['pts_revisions_due'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['pts_cards'], refetchType: 'all' })
     },
   })
 
@@ -352,24 +358,32 @@ export function useRevisionsData() {
       }>(['revisions_data'], (old) => {
         if (!old?.buckets) return old
 
-        const updateItem = (item: RevisionItem): RevisionItem => {
-          const revLog = (item.revisionLog || []).slice(0, -1)
-          return {
-            ...item,
-            revisionLog: revLog,
-            stage: revLog.length,
-          }
-        }
-
         const matches = (item: RevisionItem) =>
           item.id === targetId || item.topicId === targetId || item.subtopicId === targetId
+
+        const updateOrRemove = (list: RevisionItem[]): RevisionItem[] => {
+          return list
+            .filter((it) => {
+              if (!matches(it)) return true
+              return (it.revisionLog || []).length > 1
+            })
+            .map((it) => {
+              if (!matches(it)) return it
+              const revLog = (it.revisionLog || []).slice(0, -1)
+              return {
+                ...it,
+                revisionLog: revLog,
+                stage: revLog.length,
+              }
+            })
+        }
 
         return {
           ...old,
           buckets: {
-            dueToday: old.buckets.dueToday.map((it) => (matches(it) ? updateItem(it) : it)),
-            overdue: old.buckets.overdue.map((it) => (matches(it) ? updateItem(it) : it)),
-            upcoming: old.buckets.upcoming.map((it) => (matches(it) ? updateItem(it) : it)),
+            dueToday: updateOrRemove(old.buckets.dueToday),
+            overdue: updateOrRemove(old.buckets.overdue),
+            upcoming: updateOrRemove(old.buckets.upcoming),
           },
         }
       })
@@ -389,29 +403,45 @@ export function useRevisionsData() {
       if (!user) return
 
       if (subtopicId) {
-        const { error } = await undoSubtopicRevisionRpc(supabase, {
-          p_subtopic_id: subtopicId,
-        })
-        if (error) throw error
-      } else {
-        let rpcOk = false
-        try {
-          const { error } = await undoRevisionRpc(supabase, {
-            p_topic_id: topicId,
+        const { data: subData } = await supabase
+          .from('subtopics')
+          .select('revision_log')
+          .eq('id', subtopicId)
+          .maybeSingle()
+
+        const revLog = Array.isArray(subData?.revision_log) ? subData.revision_log : []
+        if (revLog.length > 0) {
+          const { error } = await undoSubtopicRevisionRpc(supabase, {
+            p_subtopic_id: subtopicId,
           })
-          if (!error) rpcOk = true
-        } catch {
-          rpcOk = false
+          if (error) throw error
+        } else {
+          const { error } = await setSubtopicDoneRpc(supabase, {
+            p_subtopic_id: subtopicId,
+            p_done: false,
+          })
+          if (error) throw error
         }
+      } else {
+        const { data: topicData } = await supabase
+          .from('topics')
+          .select('*')
+          .eq('id', topicId)
+          .maybeSingle()
 
-        if (!rpcOk) {
-          const { data: topicData } = await supabase
-            .from('topics')
-            .select('*')
-            .eq('id', topicId)
-            .maybeSingle()
+        const revLog = Array.isArray(topicData?.revision_log) ? topicData.revision_log : []
+        if (revLog.length > 0) {
+          let rpcOk = false
+          try {
+            const { error } = await undoRevisionRpc(supabase, {
+              p_topic_id: topicId,
+            })
+            if (!error) rpcOk = true
+          } catch {
+            rpcOk = false
+          }
 
-          if (topicData && Array.isArray(topicData.revision_log) && topicData.revision_log.length > 0) {
+          if (!rpcOk && topicData) {
             const newRevLog = topicData.revision_log.slice(0, -1).map(String)
             const settingsRes = await supabase
               .from('settings')
@@ -434,14 +464,22 @@ export function useRevisionsData() {
               .eq('id', topicId)
             if (updErr) throw updErr
           }
+        } else {
+          const { error } = await setTopicDoneRpc(supabase, {
+            p_topic_id: topicId,
+            p_done: false,
+          })
+          if (error) throw error
         }
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['revisions_data'] })
-      queryClient.invalidateQueries({ queryKey: ['syllabus'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      queryClient.invalidateQueries({ queryKey: ['todos'] })
+      queryClient.invalidateQueries({ queryKey: ['revisions_data'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['syllabus'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['todos'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['pts_revisions_due'], refetchType: 'all' })
+      queryClient.invalidateQueries({ queryKey: ['pts_cards'], refetchType: 'all' })
     },
   })
 
