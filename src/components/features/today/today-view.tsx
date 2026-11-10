@@ -127,7 +127,7 @@ export function TodayView() {
         {/* ========================================================= */}
         {/* Page Header                                               */}
         {/* ========================================================= */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-[16px]">
+        <div id="onborda-today-banner" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-[16px]">
           <div>
             <p className="text-[13px] sm:text-[14px] font-normal text-slate-500 dark:text-slate-400 mb-1">
               {formattedToday}
@@ -209,7 +209,7 @@ export function TodayView() {
             {/* ------------------------------------------------------- */}
             {/* CARD 1: TODAY'S ALLOCATION                              */}
             {/* ------------------------------------------------------- */}
-            <GlassCard data-testid="today-top-card" className="p-[24px] sm:p-8">
+            <GlassCard id="onborda-today-progress" data-testid="today-top-card" className="p-[24px] sm:p-8">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-6 border-b border-black/5 dark:border-white/10">
                 <div className="flex items-center gap-2.5">
                   <div
@@ -269,7 +269,7 @@ export function TodayView() {
                 </div>
 
                 {/* Breakdown Pills: CA, AW, Rev */}
-                <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div id="onborda-today-cards" className="md:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   {/* Current Affairs */}
                   <Link
                     href="/focus"
@@ -403,7 +403,7 @@ export function TodayView() {
               {/* ----------------------------------------------------- */}
               {/* CARD 2: CLASSES TODAY                                 */}
               {/* ----------------------------------------------------- */}
-              <GlassCard className="p-[24px] flex flex-col relative z-20">
+              <GlassCard id="onborda-today-classes" className="p-[24px] flex flex-col relative z-20">
                 <Link
                   href="/classes"
                   prefetch={false}
