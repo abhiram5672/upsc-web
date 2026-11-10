@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { TodoFab } from '@/components/features/todos/todo-fab'
 import { CoffeeButton } from '@/components/shared/coffee-button'
+import { WelcomeTour } from '@/components/onboarding/welcome-tour'
 
 export default function AppLayoutGroup({
   children,
@@ -38,10 +39,10 @@ export default function AppLayoutGroup({
   }, [router])
 
   return (
-    <>
+    <WelcomeTour>
       {children}
       <CoffeeButton />
       <TodoFab />
-    </>
+    </WelcomeTour>
   )
 }
