@@ -13,6 +13,7 @@ export interface CachedProfile {
   avatarId: number | null
   email?: string | null
   phone?: string | null
+  welcomeSeenAt?: string | null
 }
 
 const DEFAULT_PROFILE: CachedProfile = {
@@ -36,6 +37,7 @@ export function getCachedProfile(): CachedProfile {
               : 1,
           email: parsed.email || null,
           phone: parsed.phone || null,
+          welcomeSeenAt: parsed.welcomeSeenAt || null,
         }
       }
     }
@@ -206,6 +208,7 @@ export function useUserProfile() {
         avatarId: resolvedAvatar,
         email: resolvedEmail,
         phone: user.phone || data?.phone || cached.phone || null,
+        welcomeSeenAt: data?.welcome_seen_at || null,
       }
 
       saveCachedProfile(fresh)
