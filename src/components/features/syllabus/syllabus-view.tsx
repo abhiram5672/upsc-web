@@ -384,7 +384,7 @@ export function SyllabusView() {
 
             {/* 1. Filter Chips Row for Papers */}
             {papers.length > 0 && (
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              <div id="tour-syllabus-papers" className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
                 {papers.map((p) => {
                   const isSelected = !isSearching && p === effectivePaper
                   const count = counts[p] || 0
@@ -606,7 +606,7 @@ export function SyllabusView() {
                   )}
                 </div>
 
-                {visibleGroupKeys.map((key) => {
+                {visibleGroupKeys.map((key, groupIndex) => {
                   const subjectTopics = groupedBySubject[key] || []
                   const subjectDone = subjectTopics.filter((t) => t.isDone).length
                   const subjectTotal = subjectTopics.length
@@ -625,6 +625,7 @@ export function SyllabusView() {
                     <div key={key} className="space-y-3">
                       {/* Subject Section Header */}
                       <div
+                        id={groupIndex === 0 ? 'tour-syllabus-subject' : undefined}
                         onClick={() => toggleSubjectExpanded(key)}
                         className="flex items-center justify-between gap-3 p-4 min-h-[58px] rounded-2xl bg-white/60 dark:bg-white/[0.04] border border-black/5 dark:border-white/10 hover:bg-white/80 dark:hover:bg-white/[0.08] hover:border-black/10 dark:hover:border-white/15 backdrop-blur-sm cursor-pointer transition-all shadow-2xs"
                       >
@@ -684,9 +685,10 @@ export function SyllabusView() {
                           initialLimit={10}
                           listClassName="space-y-3 pl-1 sm:pl-2"
                           keyExtractor={(topic) => topic.id}
-                          renderItem={(topic) => (
+                          renderItem={(topic, topicIndex) => (
                             <TopicCard
                               key={topic.id}
+                              isFirstTopic={groupIndex === 0 && topicIndex === 0}
                               topic={topic}
                               onToggleTopicDone={async (topicId, done) => {
                                 await setTopicDone({ topicId, done })

@@ -5,6 +5,7 @@ import { RotateCcw, Check, Loader2 } from 'lucide-react'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
 
 export interface RevisionActionButtonProps {
+  id?: string
   nextDue: string | null
   revisionLog?: string[]
   isLoading?: boolean
@@ -70,6 +71,7 @@ export function getRevisionActionState(
 }
 
 export function RevisionActionButton({
+  id,
   nextDue,
   revisionLog = [],
   isLoading = false,
@@ -84,6 +86,7 @@ export function RevisionActionButton({
   if (state.type === 'DONE') {
     return (
       <button
+        id={id}
         type="button"
         disabled
         aria-disabled="true"
@@ -100,6 +103,7 @@ export function RevisionActionButton({
   if (state.type === 'UPCOMING') {
     return (
       <span
+        id={id}
         aria-disabled="true"
         className={`inline-flex items-center min-h-[44px] sm:min-h-0 text-[13px] font-medium text-slate-400 dark:text-slate-500 cursor-not-allowed select-none shrink-0 ${className}`}
       >
@@ -111,6 +115,7 @@ export function RevisionActionButton({
   // State 1: Due today and not yet logged today
   return (
     <button
+      id={id}
       type="button"
       onClick={onLog}
       disabled={isLoading}

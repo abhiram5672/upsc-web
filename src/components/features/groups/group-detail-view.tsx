@@ -479,7 +479,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
                 {group?.invite_code && (
                   <>
                     <span className="text-slate-300 dark:text-slate-700">&middot;</span>
-                    <div className="flex items-center gap-1.5">
+                    <div id="tour-groups-code" className="flex items-center gap-1.5">
                       <span>Invite code:</span>
                       <strong className="font-semibold text-slate-900 dark:text-white tabular-nums tracking-wider bg-black/5 dark:bg-white/10 px-2 py-0.5 rounded-md">
                         {group.invite_code}
@@ -541,7 +541,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* 1. MEMBERS PANEL (Left on desktop, Top on phones) */}
           <div className="lg:col-span-5 w-full">
-            <GlassCard className="p-5 sm:p-6 overflow-hidden">
+            <GlassCard id="tour-groups-studying" className="p-5 sm:p-6 overflow-hidden">
               {/* Header: Members (count) on left, X online now on right */}
               <div className="flex items-center justify-between pb-3 mb-2 border-b border-black/5 dark:border-white/10">
                 <div className="flex items-center gap-2">
@@ -766,7 +766,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
 
           {/* 2. LEADERBOARD (Right on desktop, Below on phones) */}
           <div className="lg:col-span-7 w-full">
-            <GlassCard className="p-5 sm:p-6 overflow-hidden">
+            <GlassCard id="tour-groups-leaderboard" className="p-5 sm:p-6 overflow-hidden">
               {/* Leaderboard Header with Tabs */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 mb-4 border-b border-black/5 dark:border-white/10">
                 <button

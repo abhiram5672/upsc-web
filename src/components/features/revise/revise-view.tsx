@@ -163,6 +163,17 @@ export function ReviseView() {
   const dueTodayList = buckets.dueToday
   const upcomingList = buckets.upcoming
 
+  const firstRevisionId =
+    ptsRevisions.length > 0
+      ? ptsRevisions[0].topicId
+      : overdueList.length > 0
+      ? overdueList[0].id
+      : dueTodayList.length > 0
+      ? dueTodayList[0].id
+      : upcomingList.length > 0
+      ? upcomingList[0].id
+      : null
+
   return (
     <AppLayout>
       <div className="animate-in fade-in duration-300 pb-16">
@@ -175,6 +186,7 @@ export function ReviseView() {
           </div>
           <div>
             <Link
+              id="tour-revise-gaps"
               href="/settings#revision-gaps"
               prefetch={false}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-[13px] font-semibold shadow-sm hover:opacity-95 hover:brightness-95 active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]"
@@ -190,7 +202,7 @@ export function ReviseView() {
         </div>
 
         {/* 1. TOP 4 SUMMARY METRIC CARDS */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[16px] lg:gap-[20px] mb-[24px]">
+        <div id="tour-revise-queues" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[16px] lg:gap-[20px] mb-[24px]">
           {/* Overdue */}
           <Link
             href="#revise-overdue"
@@ -376,6 +388,7 @@ export function ReviseView() {
                           </span>
 
                           <RevisionActionButton
+                            id={firstRevisionId === item.topicId ? 'tour-revise-log' : undefined}
                             nextDue={item.nextDue}
                             revisionLog={getEffectiveLog(item.topicId, item.revisionLog)}
                             isLoading={isLoadingThis}
@@ -440,6 +453,7 @@ export function ReviseView() {
                           </span>
 
                           <RevisionActionButton
+                            id={firstRevisionId === t.id ? 'tour-revise-log' : undefined}
                             nextDue={t.nextDue}
                             revisionLog={getEffectiveLog(t.id, t.revisionLog)}
                             isLoading={isLoadingThis}
@@ -522,6 +536,7 @@ export function ReviseView() {
                           </span>
 
                           <RevisionActionButton
+                            id={firstRevisionId === t.id ? 'tour-revise-log' : undefined}
                             nextDue={t.nextDue}
                             revisionLog={getEffectiveLog(t.id, t.revisionLog)}
                             isLoading={isLoadingThis}
@@ -591,6 +606,7 @@ export function ReviseView() {
 
                       <div className="flex items-center gap-2.5 shrink-0">
                         <RevisionActionButton
+                          id={firstRevisionId === t.id ? 'tour-revise-log' : undefined}
                           nextDue={t.nextDue}
                           revisionLog={getEffectiveLog(t.id, t.revisionLog)}
                           isLoading={activeActionId === t.id}

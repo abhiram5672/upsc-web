@@ -25,6 +25,7 @@ import { showError } from '@/components/shared/error-message'
 import type { TopicItem } from '@/hooks/use-syllabus'
 
 interface TopicCardProps {
+  isFirstTopic?: boolean
   topic: TopicItem
   onToggleTopicDone: (topicId: string, done: boolean) => Promise<void>
   onToggleSubtopicDone: (subtopicId: string, done: boolean) => Promise<void>
@@ -54,6 +55,7 @@ function formatDate(dateStr: string | null): string {
 }
 
 export function TopicCard({
+  isFirstTopic,
   topic,
   onToggleTopicDone,
   onToggleSubtopicDone,
@@ -361,7 +363,10 @@ export function TopicCard({
           </div>
 
           {/* Subtopics Checklist & Add Input */}
-          <div className="space-y-2.5 pt-2 border-t border-black/5 dark:border-white/10">
+          <div
+            id={isFirstTopic ? 'tour-syllabus-subtopics' : undefined}
+            className="space-y-2.5 pt-2 border-t border-black/5 dark:border-white/10"
+          >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold tracking-[0.08em] uppercase text-slate-400">
                 Subtopics Checklist

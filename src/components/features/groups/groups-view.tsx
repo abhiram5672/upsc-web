@@ -144,7 +144,7 @@ export function GroupsView() {
                 </h1>
               </div>
 
-              <div className="flex items-center gap-2 self-start sm:self-auto">
+              <div id="tour-groups-code" className="flex items-center gap-2 self-start sm:self-auto">
                 <button
                   type="button"
                   onClick={() => setIsJoinOpen(true)}
