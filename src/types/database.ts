@@ -183,6 +183,7 @@ export interface TodoRow {
   due_date: string
   topic_id: string | null
   subtopic_id: string | null
+  pts_topic_id?: string | null
   done: boolean
   done_on: string | null
   created_at: string
