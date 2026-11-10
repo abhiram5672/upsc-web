@@ -19,12 +19,14 @@ import type { TodoItem } from '@/lib/rpc/todos'
 import { cn } from '@/lib/utils'
 
 interface TodoCardProps {
+  id?: string
   className?: string
   defaultFilter?: 'today' | 'all' | 'done'
   title?: string
 }
 
 export function TodoCard({
+  id,
   className,
   defaultFilter = 'today',
   title = 'To-Do Topics',
@@ -64,7 +66,7 @@ export function TodoCard({
 
   return (
     <>
-      <GlassCard className={cn('p-6 sm:p-7 flex flex-col', className)}>
+      <GlassCard id={id} className={cn('p-6 sm:p-7 flex flex-col', className)}>
         {/* Card Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-4 border-b border-black/5 dark:border-white/10">
           <div className="flex items-center gap-2.5">
