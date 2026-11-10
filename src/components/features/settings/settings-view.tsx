@@ -30,57 +30,7 @@ import { cn } from '@/lib/utils'
 import { DEFAULT_MANDATORY_RULE_LABELS, type MandatoryRuleLabels } from '@/lib/settings'
 import { SUPPORT_TELEGRAM_URL } from '@/lib/constants/support'
 import { useRouter } from 'next/navigation'
-import { resetTourCompletion, type CorePageKey } from '@/components/tour/use-tour'
-
-const CORE_PAGE_TOURS_INFO: Array<{
-  page: CorePageKey
-  title: string
-  route: string
-  description: string
-}> = [
-  {
-    page: 'today',
-    title: 'Today',
-    route: '/today',
-    description: 'Study time rings, revisions due, and daily to-dos.',
-  },
-  {
-    page: 'revise',
-    title: 'Revise',
-    route: '/revise',
-    description: 'Overdue, Due Today, and Next 7 Days queues with spaced logging.',
-  },
-  {
-    page: 'focus',
-    title: 'Focus',
-    route: '/focus',
-    description: 'Start and stop deep-work timers and review session logs.',
-  },
-  {
-    page: 'syllabus',
-    title: 'Syllabus',
-    route: '/syllabus',
-    description: 'Paper tabs, expandable subject groups, and subtopic ticks.',
-  },
-  {
-    page: 'classes',
-    title: 'Classes',
-    route: '/classes',
-    description: 'Upcoming lectures, attendance status, and timetable imports.',
-  },
-  {
-    page: 'settings',
-    title: 'Settings',
-    route: '/settings',
-    description: 'Time allocation rules, revision gaps, and custom labels.',
-  },
-  {
-    page: 'groups',
-    title: 'Groups',
-    route: '/groups',
-    description: 'Group codes, live studying indicators, and leaderboards.',
-  },
-]
+import { setTourRunState } from '@/components/tour/tours'
 
 export function hasDuplicateClassHours(
   rows: Array<{ fromHours: number | string | '' }>
@@ -1087,55 +1037,40 @@ export function SettingsView() {
           </div>
         </GlassCard>
 
-        {/* 7. Guided Tours */}
+        {/* 7. Guided Tour */}
         <GlassCard className="p-[24px]">
-          <div className="flex items-center gap-3 pb-4 mb-5 border-b border-black/5 dark:border-white/10">
-            <div
-              className="size-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
-              style={{
-                backgroundColor: `${currentAccentColor}1A`,
-                color: currentAccentColor,
-              }}
-            >
-              <Sparkles className="size-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Guided tours
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Replay interactive walkthroughs for any of Revizora&apos;s core pages.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {CORE_PAGE_TOURS_INFO.map((item) => (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
               <div
-                key={item.page}
-                className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 hover:border-black/10 dark:hover:border-white/15 transition-all"
+                className="size-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
+                style={{
+                  backgroundColor: `${currentAccentColor}1A`,
+                  color: currentAccentColor,
+                }}
               >
-                <div className="space-y-0.5 min-w-0 pr-2">
-                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                    {item.title}
-                  </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
-                    {item.description}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetTourCompletion(item.page)
-                    router.push(`${item.route}?tour=1`)
-                  }}
-                  className="h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 border border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 transition-all active:scale-95 cursor-pointer shrink-0 text-slate-700 dark:text-slate-300"
-                >
-                  <Sparkles className="size-3.5" />
-                  <span>Replay</span>
-                </button>
+                <Sparkles className="size-5" />
               </div>
-            ))}
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Welcome walkthrough
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Replay the full interactive guided tour from Today through to Settings.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTourRunState({ status: 'running', step: 0 })
+                router.push('/today')
+              }}
+              className="h-[40px] px-5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 border border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 active:scale-95 transition-all cursor-pointer shrink-0 text-slate-800 dark:text-slate-200"
+            >
+              <Sparkles className="size-4" />
+              <span>Replay tour</span>
+            </button>
           </div>
         </GlassCard>
 

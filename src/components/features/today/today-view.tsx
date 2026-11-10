@@ -270,7 +270,7 @@ export function TodayView() {
                 </div>
 
                 {/* Breakdown Pills: CA, AW, Rev */}
-                <div id="tour-summary" className="md:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   {/* Current Affairs */}
                   <Link
                     href="/focus"
@@ -355,6 +355,7 @@ export function TodayView() {
 
                   {/* Revision */}
                   <Link
+                    id="tour-summary"
                     href="/revise"
                     prefetch={false}
                     aria-label={`${activityLabels.rev} revisions`}

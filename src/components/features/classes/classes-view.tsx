@@ -800,23 +800,25 @@ export function ClassesView() {
             </div>
 
             {filteredClasses.length === 0 ? (
-              <div className="py-12 text-center space-y-2">
-                <div className="size-12 rounded-2xl bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-400 mx-auto">
-                  <GraduationCap className="size-6" />
+              <div id="tour-classes-upcoming" className="py-12 text-center space-y-2">
+                <div id="tour-classes-status" className="contents">
+                  <div className="size-12 rounded-2xl bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-400 mx-auto">
+                    <GraduationCap className="size-6" />
+                  </div>
+                  <p className="text-[15px] font-semibold text-slate-600 dark:text-slate-400">
+                    Nothing here yet
+                  </p>
+                  <p className="text-[14px] text-slate-400 max-w-sm mx-auto">
+                    Add your coaching or lecture schedule above to keep your daily
+                    target dynamically balanced.
+                  </p>
                 </div>
-                <p className="text-[15px] font-semibold text-slate-600 dark:text-slate-400">
-                  Nothing here yet
-                </p>
-                <p className="text-[14px] text-slate-400 max-w-sm mx-auto">
-                  Add your coaching or lecture schedule above to keep your daily
-                  target dynamically balanced.
-                </p>
               </div>
             ) : (
               <div className="space-y-6">
                 {/* Upcoming Classes */}
                 <div id="tour-classes-upcoming">
-                  {upcomingClasses.length > 0 && (
+                  {upcomingClasses.length > 0 ? (
                     <div>
                       <h4 className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-2">
                         <Clock className="size-3.5 text-blue-500" />
@@ -916,11 +918,15 @@ export function ClassesView() {
                       </button>
                     </div>
                   </GlassCardInner>
-)}
-                    />
-                  </div>
                 )}
-                </div>
+              />
+            </div>
+          ) : (
+            <div id="tour-classes-status" className="p-6 text-center text-slate-400 text-sm rounded-2xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02]">
+              No upcoming classes scheduled. Past classes are listed below.
+            </div>
+          )}
+        </div>
 
                 {/* Past Classes */}
                 {pastClasses.length > 0 && (

@@ -18,6 +18,7 @@ import { CustomSelect, type SelectOption } from '@/components/ui/custom-select'
 export const START_OWN_TOPICS_STORAGE_KEY = 'upsc_syllabus_start_own_topics'
 
 interface FirstVisitCardProps {
+  id?: string
   onSuccess: (result: {
     count: number
     gsCount?: number
@@ -28,6 +29,7 @@ interface FirstVisitCardProps {
 }
 
 export function FirstVisitCard({
+  id,
   onSuccess,
   onStartOwnTopics,
 }: FirstVisitCardProps) {
@@ -79,7 +81,7 @@ export function FirstVisitCard({
   )
 
   return (
-    <GlassCard className="p-6 sm:p-8 max-w-2xl mx-auto shadow-xl border-white/60 dark:border-white/10 space-y-6">
+    <GlassCard id={id} className="p-6 sm:p-8 max-w-2xl mx-auto shadow-xl border-white/60 dark:border-white/10 space-y-6">
       {/* Header */}
       <div className="flex items-start gap-4">
         <div

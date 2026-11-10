@@ -296,33 +296,35 @@ export function SyllabusView() {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsUploadModalOpen(true)}
-            className="h-11 px-4 rounded-xl text-[14px] font-semibold inline-flex items-center gap-2 border border-black/10 dark:border-white/10 bg-white/70 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-white/95 dark:hover:bg-white/10 transition-all cursor-pointer shadow-xs shrink-0"
-            title="Upload syllabus from JSON or CSV"
-          >
-            <Upload className="size-4 text-slate-500 dark:text-slate-400 shrink-0" />
-            <span className="hidden sm:inline">Upload syllabus</span>
-            <span className="sm:hidden">Upload</span>
-          </button>
+          <div id="tour-syllabus-actions" className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsUploadModalOpen(true)}
+              className="h-11 px-4 rounded-xl text-[14px] font-semibold inline-flex items-center gap-2 border border-black/10 dark:border-white/10 bg-white/70 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-white/95 dark:hover:bg-white/10 transition-all cursor-pointer shadow-xs shrink-0"
+              title="Upload syllabus from JSON or CSV"
+            >
+              <Upload className="size-4 text-slate-500 dark:text-slate-400 shrink-0" />
+              <span className="hidden sm:inline">Upload syllabus</span>
+              <span className="sm:hidden">Upload</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setTopicToEdit(null)
-              setIsAddModalOpen(true)
-            }}
-            className="inline-flex items-center justify-center gap-2 px-5 h-11 rounded-xl text-[14px] font-semibold shadow-md transition-all hover:opacity-95 active:scale-95 cursor-pointer shrink-0"
-            style={{
-              backgroundColor: currentAccentColor,
-              color: currentAccentForeground,
-            }}
-          >
-            <Plus className="size-4" />
-            <span className="hidden sm:inline">Add topic</span>
-            <span className="sm:hidden">Add</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTopicToEdit(null)
+                setIsAddModalOpen(true)
+              }}
+              className="inline-flex items-center justify-center gap-2 px-5 h-11 rounded-xl text-[14px] font-semibold shadow-md transition-all hover:opacity-95 active:scale-95 cursor-pointer shrink-0"
+              style={{
+                backgroundColor: currentAccentColor,
+                color: currentAccentForeground,
+              }}
+            >
+              <Plus className="size-4" />
+              <span className="hidden sm:inline">Add topic</span>
+              <span className="sm:hidden">Add</span>
+            </button>
+          </div>
         </div>
 
         {/* Loading Placeholder */}
@@ -383,7 +385,7 @@ export function SyllabusView() {
             )}
 
             {/* 1. Filter Chips Row for Papers */}
-            {papers.length > 0 && (
+            {papers.length > 0 ? (
               <div id="tour-syllabus-papers" className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
                 {papers.map((p) => {
                   const isSelected = !isSearching && p === effectivePaper
@@ -424,6 +426,20 @@ export function SyllabusView() {
                     </button>
                   )
                 })}
+              </div>
+            ) : (
+              <div id="tour-syllabus-papers" className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none opacity-60 pointer-events-none">
+                {['GS 1', 'GS 2', 'GS 3', 'GS 4', 'Optional'].map((p) => (
+                  <div
+                    key={p}
+                    className="h-[38px] px-3.5 rounded-xl text-[14px] font-semibold inline-flex items-center gap-2 bg-white/40 dark:bg-white/5 border border-black/5 dark:border-white/10 text-slate-500 shrink-0"
+                  >
+                    <span>{p}</span>
+                    <span className="text-[12px] font-medium px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-slate-400">
+                      0
+                    </span>
+                  </div>
+                ))}
               </div>
             )}
 
@@ -515,11 +531,12 @@ export function SyllabusView() {
             {/* 3. TOPICS LIST GROUPED BY SUBJECT OR FIRST-VISIT / EMPTY STATE */}
             {activeTopics.length === 0 && !dismissedFirstVisit ? (
               <FirstVisitCard
+                id="tour-syllabus-subject"
                 onSuccess={handleLoadSuccess}
                 onStartOwnTopics={() => setDismissedFirstVisit(true)}
               />
             ) : sortedGroupKeys.length === 0 ? (
-              <GlassCard className="p-8 text-center space-y-3">
+              <GlassCard id="tour-syllabus-subject" className="p-8 text-center space-y-3">
                 <div className="size-12 rounded-2xl bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-400 mx-auto">
                   <BookOpen className="size-6" />
                 </div>
