@@ -43,7 +43,6 @@ export interface ProfileRow {
   time_zone: string
   avatar_id?: number | null
   optional_subject?: string | null
-  has_completed_tour?: boolean | null
   created_at: string
 }
 

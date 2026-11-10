@@ -93,9 +93,9 @@ describe('Today Clickable Cards & Settings Navigation Audit', () => {
     const settingsPagePath = path.join(process.cwd(), 'src/app/(app)/settings/page.tsx')
     assert.ok(fs.existsSync(settingsPagePath), 'Settings page route (/settings) must exist')
 
-    // Extract top card content (id="tour-target-dashboard")
+    // Extract top card content (data-testid="today-top-card")
     const topCardMatch = todayContent.match(
-      /<GlassCard[^>]*id="tour-target-dashboard"[^>]*>([\s\S]*?)<\/GlassCard>/
+      /<GlassCard[^>]*data-testid="today-top-card"[^>]*>([\s\S]*?)<\/GlassCard>/
     )
     assert.ok(topCardMatch, 'Top card (Today\'s Allocation) must exist')
 
