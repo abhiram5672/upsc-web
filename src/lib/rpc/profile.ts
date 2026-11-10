@@ -6,6 +6,7 @@ export interface UserProfile {
   avatar_id: number | null
   email?: string | null
   phone?: string | null
+  welcome_seen_at?: string | null
 }
 
 export async function fetchUserProfile(
@@ -14,7 +15,7 @@ export async function fetchUserProfile(
 ) {
   return supabase
     .from('profiles')
-    .select('id, display_name, avatar_id, email, phone')
+    .select('id, display_name, avatar_id, email, phone, welcome_seen_at')
     .eq('id', userId)
     .maybeSingle()
 }

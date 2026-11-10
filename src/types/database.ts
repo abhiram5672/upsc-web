@@ -43,6 +43,7 @@ export interface ProfileRow {
   time_zone: string
   avatar_id?: number | null
   optional_subject?: string | null
+  welcome_seen_at?: string | null
   created_at: string
 }
 
