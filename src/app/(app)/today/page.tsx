@@ -2,6 +2,7 @@
 
 import React, { Suspense } from 'react'
 import { TodayView } from '@/components/features/today/today-view'
+import { TodayTour } from '@/components/tour/today-tour'
 
 export default function TodayPage() {
   return (
@@ -16,6 +17,7 @@ export default function TodayPage() {
       }
     >
       <TodayView />
+      <TodayTour />
     </Suspense>
   )
 }

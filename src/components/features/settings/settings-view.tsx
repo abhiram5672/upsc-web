@@ -29,6 +29,8 @@ import { EnableNotifications } from '@/components/features/notifications/enable-
 import { cn } from '@/lib/utils'
 import { DEFAULT_MANDATORY_RULE_LABELS, type MandatoryRuleLabels } from '@/lib/settings'
 import { SUPPORT_TELEGRAM_URL } from '@/lib/constants/support'
+import { useRouter } from 'next/navigation'
+import { resetTourCompletion } from '@/components/tour/use-tour'
 
 export function hasDuplicateClassHours(
   rows: Array<{ fromHours: number | string | '' }>
@@ -79,6 +81,7 @@ interface RuleInputRow {
 }
 
 export function SettingsView() {
+  const router = useRouter()
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const {
     settings,
@@ -1026,6 +1029,45 @@ export function SettingsView() {
                 <Send className="size-3.5" />
                 <span>Join Group</span>
               </a>
+            </div>
+          </div>
+        </GlassCard>
+
+        {/* 7. Product Welcome Tour */}
+        <GlassCard className="p-[24px]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-3">
+              <div
+                className="size-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
+                style={{
+                  backgroundColor: `${currentAccentColor}1A`,
+                  color: currentAccentColor,
+                }}
+              >
+                <Sparkles className="size-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Welcome tour
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Walk through the daily command centre and dashboard features.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-1 sm:pt-0 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  resetTourCompletion()
+                  router.push('/today?tour=1')
+                }}
+                className="h-9 px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 border border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 transition-all active:scale-95 cursor-pointer w-full sm:w-auto text-slate-700 dark:text-slate-300"
+              >
+                <Sparkles className="size-3.5" />
+                <span>Replay tour</span>
+              </button>
             </div>
           </div>
         </GlassCard>
