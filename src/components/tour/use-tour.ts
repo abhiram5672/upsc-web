@@ -1,269 +1,179 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import {
+  type CorePageKey,
+  type TourStep,
+  TOURS_CONFIG,
+  getTourStorageKey,
+} from './tours'
 
-export const TOUR_STORAGE_KEY = 'revizora_tour_today_v2'
+export { type CorePageKey, type TourStep, TOURS_CONFIG, getTourStorageKey }
 
-export interface TourStep {
-  id: string
-  title: string
-  content: string
-  targetId?: string
-  side?: 'top' | 'bottom' | 'left' | 'right'
-  pointerRadius?: number
-  optional?: boolean
-}
-
-export const TODAY_TOUR_STEPS: TourStep[] = [
-  {
-    id: 'banner',
-    title: 'Welcome to Revizora',
-    content:
-      'This is your daily command centre. The date always follows Indian time (Asia/Kolkata), so your day resets at midnight IST.',
-    targetId: 'tour-banner',
-    side: 'bottom',
-  },
-  {
-    id: 'targets',
-    title: 'Your study targets',
-    content:
-      'The rings compare the hours you have logged for Current Affairs, Answer Writing and Revision with what you planned for today.',
-    targetId: 'tour-targets',
-    side: 'bottom',
-  },
-  {
-    id: 'allocation',
-    title: 'Adjust your plan',
-    content:
-      'Your targets depend on how many class hours you attend. Tap Time allocation to change the study hours for each class tier.',
-    targetId: 'tour-allocation',
-    side: 'bottom',
-  },
-  {
-    id: 'summary',
-    title: 'Jump to your work',
-    content:
-      "Tap a card to go straight to Revise (what's due for review), Classes (your timetable) or Focus (the study timer).",
-    targetId: 'tour-summary',
-    side: 'top',
-  },
-  {
-    id: 'classes',
-    title: "Today's classes",
-    content:
-      "Set each class to Attended, Missed, Watch again or Cancelled. Attended classes count towards today's hours, and the venue shows where to go.",
-    targetId: 'tour-classes',
-    side: 'top',
-  },
-  {
-    id: 'todos',
-    title: "Today's to-dos",
-    content:
-      'Your list combines your own tasks, syllabus revisions due today and exam topics. Tick an item when it\'s done.',
-    targetId: 'tour-todos',
-    side: 'top',
-  },
-  {
-    id: 'todo-button',
-    title: 'Add to your list',
-    content:
-      "Use this button to add several syllabus subtopics or exam topics at once. Items already on today's list are skipped, so you won't get duplicates.",
-    targetId: 'tour-todo-button',
-    side: 'left',
-    pointerRadius: 999,
-  },
-  {
-    id: 'coffee',
-    title: 'Support Revizora',
-    content:
-      'If Revizora helps your preparation, you can support its development here.',
-    targetId: 'tour-coffee',
-    side: 'right',
-    optional: true,
-  },
-  {
-    id: 'all-set',
-    title: "You're all set",
-    content:
-      'Start with your first class or your first to-do. You can replay this tour any time from Settings.',
-    // no targetId -> centred card with no spotlight
-  },
-]
-
-export function isTourCompleted(): boolean {
+export function isTourCompleted(page: CorePageKey): boolean {
   try {
-    if (typeof window === 'undefined') return true
-    return localStorage.getItem(TOUR_STORAGE_KEY) === '1'
+    if (typeof window === 'undefined' && typeof localStorage === 'undefined') return false
+    return localStorage.getItem(getTourStorageKey(page)) === '1'
   } catch {
     return false
   }
 }
 
-export function markTourCompleted(): void {
+export function markTourCompleted(page: CorePageKey): void {
   try {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(TOUR_STORAGE_KEY, '1')
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(getTourStorageKey(page), '1')
     }
   } catch {
-    // Ignore in restricted environments
+    // Ignore restricted environments
   }
 }
 
-export function resetTourCompletion(): void {
+export function resetTourCompletion(page: CorePageKey): void {
   try {
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem(TOUR_STORAGE_KEY)
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(getTourStorageKey(page))
     }
   } catch {
-    // Ignore in restricted environments
+    // Ignore restricted environments
   }
 }
 
-function findValidStepIndex(
+// Backwards compatibility for legacy imports
+export const TOUR_STORAGE_KEY = getTourStorageKey('today')
+
+export function findValidStepIndex(
   fromIndex: number,
   direction: 1 | -1,
   steps: TourStep[]
 ): number {
+  if (typeof document === 'undefined') {
+    return fromIndex >= 0 && fromIndex < steps.length ? fromIndex : -1
+  }
   let idx = fromIndex
   while (idx >= 0 && idx < steps.length) {
     const step = steps[idx]
     if (!step.targetId) {
-      // Step without target (like the final centered step) is always valid
       return idx
     }
     const el = document.getElementById(step.targetId)
     if (el) {
       return idx
     }
-    // If target is missing, skip in given direction
     idx += direction
   }
   return -1
 }
 
-export function useTour(autoStart: boolean = false) {
+export interface UseTourOptions {
+  page: CorePageKey
+  autoStart?: boolean
+}
+
+export function useTour({ page, autoStart = true }: UseTourOptions) {
+  const steps = useMemo(() => TOURS_CONFIG[page] || [], [page])
   const [isOpen, setIsOpen] = useState(false)
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
   const hasStartedRef = useRef(false)
 
-  // Start the tour at step 0 (or first valid step)
-  const startTour = useCallback(() => {
-    const firstValid = findValidStepIndex(0, 1, TODAY_TOUR_STEPS)
-    if (firstValid !== -1) {
-      setCurrentStepIndex(firstValid)
-      setIsOpen(true)
-    }
-  }, [])
+  const startTour = useCallback(
+    (initialStep = 0) => {
+      const validIndex = findValidStepIndex(initialStep, 1, steps)
+      if (validIndex !== -1) {
+        setCurrentStepIndex(validIndex)
+        setIsOpen(true)
+      }
+    },
+    [steps]
+  )
 
-  // Close the tour and persist completion flag
   const closeTour = useCallback(() => {
     setIsOpen(false)
-    markTourCompleted()
-  }, [])
+    markTourCompleted(page)
 
-  // Go to next valid step or close if done
-  const nextStep = useCallback(() => {
-    setCurrentStepIndex((prev) => {
-      const nextIdx = findValidStepIndex(prev + 1, 1, TODAY_TOUR_STEPS)
-      if (nextIdx === -1) {
-        setIsOpen(false)
-        markTourCompleted()
-        return prev
+    // Clean up ?tour=1 query parameter if present
+    if (typeof window !== 'undefined' && window.location.search.includes('tour=1')) {
+      try {
+        const url = new URL(window.location.href)
+        url.searchParams.delete('tour')
+        window.history.replaceState({}, '', url.pathname + (url.search ? url.search : '') + url.hash)
+      } catch {
+        // Ignore URL mutation restrictions
       }
-      return nextIdx
-    })
-  }, [])
+    }
+  }, [page])
 
-  // Go to previous valid step
+  const nextStep = useCallback(() => {
+    const nextIdx = findValidStepIndex(currentStepIndex + 1, 1, steps)
+    if (nextIdx !== -1) {
+      setCurrentStepIndex(nextIdx)
+    } else {
+      closeTour()
+    }
+  }, [currentStepIndex, steps, closeTour])
+
   const prevStep = useCallback(() => {
-    setCurrentStepIndex((prev) => {
-      const prevIdx = findValidStepIndex(prev - 1, -1, TODAY_TOUR_STEPS)
-      if (prevIdx === -1) return prev
-      return prevIdx
-    })
-  }, [])
+    const prevIdx = findValidStepIndex(currentStepIndex - 1, -1, steps)
+    if (prevIdx !== -1) {
+      setCurrentStepIndex(prevIdx)
+    }
+  }, [currentStepIndex, steps])
 
-  // Replay tour (clears localStorage flag and starts from step 1)
-  const replayTour = useCallback(() => {
-    resetTourCompletion()
-    startTour()
-  }, [startTour])
-
-  // Automatic start on mount when autoStart is enabled
+  // Auto-start logic with 5-second RAF polling
   useEffect(() => {
+    if (typeof window === 'undefined') return
     if (!autoStart) return
     if (hasStartedRef.current) return
 
-    // Check if explicit replay query parameter is present (e.g., /today?tour=1)
-    let isExplicitReplay = false
-    try {
-      if (typeof window !== 'undefined') {
-        const urlParams = new URLSearchParams(window.location.search)
-        if (urlParams.get('tour') === '1') {
-          isExplicitReplay = true
-          urlParams.delete('tour')
-          const cleanUrl =
-            window.location.pathname +
-            (urlParams.toString() ? `?${urlParams.toString()}` : '') +
-            window.location.hash
-          window.history.replaceState({}, '', cleanUrl)
-          resetTourCompletion()
-        }
-      }
-    } catch {
-      // Ignore URL parsing errors
-    }
+    const searchParams = new URLSearchParams(window.location.search)
+    const isForcedByQuery = searchParams.get('tour') === '1'
+    const alreadyDone = isTourCompleted(page)
 
-    if (!isExplicitReplay && isTourCompleted()) {
+    if (alreadyDone && !isForcedByQuery) {
       return
     }
 
-    let rafId: number | null = null
-    const startTime = Date.now()
-    const MAX_WAIT_MS = 5000
+    let rafId: number
+    const startTime = performance.now()
 
-    // Poll using requestAnimationFrame until required elements exist
-    const checkRequiredTargets = () => {
+    const poll = (now: number) => {
       if (hasStartedRef.current) return
 
-      // Primary core targets that indicate page data has loaded
-      const hasBanner = Boolean(document.getElementById('tour-banner'))
-      const hasTargets = Boolean(document.getElementById('tour-targets'))
-
-      if (hasBanner && hasTargets) {
+      const firstValid = findValidStepIndex(0, 1, steps)
+      if (firstValid !== -1) {
         hasStartedRef.current = true
-        startTour()
+        startTour(firstValid)
         return
       }
 
-      if (Date.now() - startTime < MAX_WAIT_MS) {
-        rafId = requestAnimationFrame(checkRequiredTargets)
+      // Poll up to 5 seconds
+      if (now - startTime < 5000) {
+        rafId = requestAnimationFrame(poll)
       }
     }
 
-    rafId = requestAnimationFrame(checkRequiredTargets)
+    rafId = requestAnimationFrame(poll)
 
     return () => {
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId)
-      }
+      if (rafId) cancelAnimationFrame(rafId)
     }
-  }, [autoStart, startTour])
+  }, [autoStart, page, steps, startTour])
 
-  const currentStep = TODAY_TOUR_STEPS[currentStepIndex] || null
-  const totalSteps = TODAY_TOUR_STEPS.length
-  const isLastStep = currentStepIndex === TODAY_TOUR_STEPS.length - 1
+  const currentStep = isOpen && steps[currentStepIndex] ? steps[currentStepIndex] : null
+  const isFirstStep = currentStepIndex === 0
+  const isLastStep =
+    findValidStepIndex(currentStepIndex + 1, 1, steps) === -1
 
   return {
     isOpen,
     currentStepIndex,
     currentStep,
-    totalSteps,
+    totalSteps: steps.length,
+    isFirstStep,
     isLastStep,
     startTour,
     closeTour,
     nextStep,
     prevStep,
-    replayTour,
   }
 }
