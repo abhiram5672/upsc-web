@@ -4,26 +4,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseSyllabusFile } from './parse-upload'
 
-const EXPECTED_AI_PROMPT = `Read the attached PDF or image. Create a downloadable file named upsc-syllabus.json that contains only a valid JSON array. Do not paste the JSON as text in the chat. Do not add explanations or code fences.
-
-Each item must be an object with these keys:
+const EXPECTED_AI_PROMPT = `Read the attachment. Return only a downloadable JSON file containing an array with these keys:
 - "paper": one of GS1, GS2, GS3, GS4, or Optional
-- "subject": the section heading (for example "Ancient History")
-- "topic": the numbered or bulleted heading
-- "subtopics": an array of the sub-points under that topic (use [] if there are none)
+- "subject": section heading
+- "topic": heading
+- "subtopics": array of sub-points (use [] if none)
 
-Use only text from the attachment and keep the wording exact. Do not invent, summarize, or merge content.
+Paper rules: GS1 (history, geography, society), GS2 (polity, governance, IR), GS3 (economy, science, environment, security), GS4 (ethics), Optional (optional subjects).
 
-Assign papers this way:
-- GS1: history, geography, Indian society, and social justice
-- GS2: polity, governance, and international relations
-- GS3: economy, science and technology, environment, internal security, and disaster management
-- GS4: ethics, integrity, and aptitude
-- Optional subjects: paper "Optional", with the subject name
-
-When the file is ready, give me the download link.
-
-If you cannot create files, output only the JSON in one code block, with no other text.`
+Keep text exact from the attachment. No explanation or markdown code fences, only the JSON file.`
 
 const EXPECTED_FALLBACK_TEXT = `If the AI gives you a download link, click it and save the file. If it only shows text, copy the code block, paste it into Notepad, and save it as upsc-syllabus.json.`
 
@@ -70,7 +59,7 @@ describe('Syllabus Upload Flow & Browser Actions', () => {
   it('2. verifies the AI prompt text exact match', () => {
     // Read upload-syllabus-modal.tsx to ensure the exact prompt is used
     const modalPath = path.resolve('src/components/features/syllabus/upload-syllabus-modal.tsx')
-    const modalCode = fs.readFileSync(modalPath, 'utf8')
+    const modalCode = fs.readFileSync(modalPath, 'utf8').replace(/\r\n/g, '\n')
     assert(modalCode.includes(EXPECTED_AI_PROMPT), 'Modal must contain exact AI prompt text')
     assert(modalCode.includes(EXPECTED_FALLBACK_TEXT), 'Modal must contain exact fallback text')
   })
