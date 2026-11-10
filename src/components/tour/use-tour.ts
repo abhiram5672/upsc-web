@@ -1,179 +1,217 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { useRouter, usePathname } from 'next/navigation'
 import {
-  type CorePageKey,
-  type TourStep,
-  TOURS_CONFIG,
-  getTourStorageKey,
+  CONTINUOUS_TOUR_STEPS,
+  getTourRunState,
+  setTourRunState,
 } from './tours'
 
-export { type CorePageKey, type TourStep, TOURS_CONFIG, getTourStorageKey }
+export function useContinuousTour() {
+  const router = useRouter()
+  const pathname = usePathname()
 
-export function isTourCompleted(page: CorePageKey): boolean {
-  try {
-    if (typeof window === 'undefined' && typeof localStorage === 'undefined') return false
-    return localStorage.getItem(getTourStorageKey(page)) === '1'
-  } catch {
-    return false
-  }
-}
-
-export function markTourCompleted(page: CorePageKey): void {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(getTourStorageKey(page), '1')
-    }
-  } catch {
-    // Ignore restricted environments
-  }
-}
-
-export function resetTourCompletion(page: CorePageKey): void {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.removeItem(getTourStorageKey(page))
-    }
-  } catch {
-    // Ignore restricted environments
-  }
-}
-
-// Backwards compatibility for legacy imports
-export const TOUR_STORAGE_KEY = getTourStorageKey('today')
-
-export function findValidStepIndex(
-  fromIndex: number,
-  direction: 1 | -1,
-  steps: TourStep[]
-): number {
-  if (typeof document === 'undefined') {
-    return fromIndex >= 0 && fromIndex < steps.length ? fromIndex : -1
-  }
-  let idx = fromIndex
-  while (idx >= 0 && idx < steps.length) {
-    const step = steps[idx]
-    if (!step.targetId) {
-      return idx
-    }
-    const el = document.getElementById(step.targetId)
-    if (el) {
-      return idx
-    }
-    idx += direction
-  }
-  return -1
-}
-
-export interface UseTourOptions {
-  page: CorePageKey
-  autoStart?: boolean
-}
-
-export function useTour({ page, autoStart = true }: UseTourOptions) {
-  const steps = useMemo(() => TOURS_CONFIG[page] || [], [page])
   const [isOpen, setIsOpen] = useState(false)
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
-  const hasStartedRef = useRef(false)
+  const [targetElement, setTargetElement] = useState<HTMLElement | null>(null)
 
-  const startTour = useCallback(
-    (initialStep = 0) => {
-      const validIndex = findValidStepIndex(initialStep, 1, steps)
-      if (validIndex !== -1) {
-        setCurrentStepIndex(validIndex)
-        setIsOpen(true)
-      }
-    },
-    [steps]
-  )
+  const activeStep = CONTINUOUS_TOUR_STEPS[currentStepIndex] || null
+  const totalSteps = CONTINUOUS_TOUR_STEPS.length
+  const isFirstStep = currentStepIndex === 0
+  const isLastStep = currentStepIndex === totalSteps - 1
 
+  // Keep a ref to the current observer and timeout to avoid duplicate observers
+  const observerRef = useRef<MutationObserver | null>(null)
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const isHandlingNavRef = useRef(false)
+
+  // Cleanup helper for observer and timeout
+  const cleanupObserver = useCallback(() => {
+    if (observerRef.current) {
+      observerRef.current.disconnect()
+      observerRef.current = null
+    }
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+    }
+  }, [])
+
+  // Close tour and mark as dismissed (e.g. on Esc)
   const closeTour = useCallback(() => {
+    cleanupObserver()
     setIsOpen(false)
-    markTourCompleted(page)
+    setTargetElement(null)
+    setTourRunState({ status: 'dismissed', step: currentStepIndex })
+  }, [cleanupObserver, currentStepIndex])
 
-    // Clean up ?tour=1 query parameter if present
-    if (typeof window !== 'undefined' && window.location.search.includes('tour=1')) {
-      try {
-        const url = new URL(window.location.href)
-        url.searchParams.delete('tour')
-        window.history.replaceState({}, '', url.pathname + (url.search ? url.search : '') + url.hash)
-      } catch {
-        // Ignore URL mutation restrictions
+  // Move to next step (or finish if on last step)
+  const nextStep = useCallback(() => {
+    cleanupObserver()
+    if (currentStepIndex < totalSteps - 1) {
+      const nextIdx = currentStepIndex + 1
+      const nextStepObj = CONTINUOUS_TOUR_STEPS[nextIdx]
+      setTourRunState({ status: 'running', step: nextIdx })
+      setCurrentStepIndex(nextIdx)
+      setTargetElement(null)
+      setIsOpen(false)
+
+      if (nextStepObj.route !== pathname) {
+        isHandlingNavRef.current = true
+        router.push(nextStepObj.route)
+      }
+    } else {
+      // Tour completed
+      setTourRunState({ status: 'done', step: totalSteps - 1 })
+      setIsOpen(false)
+      setTargetElement(null)
+    }
+  }, [cleanupObserver, currentStepIndex, pathname, router, totalSteps])
+
+  // Move to previous step
+  const prevStep = useCallback(() => {
+    cleanupObserver()
+    if (currentStepIndex > 0) {
+      const prevIdx = currentStepIndex - 1
+      const prevStepObj = CONTINUOUS_TOUR_STEPS[prevIdx]
+      setTourRunState({ status: 'running', step: prevIdx })
+      setCurrentStepIndex(prevIdx)
+      setTargetElement(null)
+      setIsOpen(false)
+
+      if (prevStepObj.route !== pathname) {
+        isHandlingNavRef.current = true
+        router.push(prevStepObj.route)
       }
     }
-  }, [page])
+  }, [cleanupObserver, currentStepIndex, pathname, router])
 
-  const nextStep = useCallback(() => {
-    const nextIdx = findValidStepIndex(currentStepIndex + 1, 1, steps)
-    if (nextIdx !== -1) {
-      setCurrentStepIndex(nextIdx)
-    } else {
-      closeTour()
+  // Replay tour from step 0
+  const replayTour = useCallback(() => {
+    cleanupObserver()
+    setTourRunState({ status: 'running', step: 0 })
+    setCurrentStepIndex(0)
+    setTargetElement(null)
+    setIsOpen(false)
+
+    if (pathname !== '/today') {
+      isHandlingNavRef.current = true
+      router.push('/today')
     }
-  }, [currentStepIndex, steps, closeTour])
+  }, [cleanupObserver, pathname, router])
 
-  const prevStep = useCallback(() => {
-    const prevIdx = findValidStepIndex(currentStepIndex - 1, -1, steps)
-    if (prevIdx !== -1) {
-      setCurrentStepIndex(prevIdx)
-    }
-  }, [currentStepIndex, steps])
-
-  // Auto-start logic with 5-second RAF polling
+  // Step resolution and target detection on route or step change
   useEffect(() => {
     if (typeof window === 'undefined') return
-    if (!autoStart) return
-    if (hasStartedRef.current) return
 
-    const searchParams = new URLSearchParams(window.location.search)
-    const isForcedByQuery = searchParams.get('tour') === '1'
-    const alreadyDone = isTourCompleted(page)
+    // 1. Check current stored state
+    let state = getTourRunState()
 
-    if (alreadyDone && !isForcedByQuery) {
+    // 2. If no state exists yet and user visits /today, auto-start
+    if (!state && pathname === '/today') {
+      state = { status: 'running', step: 0 }
+      setTourRunState(state)
+    }
+
+    // 3. If tour is not in 'running' state, remain dormant (no RAF, no observer)
+    if (!state || state.status !== 'running') {
+      cleanupObserver()
+      requestAnimationFrame(() => {
+        setIsOpen((prev) => (prev ? false : prev))
+        setTargetElement((prev) => (prev ? null : prev))
+      })
       return
     }
 
-    let rafId: number
-    const startTime = performance.now()
-
-    const poll = (now: number) => {
-      if (hasStartedRef.current) return
-
-      const firstValid = findValidStepIndex(0, 1, steps)
-      if (firstValid !== -1) {
-        hasStartedRef.current = true
-        startTour(firstValid)
-        return
-      }
-
-      // Poll up to 5 seconds
-      if (now - startTime < 5000) {
-        rafId = requestAnimationFrame(poll)
-      }
+    // 4. Synchronize local state with storage
+    const targetStepIndex = state.step
+    if (targetStepIndex !== currentStepIndex) {
+      requestAnimationFrame(() => {
+        setCurrentStepIndex(targetStepIndex)
+      })
     }
 
-    rafId = requestAnimationFrame(poll)
+    const stepObj = CONTINUOUS_TOUR_STEPS[targetStepIndex]
+    if (!stepObj) {
+      cleanupObserver()
+      requestAnimationFrame(() => {
+        setIsOpen((prev) => (prev ? false : prev))
+      })
+      return
+    }
+
+    // 5. If step belongs to another route, navigate to it
+    if (stepObj.route !== pathname) {
+      cleanupObserver()
+      requestAnimationFrame(() => {
+        setIsOpen((prev) => (prev ? false : prev))
+        setTargetElement((prev) => (prev ? null : prev))
+      })
+      router.push(stepObj.route)
+      return
+    }
+
+    // 6. We are on the correct route; find the target element
+    cleanupObserver()
+
+    const checkTarget = (): boolean => {
+      const el = document.getElementById(stepObj.targetId)
+      if (el) {
+        setTargetElement(el)
+        setIsOpen(true)
+        return true
+      }
+      return false
+    }
+
+    // Immediate check
+    if (checkTarget()) {
+      return
+    }
+
+    // If not found immediately, use a MutationObserver with a 3-second timeout
+    const observer = new MutationObserver(() => {
+      if (checkTarget()) {
+        cleanupObserver()
+      }
+    })
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+    })
+    observerRef.current = observer
+
+    // 3-second fallback: if target still not found, skip step quietly
+    timeoutRef.current = setTimeout(() => {
+      cleanupObserver()
+      const el = document.getElementById(stepObj.targetId)
+      if (el) {
+        setTargetElement(el)
+        setIsOpen(true)
+      } else {
+        // Skip missing step
+        nextStep()
+      }
+    }, 3000)
 
     return () => {
-      if (rafId) cancelAnimationFrame(rafId)
+      cleanupObserver()
     }
-  }, [autoStart, page, steps, startTour])
-
-  const currentStep = isOpen && steps[currentStepIndex] ? steps[currentStepIndex] : null
-  const isFirstStep = currentStepIndex === 0
-  const isLastStep =
-    findValidStepIndex(currentStepIndex + 1, 1, steps) === -1
+  }, [pathname, currentStepIndex, cleanupObserver, nextStep, router])
 
   return {
     isOpen,
     currentStepIndex,
-    currentStep,
-    totalSteps: steps.length,
+    currentStep: activeStep,
+    totalSteps,
     isFirstStep,
     isLastStep,
-    startTour,
-    closeTour,
+    targetElement,
     nextStep,
     prevStep,
+    closeTour,
+    replayTour,
   }
 }
