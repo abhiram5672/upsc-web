@@ -209,7 +209,7 @@ export function TodayView() {
             {/* ------------------------------------------------------- */}
             {/* CARD 1: TODAY'S ALLOCATION                              */}
             {/* ------------------------------------------------------- */}
-            <GlassCard id="tour-target-dashboard" className="p-[24px] sm:p-8">
+            <GlassCard data-testid="today-top-card" className="p-[24px] sm:p-8">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-6 border-b border-black/5 dark:border-white/10">
                 <div className="flex items-center gap-2.5">
                   <div
