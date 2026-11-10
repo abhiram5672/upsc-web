@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useRef, useEffect, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppTheme } from '@/context/theme-context'
@@ -75,6 +76,13 @@ function formatDisplayDate(dateStr: string): string {
   return formatted
 }
 
+interface DatePickerCoords {
+  top: number
+  left: number
+  width: number
+  openUpwards: boolean
+}
+
 export function DatePicker({
   id,
   value,
@@ -88,9 +96,11 @@ export function DatePicker({
   align = 'auto',
 }: DatePickerProps) {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
+  const [mounted, setMounted] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
   const [openUpwards, setOpenUpwards] = useState(false)
   const [openLeftwards, setOpenLeftwards] = useState(false)
+  const [coords, setCoords] = useState<DatePickerCoords | null>(null)
 
   // Current view month and year
   const initialDate = useMemo(() => parseDateString(value) || new Date(), [value])
@@ -98,6 +108,11 @@ export function DatePicker({
   const [viewMonth, setViewMonth] = useState(initialDate.getMonth())
 
   const containerRef = useRef<HTMLDivElement>(null)
+  const popoverRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   // Sync view when value changes from outside
   useEffect(() => {
@@ -110,40 +125,120 @@ export function DatePicker({
     }
   }, [value])
 
-  // Handle outside click, auto-flip vertical & collision-aware horizontal position
+  const calculateCoords = (): DatePickerCoords | null => {
+    if (!containerRef.current || typeof window === 'undefined') return null
+    const rect = containerRef.current.getBoundingClientRect()
+    const popoverWidth = 280
+
+    let boundaryBottom = window.innerHeight
+    let boundaryTop = 0
+
+    let el = containerRef.current.parentElement
+    while (el && el !== document.body) {
+      const style = window.getComputedStyle(el)
+      const overflowY = style.overflowY
+      if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'hidden') {
+        const bRect = el.getBoundingClientRect()
+        if (bRect.bottom < boundaryBottom && bRect.bottom > rect.bottom + 120) {
+          boundaryBottom = bRect.bottom
+        }
+        if (bRect.top > boundaryTop && bRect.top < rect.top - 120) {
+          boundaryTop = bRect.top
+        }
+      }
+      el = el.parentElement
+    }
+
+    const spaceBelow = boundaryBottom - rect.bottom
+    const spaceAbove = rect.top - boundaryTop
+    const approxHeight = 320
+
+    // Only open upwards if bottom space is restricted AND top space is genuinely sufficient
+    const openUp = spaceBelow < approxHeight && spaceAbove > spaceBelow
+    setOpenUpwards(openUp)
+
+    let openLeft = false
+    if (align === 'right') {
+      openLeft = true
+    } else if (align === 'auto') {
+      const spaceRight = window.innerWidth - rect.left
+      const spaceLeft = rect.right
+      openLeft = spaceRight < popoverWidth && spaceLeft >= popoverWidth
+      setOpenLeftwards(openLeft)
+    }
+
+    const width = Math.min(300, window.innerWidth - 32)
+    let left = openLeft ? rect.right - width : rect.left
+    if (left + width > window.innerWidth - 16) {
+      left = window.innerWidth - width - 16
+    }
+    if (left < 16) {
+      left = 16
+    }
+
+    let top = 0
+    if (openUp) {
+      top = Math.max(16, rect.top - approxHeight - 6)
+    } else {
+      top = Math.min(rect.bottom + 6, window.innerHeight - approxHeight - 16)
+    }
+
+    return { top, left, width, openUpwards: openUp }
+  }
+
+  // Handle outside click, escape, and reposition on scroll/resize
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+    if (!isOpen) return
+
+    function handleClickOutside(event: MouseEvent | TouchEvent) {
+      const target = event.target as Node
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        popoverRef.current &&
+        !popoverRef.current.contains(target)
+      ) {
+        setIsOpen(false)
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
         setIsOpen(false)
       }
     }
 
     function updatePosition() {
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect()
-        const spaceBelow = window.innerHeight - rect.bottom
-        setOpenUpwards(spaceBelow < 340 && rect.top > 340)
-
-        if (align === 'auto') {
-          const spaceRight = window.innerWidth - rect.left
-          const spaceLeft = rect.right
-          const popoverWidth = 300
-          setOpenLeftwards(spaceRight < popoverWidth && spaceLeft >= popoverWidth)
-        }
+      const nextCoords = calculateCoords()
+      if (nextCoords) {
+        setCoords(nextCoords)
       }
     }
 
-    if (isOpen) {
-      updatePosition()
-      document.addEventListener('mousedown', handleClickOutside)
-      window.addEventListener('resize', updatePosition)
-    }
+    updatePosition()
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('touchstart', handleClickOutside, { passive: true })
+    document.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('touchstart', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
     }
   }, [isOpen, align])
+
+  const handleToggle = () => {
+    if (disabled) return
+    if (!isOpen) {
+      const nextCoords = calculateCoords()
+      if (nextCoords) setCoords(nextCoords)
+    }
+    setIsOpen((prev) => !prev)
+  }
 
   // Calendar calculations
   const calendarDays = useMemo(() => {
@@ -258,7 +353,7 @@ export function DatePicker({
         id={id}
         type="button"
         disabled={disabled}
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={handleToggle}
         className={cn(
           'w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-normal text-left transition-all duration-150',
           'border border-slate-200 dark:border-slate-800',
@@ -299,18 +394,25 @@ export function DatePicker({
         )}
       </button>
 
-      {/* Popover Calendar */}
-      {isOpen && (
+      {/* Popover Calendar Portalled to document.body */}
+      {mounted && isOpen && coords && createPortal(
         <div
+          ref={popoverRef}
+          style={{
+            position: 'fixed',
+            top: `${coords.top}px`,
+            left: `${coords.left}px`,
+            width: `${coords.width}px`,
+            zIndex: 9999,
+          }}
           className={cn(
-            'absolute z-50 p-3 rounded-2xl shadow-xl border border-slate-200/80 dark:border-slate-800/80',
-            'w-[300px] max-w-[min(300px,calc(100vw-32px))]',
+            'p-2.5 sm:p-3 rounded-2xl shadow-xl border border-slate-200/80 dark:border-slate-800/80',
+            'w-[280px] sm:w-[300px] max-w-[min(300px,calc(100vw-32px))]',
             'bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl',
             'animate-in fade-in-0 zoom-in-95 duration-150',
-            openUpwards ? 'bottom-full mb-2' : 'top-full mt-2',
-            (align === 'right' || (align === 'auto' && openLeftwards))
+            align === 'right' || (align === 'auto' && openLeftwards)
               ? 'right-0 left-auto'
-              : 'left-0 sm:left-auto sm:right-0 md:left-0'
+              : 'left-0 right-auto'
           )}
         >
           {/* Header Month / Year & Nav */}
@@ -401,7 +503,8 @@ export function DatePicker({
               )
             })}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )
