@@ -23,11 +23,11 @@ describe('To-Do Multi-Item Batch & Exam Topics Feature', () => {
   const todoCardPath = path.join(process.cwd(), 'src/components/features/todos/todo-card.tsx')
   const dbTypesPath = path.join(process.cwd(), 'src/types/database.ts')
 
-  const todosRpcContent = fs.readFileSync(todosRpcPath, 'utf8')
-  const useTodosContent = fs.readFileSync(useTodosPath, 'utf8')
-  const todoPopupContent = fs.readFileSync(todoPopupPath, 'utf8')
-  const todoCardContent = fs.readFileSync(todoCardPath, 'utf8')
-  const dbTypesContent = fs.readFileSync(dbTypesPath, 'utf8')
+  const todosRpcContent = fs.readFileSync(todosRpcPath, 'utf8').replace(/\r\n/g, '\n')
+  const useTodosContent = fs.readFileSync(useTodosPath, 'utf8').replace(/\r\n/g, '\n')
+  const todoPopupContent = fs.readFileSync(todoPopupPath, 'utf8').replace(/\r\n/g, '\n')
+  const todoCardContent = fs.readFileSync(todoCardPath, 'utf8').replace(/\r\n/g, '\n')
+  const dbTypesContent = fs.readFileSync(dbTypesPath, 'utf8').replace(/\r\n/g, '\n')
 
   it('1. Database types & RPC definitions declare pts_topic_id without syllabus links for exam todos', () => {
     assert.ok(dbTypesContent.includes('pts_topic_id?: string | null'), 'TodoRow must declare pts_topic_id')
