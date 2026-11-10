@@ -2,6 +2,7 @@
 
 import React, { Suspense } from 'react'
 import { SettingsView } from '@/components/features/settings/settings-view'
+import { CoreTour } from '@/components/tour/core-tour'
 
 export default function SettingsPage() {
   return (
@@ -16,6 +17,7 @@ export default function SettingsPage() {
       }
     >
       <SettingsView />
+      <CoreTour page="settings" />
     </Suspense>
   )
 }

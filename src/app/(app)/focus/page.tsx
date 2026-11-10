@@ -2,6 +2,7 @@
 
 import React, { Suspense } from 'react'
 import { FocusView } from '@/components/features/focus/focus-view'
+import { CoreTour } from '@/components/tour/core-tour'
 
 export default function FocusPage() {
   return (
@@ -16,6 +17,7 @@ export default function FocusPage() {
       }
     >
       <FocusView />
+      <CoreTour page="focus" />
     </Suspense>
   )
 }
