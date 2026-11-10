@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useMemo, useCallback } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
   listUserTodos,
   setTodoDone,
@@ -15,17 +15,50 @@ import { showError } from '@/components/shared/error-message'
 import { useRevisionsData } from '@/hooks/use-revisions-data'
 import {
   usePtsRevisionsDue,
-  usePtsMutations,
 } from '@/hooks/use-pts-data'
+import {
+  ptsSetTopicDoneRpc,
+  ptsCompleteRevisionRpc,
+  ptsUndoRevisionRpc,
+} from '@/lib/rpc/pts'
 import type { PtsRevisionItem, PtsCard } from '@/lib/pts'
 import type { TopicItem as SyllabusTopicItem } from '@/hooks/use-syllabus'
-import type { RevisionBuckets } from '@/lib/revisions'
+import type { RevisionBuckets, RevisionItem } from '@/lib/revisions'
 import {
   getUtcTodayString,
   toUtcDatePart,
 } from '@/components/features/revise/revision-action-button'
 
+export type RevisionsDataCache = {
+  buckets: RevisionBuckets
+  allCompletedCount: number
+  gapsCount: number
+}
+
 export type TodoItemType = 'manual' | 'syllabus_revision' | 'exam_revision'
+
+export const EXAM_TODO_QUERY_KEYS = [
+  ['todos'],
+  ['pts_cards'],
+  ['pts_dashboard'],
+  ['pts_revisions_due'],
+  ['revisions_data'],
+  ['dashboard'],
+  ['syllabus'],
+  ['classes'],
+] as const
+
+/**
+ * Invalidates every query key associated with To-do exam actions
+ * with refetchType: 'all' so that active and inactive screens update immediately.
+ */
+export async function invalidateExamTodoQueries(queryClient: QueryClient): Promise<void> {
+  await Promise.all(
+    EXAM_TODO_QUERY_KEYS.map((key) =>
+      queryClient.invalidateQueries({ queryKey: key, refetchType: 'all' })
+    )
+  )
+}
 
 export interface UnifiedTodoItem {
   id: string
@@ -45,6 +78,8 @@ export interface UnifiedTodoItem {
   ptsItem?: {
     topicId: string
     testId?: string
+    isStudied?: boolean
+    revisionLog?: string[]
   }
 }
 
@@ -55,7 +90,8 @@ function extractSyllabusRevisionsDueToday(
   isToday: (dateStr: string | null | undefined) => boolean,
   isDueTodayOrEarlier: (dateStr: string | null | undefined) => boolean,
   isLoggedToday: (log: string[] | undefined) => boolean,
-  locallyCompletedIds: Set<string>
+  locallyCompletedIds: Set<string>,
+  locallyUncompletedIds: Set<string>
 ): UnifiedTodoItem[] {
   const items: UnifiedTodoItem[] = []
   const seenIds = new Set<string>()
@@ -77,7 +113,9 @@ function extractSyllabusRevisionsDueToday(
       const isDue = item.isSubtopic
         ? isDueTodayOrEarlier(item.nextDue)
         : isToday(item.nextDue)
-      const isDone = isLoggedToday(revLog) || locallyCompletedIds.has(rawId)
+      const isDone =
+        (isLoggedToday(revLog) || locallyCompletedIds.has(rawId)) &&
+        !locallyUncompletedIds.has(rawId)
 
       if (isDue || isDone) {
         seenIds.add(rawId)
@@ -112,7 +150,9 @@ function extractSyllabusRevisionsDueToday(
 
           const revLog = sub.revision_log || []
           const isDue = isDueTodayOrEarlier(sub.next_due)
-          const isDone = isLoggedToday(revLog) || locallyCompletedIds.has(rawId)
+          const isDone =
+            (isLoggedToday(revLog) || locallyCompletedIds.has(rawId)) &&
+            !locallyUncompletedIds.has(rawId)
 
           if (isDue || isDone) {
             seenIds.add(rawId)
@@ -140,7 +180,9 @@ function extractSyllabusRevisionsDueToday(
 
         const revLog = topic.revision_log || []
         const isDue = isToday(topic.next_due)
-        const isDone = isLoggedToday(revLog) || locallyCompletedIds.has(rawId)
+        const isDone =
+          (isLoggedToday(revLog) || locallyCompletedIds.has(rawId)) &&
+          !locallyUncompletedIds.has(rawId)
 
         if (isDue || isDone) {
           seenIds.add(rawId)
@@ -204,7 +246,8 @@ function extractPtsRevisionsDueToday(
   cachedPtsCards: PtsCard[] | undefined,
   isToday: (dateStr: string | null | undefined) => boolean,
   isLoggedToday: (log: string[] | undefined) => boolean,
-  locallyCompletedIds: Set<string>
+  locallyCompletedIds: Set<string>,
+  locallyUncompletedIds: Set<string>
 ): UnifiedTodoItem[] {
   const items: UnifiedTodoItem[] = []
   const seenIds = new Set<string>()
@@ -216,15 +259,20 @@ function extractPtsRevisionsDueToday(
 
       const revLog = item.revisionLog || []
       const isDue = isToday(item.nextDue) || item.bucket === 'today'
-      const isDone = isLoggedToday(revLog) || locallyCompletedIds.has(item.topicId)
+      const isDone =
+        (isLoggedToday(revLog) || locallyCompletedIds.has(item.topicId)) &&
+        !locallyUncompletedIds.has(item.topicId)
 
       if (isDue || isDone) {
         seenIds.add(item.topicId)
+        const examName = item.testNo && item.testTitle
+          ? `${item.testNo} · ${item.testTitle}`
+          : item.testTitle || item.testNo || 'PTS'
         items.push({
           id: `pts-${item.topicId}`,
           itemType: 'exam_revision',
           title: item.topicLabel,
-          subtitle: `${item.testNo} · ${item.testTitle} · Rev ${item.revisionStage + (isDone ? 0 : 1)}`,
+          subtitle: examName,
           badge: item.testNo || 'PTS',
           dueDate: item.nextDue || getKolkataTodayString(),
           done: isDone,
@@ -232,6 +280,8 @@ function extractPtsRevisionsDueToday(
           ptsItem: {
             topicId: item.topicId,
             testId: item.testId,
+            isStudied: true,
+            revisionLog: revLog,
           },
         })
       }
@@ -248,15 +298,20 @@ function extractPtsRevisionsDueToday(
 
         const revLog = tp.revisionLog || []
         const isDue = isToday(tp.nextDue) || tp.isDueToday
-        const isDone = isLoggedToday(revLog) || locallyCompletedIds.has(tp.id)
+        const isDone =
+          (isLoggedToday(revLog) || locallyCompletedIds.has(tp.id)) &&
+          !locallyUncompletedIds.has(tp.id)
 
         if (isDue || isDone) {
           seenIds.add(tp.id)
+          const examName = card.testNo && card.title
+            ? `${card.testNo} · ${card.title}`
+            : card.title || card.testNo || 'PTS'
           items.push({
             id: `pts-${tp.id}`,
             itemType: 'exam_revision',
             title: tp.label,
-            subtitle: `${card.testNo} · ${card.title}`,
+            subtitle: examName,
             badge: card.testNo || 'PTS',
             dueDate: tp.nextDue || getKolkataTodayString(),
             done: isDone,
@@ -264,37 +319,12 @@ function extractPtsRevisionsDueToday(
             ptsItem: {
               topicId: tp.id,
               testId: card.id,
+              isStudied: true,
+              revisionLog: revLog,
             },
           })
         }
       }
-    }
-  }
-
-  return items
-}
-
-function extractManualTodosDueToday(
-  todos: TodoItem[],
-  isToday: (dateStr: string | null | undefined) => boolean
-): UnifiedTodoItem[] {
-  const items: UnifiedTodoItem[] = []
-
-  for (const t of todos) {
-    if (isToday(t.due_date)) {
-      items.push({
-        id: `manual-${t.id}`,
-        itemType: 'manual',
-        title: t.topic?.topic || 'General Topic',
-        subtitle: t.subtopic?.name
-          ? `${t.topic?.subject || ''} · ${t.subtopic.name}`
-          : t.topic?.subject,
-        badge: t.topic?.paper || 'To-Do',
-        dueDate: t.due_date,
-        done: Boolean(t.done),
-        doneOn: t.done_on,
-        manualTodo: t,
-      })
     }
   }
 
@@ -309,10 +339,10 @@ export function useTodos() {
     undoRevision: undoSyllabusRevision,
   } = useRevisionsData()
   const { data: ptsRevisions = [] } = usePtsRevisionsDue()
-  const { completeRevision: completePtsRevision } = usePtsMutations()
 
   const [activeItemId, setActiveItemId] = useState<string | null>(null)
   const [locallyCompletedIds, setLocallyCompletedIds] = useState<Set<string>>(new Set())
+  const [locallyUncompletedIds, setLocallyUncompletedIds] = useState<Set<string>>(new Set())
 
   const query = useQuery<TodoItem[], Error>({
     queryKey: ['todos'],
@@ -365,7 +395,7 @@ export function useTodos() {
     },
     { previousTodos?: TodoItem[] }
   >({
-    onMutate: async ({ id, done }) => {
+    onMutate: async ({ id, done, topicId, subtopicId }) => {
       await queryClient.cancelQueries({ queryKey: ['todos'] })
       const previousTodos = queryClient.getQueryData<TodoItem[]>(['todos'])
 
@@ -382,6 +412,23 @@ export function useTodos() {
             : item
         )
       )
+
+      if (!done && (topicId || subtopicId)) {
+        const targetId = subtopicId || topicId
+        queryClient.setQueryData<RevisionsDataCache>(['revisions_data'], (old) => {
+          if (!old?.buckets) return old
+          const matches = (r: RevisionItem) =>
+            r.id === targetId || r.topicId === targetId || r.subtopicId === targetId
+          return {
+            ...old,
+            buckets: {
+              dueToday: old.buckets.dueToday.filter((r) => !matches(r)),
+              overdue: old.buckets.overdue.filter((r) => !matches(r)),
+              upcoming: old.buckets.upcoming.filter((r) => !matches(r)),
+            },
+          }
+        })
+      }
 
       return { previousTodos }
     },
@@ -413,12 +460,14 @@ export function useTodos() {
         queryClient.setQueryData(['todos'], context.previousTodos)
       }
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['todos'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      queryClient.invalidateQueries({ queryKey: ['syllabus'] })
-      queryClient.invalidateQueries({ queryKey: ['revisions_data'] })
-      queryClient.invalidateQueries({ queryKey: ['todos-topic-options'] })
+    onSettled: async () => {
+      try {
+        await invalidateExamTodoQueries(queryClient)
+        await queryClient.invalidateQueries({ queryKey: ['syllabus'], refetchType: 'all' })
+        await queryClient.invalidateQueries({ queryKey: ['todos-topic-options'], refetchType: 'all' })
+      } catch (err) {
+        showError(err, 'refresh data')
+      }
     },
   })
 
@@ -448,9 +497,12 @@ export function useTodos() {
         queryClient.setQueryData(['todos'], context.previousTodos)
       }
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['todos'] })
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    onSettled: async () => {
+      try {
+        await invalidateExamTodoQueries(queryClient)
+      } catch (err) {
+        showError(err, 'refresh data')
+      }
     },
   })
 
@@ -466,16 +518,125 @@ export function useTodos() {
       isToday,
       isDueTodayOrEarlier,
       isLoggedToday,
-      locallyCompletedIds
+      locallyCompletedIds,
+      locallyUncompletedIds
     )
     const ptsList = extractPtsRevisionsDueToday(
       ptsRevisions,
       cachedPtsCards,
       isToday,
       isLoggedToday,
-      locallyCompletedIds
+      locallyCompletedIds,
+      locallyUncompletedIds
     )
-    const manualList = extractManualTodosDueToday(query.data || [], isToday)
+
+    // Map of existing pts topics in ptsList for merging
+    const ptsTopicMap = new Map<string, UnifiedTodoItem>()
+    for (const item of ptsList) {
+      if (item.ptsItem?.topicId) {
+        ptsTopicMap.set(item.ptsItem.topicId, item)
+      }
+    }
+
+    const manualList: UnifiedTodoItem[] = []
+    const seenPtsTopicIds = new Set<string>()
+
+    for (const t of (query.data || [])) {
+      if (!isToday(t.due_date)) continue
+
+      if (t.pts_topic_id) {
+        if (seenPtsTopicIds.has(t.pts_topic_id)) {
+          continue
+        }
+        seenPtsTopicIds.add(t.pts_topic_id)
+
+        const existing = ptsTopicMap.get(t.pts_topic_id)
+        if (existing) {
+          existing.manualTodo = t
+          if (t.done && !locallyUncompletedIds.has(t.pts_topic_id)) {
+            existing.done = true
+            existing.doneOn = t.done_on || existing.doneOn
+          } else if (locallyUncompletedIds.has(t.pts_topic_id)) {
+            existing.done = false
+          }
+          if (
+            t.pts_topic?.revision_log &&
+            (!existing.ptsItem?.revisionLog || existing.ptsItem.revisionLog.length === 0)
+          ) {
+            existing.ptsItem = {
+              ...existing.ptsItem!,
+              revisionLog: t.pts_topic.revision_log,
+            }
+          }
+        } else {
+          let label = t.pts_topic?.label
+          let testNo = t.pts_topic?.test?.test_no
+          let testTitle = t.pts_topic?.test?.title
+          let testId = t.pts_topic?.test_id
+          let isStudied = Boolean(t.pts_topic?.done || t.pts_topic?.done_on)
+          let revisionLog: string[] = t.pts_topic?.revision_log || []
+
+          if (Array.isArray(cachedPtsCards)) {
+            for (const card of cachedPtsCards) {
+              const found = (card.topics || []).find((x) => x.id === t.pts_topic_id)
+              if (found) {
+                label = label || found.label
+                testNo = testNo || card.testNo
+                testTitle = testTitle || card.title
+                testId = testId || card.id
+                if (found.done) isStudied = true
+                if (Array.isArray(found.revisionLog)) {
+                  revisionLog = found.revisionLog
+                }
+                break
+              }
+            }
+          }
+
+          const examName = testNo && testTitle
+            ? `${testNo} · ${testTitle}`
+            : testTitle || testNo || 'Exam'
+
+          const isDone =
+            (Boolean(t.done) || locallyCompletedIds.has(t.pts_topic_id)) &&
+            !locallyUncompletedIds.has(t.pts_topic_id)
+
+          const unifiedExamTodo: UnifiedTodoItem = {
+            id: `pts-${t.pts_topic_id}`,
+            itemType: 'exam_revision',
+            title: label || 'Exam Topic',
+            subtitle: examName,
+            badge: testNo || 'PTS',
+            dueDate: t.due_date,
+            done: isDone,
+            doneOn: t.done_on,
+            manualTodo: t,
+            ptsItem: {
+              topicId: t.pts_topic_id,
+              testId,
+              isStudied,
+              revisionLog,
+            },
+          }
+          ptsTopicMap.set(t.pts_topic_id, unifiedExamTodo)
+          ptsList.push(unifiedExamTodo)
+        }
+      } else {
+        manualList.push({
+          id: `manual-${t.id}`,
+          itemType: 'manual',
+          title: t.topic?.topic || 'General Topic',
+          subtitle: t.subtopic?.name
+            ? `${t.topic?.subject || ''} · ${t.subtopic.name}`
+            : t.topic?.subject,
+          badge: t.topic?.paper || 'To-Do',
+          dueDate: t.due_date,
+          done: Boolean(t.done),
+          doneOn: t.done_on,
+          manualTodo: t,
+        })
+      }
+    }
 
     const combined = [...syllabusList, ...ptsList, ...manualList]
 
@@ -494,6 +655,7 @@ export function useTodos() {
     isDueTodayOrEarlier,
     isLoggedToday,
     locallyCompletedIds,
+    locallyUncompletedIds,
     queryClient,
   ])
 
@@ -513,6 +675,18 @@ export function useTodos() {
           const rawId = item.id.replace('syl-', '')
           if (!item.done) {
             setLocallyCompletedIds((prev) => new Set(prev).add(rawId))
+            setLocallyUncompletedIds((prev) => {
+              const next = new Set(prev)
+              next.delete(rawId)
+              return next
+            })
+            if (item.manualTodo) {
+              queryClient.setQueryData<TodoItem[]>(['todos'], (old = []) =>
+                old.map((t) => (t.id === item.manualTodo!.id ? { ...t, done: true, done_on: getKolkataTodayString() } : t))
+              )
+              const supabase = createClient()
+              await setTodoDone(item.manualTodo.id, true, supabase)
+            }
             await completeSyllabusRevision({
               topicId: item.syllabusItem.topicId,
               subtopicId: item.syllabusItem.subtopicId,
@@ -523,17 +697,152 @@ export function useTodos() {
               next.delete(rawId)
               return next
             })
+            setLocallyUncompletedIds((prev) => new Set(prev).add(rawId))
+
+            // Optimistically update ['revisions_data'] so the Revise card disappears immediately
+            queryClient.setQueryData<RevisionsDataCache>(['revisions_data'], (old) => {
+              if (!old?.buckets) return old
+              const matches = (r: RevisionItem) =>
+                r.id === rawId || r.topicId === rawId || r.subtopicId === rawId
+              return {
+                ...old,
+                buckets: {
+                  dueToday: old.buckets.dueToday.filter((r) => !matches(r)),
+                  overdue: old.buckets.overdue.filter((r) => !matches(r)),
+                  upcoming: old.buckets.upcoming.filter((r) => !matches(r)),
+                },
+              }
+            })
+
+            if (item.manualTodo) {
+              queryClient.setQueryData<TodoItem[]>(['todos'], (old = []) =>
+                old.map((t) => (t.id === item.manualTodo!.id ? { ...t, done: false, done_on: null } : t))
+              )
+              const supabase = createClient()
+              await setTodoDone(item.manualTodo.id, false, supabase)
+            }
+
             await undoSyllabusRevision({
               topicId: item.syllabusItem.topicId,
               subtopicId: item.syllabusItem.subtopicId,
             })
           }
         } else if (item.itemType === 'exam_revision' && item.ptsItem) {
+          const topicId = item.ptsItem.topicId
+          const supabase = createClient()
+
+          // Read the topic's actual revision_log from the row
+          let topicRevisionLog =
+            item.ptsItem.revisionLog ||
+            item.manualTodo?.pts_topic?.revision_log ||
+            []
+
+          let isStudied = Boolean(item.ptsItem.isStudied)
+          const cachedCards = queryClient.getQueryData<PtsCard[]>(['pts_cards'])
+          if (Array.isArray(cachedCards)) {
+            for (const card of cachedCards) {
+              const tp = (card.topics || []).find((x) => x.id === topicId)
+              if (tp) {
+                if (tp.done) isStudied = true
+                if (Array.isArray(tp.revisionLog)) {
+                  topicRevisionLog = tp.revisionLog
+                }
+                break
+              }
+            }
+          }
+
           if (!item.done) {
-            setLocallyCompletedIds((prev) =>
-              new Set(prev).add(item.ptsItem!.topicId)
+            setLocallyCompletedIds((prev) => new Set(prev).add(topicId))
+            setLocallyUncompletedIds((prev) => {
+              const next = new Set(prev)
+              next.delete(topicId)
+              return next
+            })
+
+            if (!isStudied) {
+              const { error: e1 } = await ptsSetTopicDoneRpc(supabase, {
+                p_id: topicId,
+                p_done: true,
+              })
+              if (e1) throw e1
+            } else {
+              const { error: e2 } = await ptsCompleteRevisionRpc(supabase, {
+                p_topic_id: topicId,
+              })
+              if (e2) throw e2
+            }
+
+            if (item.manualTodo) {
+              queryClient.setQueryData<TodoItem[]>(['todos'], (old = []) =>
+                old.map((t) => (t.id === item.manualTodo!.id ? { ...t, done: true, done_on: getKolkataTodayString() } : t))
+              )
+            }
+            if (item.manualTodo) {
+              await setTodoDone(item.manualTodo.id, true, supabase)
+            }
+          } else {
+            setLocallyCompletedIds((prev) => {
+              const next = new Set(prev)
+              next.delete(topicId)
+              return next
+            })
+            setLocallyUncompletedIds((prev) => new Set(prev).add(topicId))
+
+            // Optimistically update ['pts_revisions_due'] and ['pts_cards'] so Revise card disappears immediately
+            queryClient.setQueryData<PtsRevisionItem[]>(['pts_revisions_due'], (old = []) =>
+              old.filter((it) => it.topicId !== topicId)
             )
-            await completePtsRevision(item.ptsItem.topicId)
+            queryClient.setQueryData<PtsCard[]>(['pts_cards'], (old = []) =>
+              old.map((card) => ({
+                ...card,
+                topics: card.topics.map((tp) =>
+                  tp.id === topicId ? { ...tp, done: false, nextDue: null, revisionLog: [] } : tp
+                ),
+              }))
+            )
+
+            if (item.manualTodo) {
+              queryClient.setQueryData<TodoItem[]>(['todos'], (old = []) =>
+                old.map((t) => (t.id === item.manualTodo!.id ? { ...t, done: false, done_on: null } : t))
+              )
+            }
+            if (item.manualTodo) {
+              await setTodoDone(item.manualTodo.id, false, supabase)
+            }
+
+            const hasRevisions =
+              Array.isArray(topicRevisionLog) && topicRevisionLog.length > 0
+
+            if (hasRevisions) {
+              const { error: e3 } = await ptsUndoRevisionRpc(supabase, {
+                p_topic_id: topicId,
+              })
+              if (e3) throw e3
+            } else {
+              const { error: e4 } = await ptsSetTopicDoneRpc(supabase, {
+                p_id: topicId,
+                p_done: false,
+              })
+              if (e4) throw e4
+            }
+          }
+
+          try {
+            await invalidateExamTodoQueries(queryClient)
+            // Once saved data arrives from server, clear optimistic overrides for this topic
+            setLocallyCompletedIds((prev) => {
+              const next = new Set(prev)
+              next.delete(topicId)
+              return next
+            })
+            setLocallyUncompletedIds((prev) => {
+              const next = new Set(prev)
+              next.delete(topicId)
+              return next
+            })
+          } catch (refetchErr) {
+            showError(refetchErr, 'refresh exam data')
           }
         }
       } catch (err) {
@@ -548,10 +857,32 @@ export function useTodos() {
             }
             return next
           })
+          setLocallyUncompletedIds((prev) => {
+            const next = new Set(prev)
+            if (item.done) {
+              next.delete(rawId)
+            } else {
+              next.add(rawId)
+            }
+            return next
+          })
         } else if (item.itemType === 'exam_revision' && item.ptsItem) {
           setLocallyCompletedIds((prev) => {
             const next = new Set(prev)
-            next.delete(item.ptsItem!.topicId)
+            if (item.done) {
+              next.add(item.ptsItem!.topicId)
+            } else {
+              next.delete(item.ptsItem!.topicId)
+            }
+            return next
+          })
+          setLocallyUncompletedIds((prev) => {
+            const next = new Set(prev)
+            if (item.done) {
+              next.delete(item.ptsItem!.topicId)
+            } else {
+              next.add(item.ptsItem!.topicId)
+            }
             return next
           })
         }
@@ -561,7 +892,7 @@ export function useTodos() {
         setActiveItemId(null)
       }
     },
-    [toggleDoneMutation, completeSyllabusRevision, undoSyllabusRevision, completePtsRevision]
+    [toggleDoneMutation, completeSyllabusRevision, undoSyllabusRevision, queryClient]
   )
 
   return {

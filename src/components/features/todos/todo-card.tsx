@@ -237,12 +237,9 @@ export function TodoCard({
                     <button
                       type="button"
                       onClick={() => toggleItem(item)}
-                      disabled={isOperating || (item.itemType === 'exam_revision' && item.done)}
+                      disabled={isOperating}
                       aria-label={item.done ? 'Mark as incomplete' : 'Mark as complete'}
-                      className={cn(
-                        'size-11 sm:size-7 -m-2.5 sm:-m-0.5 rounded-full flex items-center justify-center shrink-0 cursor-pointer',
-                        item.done && item.itemType === 'exam_revision' && 'cursor-default'
-                      )}
+                      className="size-11 sm:size-7 -m-2.5 sm:-m-0.5 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
                     >
                       <span
                         className={cn(
@@ -308,7 +305,7 @@ export function TodoCard({
                   </div>
 
                   {/* Right side: Delete button if manual */}
-                  {item.itemType === 'manual' && item.manualTodo && (
+                  {item.manualTodo && (
                     <button
                       type="button"
                       onClick={() => handleDelete(item.manualTodo!.id)}
@@ -338,21 +335,34 @@ export function TodoCard({
               const isOverdue = !t.done && t.due_date < todayStr
               const isDueToday = t.due_date === todayStr
 
-              const topicName = t.topic?.topic || 'General Topic'
-              const subjectName = t.topic?.subject
-              const paperName = t.topic?.paper
-              const subtopicName = t.subtopic?.name
+              const isExam = Boolean(t.pts_topic_id)
+              const topicName = isExam
+                ? t.pts_topic?.label || 'Exam Topic'
+                : t.topic?.topic || 'General Topic'
+              const examName = t.pts_topic?.test?.test_no && t.pts_topic?.test?.title
+                ? `${t.pts_topic.test.test_no} · ${t.pts_topic.test.title}`
+                : t.pts_topic?.test?.title || t.pts_topic?.test?.test_no || 'Exam'
+              const subjectName = isExam ? examName : t.topic?.subject
+              const paperName = isExam ? t.pts_topic?.test?.test_no || 'PTS' : t.topic?.paper
+              const subtopicName = isExam ? undefined : t.subtopic?.name
 
               const unifiedItem: UnifiedTodoItem = {
                 id: `manual-${t.id}`,
-                itemType: 'manual',
+                itemType: isExam ? 'exam_revision' : 'manual',
                 title: topicName,
-                subtitle: subtopicName ? `${subjectName || ''} · ${subtopicName}` : subjectName,
-                badge: paperName || 'To-Do',
+                subtitle: isExam ? examName : (subtopicName ? `${subjectName || ''} · ${subtopicName}` : subjectName),
+                badge: paperName || (isExam ? 'PTS' : 'To-Do'),
                 dueDate: t.due_date,
                 done: Boolean(t.done),
                 doneOn: t.done_on,
                 manualTodo: t,
+                ptsItem: isExam
+                  ? {
+                      topicId: t.pts_topic_id!,
+                      testId: t.pts_topic?.test_id,
+                      isStudied: Boolean(t.pts_topic?.done || t.pts_topic?.done_on),
+                    }
+                  : undefined,
               }
 
               return (

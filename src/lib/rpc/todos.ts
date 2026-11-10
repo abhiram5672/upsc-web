@@ -18,23 +18,104 @@ export interface JoinedSubtopic {
   next_due?: string | null
 }
 
+export interface JoinedPtsTopic {
+  id: string
+  test_id: string
+  label: string
+  done?: boolean
+  done_on?: string | null
+  revision_log?: string[]
+  next_due?: string | null
+  test?: {
+    id: string
+    test_no: string
+    title: string
+  } | null
+}
+
 export interface TodoItem {
   id: string
   user_id: string
   due_date: string
   topic_id: string | null
   subtopic_id: string | null
+  pts_topic_id?: string | null
   done: boolean
   done_on: string | null
   created_at: string
   topic: JoinedTopic | null
   subtopic: JoinedSubtopic | null
+  pts_topic?: JoinedPtsTopic | null
 }
 
 export interface CreateTodoParams {
   dueDate: string
   topicId?: string | null
   subtopicId?: string | null
+  ptsTopicId?: string | null
+}
+
+const TODO_SELECT = `
+  id,
+  user_id,
+  due_date,
+  topic_id,
+  subtopic_id,
+  pts_topic_id,
+  done,
+  done_on,
+  created_at,
+  topic:topics (
+    id,
+    paper,
+    subject,
+    topic
+  ),
+  subtopic:subtopics (
+    id,
+    name,
+    done,
+    done_on,
+    revision_log,
+    next_due
+  ),
+  pts_topic:pts_topics (
+    id,
+    test_id,
+    label,
+    done,
+    done_on,
+    revision_log,
+    next_due,
+    test:pts_tests (
+      id,
+      test_no,
+      title
+    )
+  )
+`
+
+function mapTodoRow(row: Record<string, unknown>): TodoItem {
+  return {
+    id: String(row.id),
+    user_id: String(row.user_id),
+    due_date: String(row.due_date),
+    topic_id: (row.topic_id as string | null) ?? null,
+    subtopic_id: (row.subtopic_id as string | null) ?? null,
+    pts_topic_id: (row.pts_topic_id as string | null) ?? null,
+    done: Boolean(row.done),
+    done_on: (row.done_on as string | null) ?? null,
+    created_at: String(row.created_at),
+    topic: Array.isArray(row.topic)
+      ? (row.topic[0] as JoinedTopic | undefined) ?? null
+      : (row.topic as JoinedTopic | null) ?? null,
+    subtopic: Array.isArray(row.subtopic)
+      ? (row.subtopic[0] as JoinedSubtopic | undefined) ?? null
+      : (row.subtopic as JoinedSubtopic | null) ?? null,
+    pts_topic: Array.isArray(row.pts_topic)
+      ? (row.pts_topic[0] as JoinedPtsTopic | undefined) ?? null
+      : (row.pts_topic as JoinedPtsTopic | null) ?? null,
+  }
 }
 
 /**
@@ -56,32 +137,7 @@ export async function listTodosForDate(
 
   const { data, error } = await supabase
     .from('todos')
-    .select(
-      `
-      id,
-      user_id,
-      due_date,
-      topic_id,
-      subtopic_id,
-      done,
-      done_on,
-      created_at,
-      topic:topics (
-        id,
-        paper,
-        subject,
-        topic
-      ),
-      subtopic:subtopics (
-        id,
-        name,
-        done,
-        done_on,
-        revision_log,
-        next_due
-      )
-    `
-    )
+    .select(TODO_SELECT)
     .eq('user_id', user.id)
     .eq('due_date', date)
     .order('created_at', { ascending: true })
@@ -91,27 +147,11 @@ export async function listTodosForDate(
   }
 
   const rows = (data as unknown as Array<Record<string, unknown>>) || []
-
-  return rows.map((row) => ({
-    id: String(row.id),
-    user_id: String(row.user_id),
-    due_date: String(row.due_date),
-    topic_id: (row.topic_id as string | null) ?? null,
-    subtopic_id: (row.subtopic_id as string | null) ?? null,
-    done: Boolean(row.done),
-    done_on: (row.done_on as string | null) ?? null,
-    created_at: String(row.created_at),
-    topic: Array.isArray(row.topic)
-      ? (row.topic[0] as JoinedTopic | undefined) ?? null
-      : (row.topic as JoinedTopic | null) ?? null,
-    subtopic: Array.isArray(row.subtopic)
-      ? (row.subtopic[0] as JoinedSubtopic | undefined) ?? null
-      : (row.subtopic as JoinedSubtopic | null) ?? null,
-  }))
+  return rows.map(mapTodoRow)
 }
 
 /**
- * Fetch all todos for the current user, joined with topic and subtopic.
+ * Fetch all todos for the current user, joined with topic, subtopic and exam topic.
  */
 export async function listUserTodos(
   client?: SupabaseClient
@@ -127,32 +167,7 @@ export async function listUserTodos(
 
   const { data, error } = await supabase
     .from('todos')
-    .select(
-      `
-      id,
-      user_id,
-      due_date,
-      topic_id,
-      subtopic_id,
-      done,
-      done_on,
-      created_at,
-      topic:topics (
-        id,
-        paper,
-        subject,
-        topic
-      ),
-      subtopic:subtopics (
-        id,
-        name,
-        done,
-        done_on,
-        revision_log,
-        next_due
-      )
-    `
-    )
+    .select(TODO_SELECT)
     .eq('user_id', user.id)
     .order('due_date', { ascending: false })
     .order('created_at', { ascending: false })
@@ -162,37 +177,22 @@ export async function listUserTodos(
   }
 
   const rows = (data as unknown as Array<Record<string, unknown>>) || []
-
-  return rows.map((row) => ({
-    id: String(row.id),
-    user_id: String(row.user_id),
-    due_date: String(row.due_date),
-    topic_id: (row.topic_id as string | null) ?? null,
-    subtopic_id: (row.subtopic_id as string | null) ?? null,
-    done: Boolean(row.done),
-    done_on: (row.done_on as string | null) ?? null,
-    created_at: String(row.created_at),
-    topic: Array.isArray(row.topic)
-      ? (row.topic[0] as JoinedTopic | undefined) ?? null
-      : (row.topic as JoinedTopic | null) ?? null,
-    subtopic: Array.isArray(row.subtopic)
-      ? (row.subtopic[0] as JoinedSubtopic | undefined) ?? null
-      : (row.subtopic as JoinedSubtopic | null) ?? null,
-  }))
+  return rows.map(mapTodoRow)
 }
 
 /**
- * Insert one row into todos. A to-do must have a topic or a subtopic.
+ * Insert one row into todos. A to-do must have a topic, subtopic, or exam topic.
  */
 export async function createTodo(
-  { dueDate, topicId, subtopicId }: CreateTodoParams,
+  { dueDate, topicId, subtopicId, ptsTopicId }: CreateTodoParams,
   client?: SupabaseClient
 ): Promise<TodoItem> {
-  const trimmedTopicId = topicId?.trim() || null
-  const trimmedSubtopicId = subtopicId?.trim() || null
+  const trimmedPtsTopicId = ptsTopicId?.trim() || null
+  const trimmedTopicId = trimmedPtsTopicId ? null : (topicId?.trim() || null)
+  const trimmedSubtopicId = trimmedPtsTopicId ? null : (subtopicId?.trim() || null)
 
-  if (!trimmedTopicId && !trimmedSubtopicId) {
-    throw new Error('A to-do must have a topic or a subtopic.')
+  if (!trimmedTopicId && !trimmedSubtopicId && !trimmedPtsTopicId) {
+    throw new Error('A to-do must have a topic, subtopic, or exam topic.')
   }
 
   const supabase = client ?? createClient()
@@ -211,58 +211,18 @@ export async function createTodo(
       due_date: dueDate,
       topic_id: trimmedTopicId,
       subtopic_id: trimmedSubtopicId,
+      pts_topic_id: trimmedPtsTopicId,
       done: false,
       done_on: null,
     })
-    .select(
-      `
-      id,
-      user_id,
-      due_date,
-      topic_id,
-      subtopic_id,
-      done,
-      done_on,
-      created_at,
-      topic:topics (
-        id,
-        paper,
-        subject,
-        topic
-      ),
-      subtopic:subtopics (
-        id,
-        name,
-        done,
-        done_on,
-        revision_log,
-        next_due
-      )
-    `
-    )
+    .select(TODO_SELECT)
     .single()
 
   if (error) {
     throw error
   }
 
-  const row = data as unknown as Record<string, unknown>
-  return {
-    id: String(row.id),
-    user_id: String(row.user_id),
-    due_date: String(row.due_date),
-    topic_id: (row.topic_id as string | null) ?? null,
-    subtopic_id: (row.subtopic_id as string | null) ?? null,
-    done: Boolean(row.done),
-    done_on: (row.done_on as string | null) ?? null,
-    created_at: String(row.created_at),
-    topic: Array.isArray(row.topic)
-      ? (row.topic[0] as JoinedTopic | undefined) ?? null
-      : (row.topic as JoinedTopic | null) ?? null,
-    subtopic: Array.isArray(row.subtopic)
-      ? (row.subtopic[0] as JoinedSubtopic | undefined) ?? null
-      : (row.subtopic as JoinedSubtopic | null) ?? null,
-  }
+  return mapTodoRow(data as unknown as Record<string, unknown>)
 }
 
 /**

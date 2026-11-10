@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useRef, useEffect, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronDown, Check, Search, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppTheme } from '@/context/theme-context'
@@ -31,6 +32,16 @@ export interface CustomSelectProps {
   direction?: 'auto' | 'down' | 'up'
 }
 
+interface PopoverCoords {
+  top?: number
+  bottom?: number
+  left: number
+  minWidth: number
+  maxWidth: number
+  maxHeight: number
+  openUpwards: boolean
+}
+
 export function CustomSelect({
   id,
   value,
@@ -50,11 +61,17 @@ export function CustomSelect({
   direction = 'auto',
 }: CustomSelectProps) {
   const { currentAccentColor } = useAppTheme()
+  const [mounted, setMounted] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
-  const [openUpwards, setOpenUpwards] = useState(false)
+  const [coords, setCoords] = useState<PopoverCoords | null>(null)
   const [search, setSearch] = useState('')
   const containerRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   // Find currently selected option
   const selectedOption = useMemo(
@@ -77,28 +94,100 @@ export function CustomSelect({
     )
   }, [options, search, isSearchable])
 
-  // Check positioning (open upwards if tight space below in auto mode)
-  useEffect(() => {
-    if (direction !== 'auto' || !isOpen || !containerRef.current) return
-
+  const calculateCoords = (): PopoverCoords | null => {
+    if (!containerRef.current || typeof window === 'undefined') return null
     const rect = containerRef.current.getBoundingClientRect()
-    const spaceBelow = window.innerHeight - rect.bottom
-    const approxMenuHeight = 260
-    if (spaceBelow < approxMenuHeight && rect.top > approxMenuHeight) {
-      setOpenUpwards(true)
-    } else {
-      setOpenUpwards(false)
-    }
-  }, [isOpen, direction])
 
-  // Close on outside click
+    let boundaryBottom = window.innerHeight
+    let boundaryTop = 0
+
+    let el = containerRef.current.parentElement
+    while (el && el !== document.body) {
+      const style = window.getComputedStyle(el)
+      const overflowY = style.overflowY
+      if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'hidden') {
+        const bRect = el.getBoundingClientRect()
+        if (bRect.bottom < boundaryBottom && bRect.bottom > rect.bottom + 100) {
+          boundaryBottom = bRect.bottom
+        }
+        if (bRect.top > boundaryTop && bRect.top < rect.top - 100) {
+          boundaryTop = bRect.top
+        }
+      }
+      el = el.parentElement
+    }
+
+    const spaceBelow = boundaryBottom - rect.bottom - 8
+    const spaceAbove = rect.top - boundaryTop - 8
+    const approxMenuHeight = 220
+
+    let openUp = false
+    if (direction === 'up') {
+      openUp = true
+    } else if (direction === 'down') {
+      openUp = false
+    } else {
+      // Only open upwards if space below is tight AND space above has more room
+      openUp = spaceBelow < approxMenuHeight && spaceAbove > spaceBelow
+    }
+
+    const availableHeight = openUp ? spaceAbove : spaceBelow
+    const maxHeight = Math.max(120, Math.min(320, availableHeight))
+
+    const maxW = Math.min(window.innerWidth - 16, 440)
+    const minW = Math.min(rect.width, maxW)
+    const menuWidth = menuRef.current ? menuRef.current.offsetWidth : minW
+
+    let left = align === 'right' ? rect.right - menuWidth : rect.left
+    if (left + menuWidth > window.innerWidth - 8) {
+      left = window.innerWidth - menuWidth - 8
+    }
+    if (left < 8) {
+      left = 8
+    }
+
+    return {
+      top: openUp ? undefined : rect.bottom + 6,
+      bottom: openUp ? window.innerHeight - rect.top + 6 : undefined,
+      left,
+      minWidth: minW,
+      maxWidth: maxW,
+      maxHeight,
+      openUpwards: openUp,
+    }
+  }
+
+  // Check positioning (reposition on scroll and resize)
+  useEffect(() => {
+    if (!isOpen || !containerRef.current) return
+
+    const updatePosition = () => {
+      const nextCoords = calculateCoords()
+      if (nextCoords) {
+        setCoords(nextCoords)
+      }
+    }
+
+    updatePosition()
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
+    return () => {
+      window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
+    }
+  }, [isOpen, direction, align, filteredOptions.length])
+
+  // Close on outside click or Escape
   useEffect(() => {
     if (!isOpen) return
 
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node
       if (
         containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
+        !containerRef.current.contains(target) &&
+        menuRef.current &&
+        !menuRef.current.contains(target)
       ) {
         setIsOpen(false)
         setSearch('')
@@ -113,21 +202,39 @@ export function CustomSelect({
     }
 
     document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('touchstart', handleClickOutside, { passive: true })
     document.addEventListener('keydown', handleKeyDown)
     return () => {
       document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('touchstart', handleClickOutside)
       document.removeEventListener('keydown', handleKeyDown)
     }
   }, [isOpen])
 
-  // Focus search input when dropdown opens
+  // Focus search input when dropdown opens (only on fine pointer / desktop to avoid popping mobile virtual keyboard)
   useEffect(() => {
     if (isOpen && isSearchable) {
-      setTimeout(() => {
-        searchInputRef.current?.focus()
-      }, 50)
+      const isCoarsePointer =
+        typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(pointer: coarse)').matches
+
+      if (!isCoarsePointer) {
+        setTimeout(() => {
+          searchInputRef.current?.focus()
+        }, 50)
+      }
     }
   }, [isOpen, isSearchable])
+
+  const handleToggle = () => {
+    if (disabled) return
+    if (!isOpen) {
+      const nextCoords = calculateCoords()
+      if (nextCoords) setCoords(nextCoords)
+    }
+    setIsOpen((prev) => !prev)
+  }
 
   const handleSelect = (val: string) => {
     onChange(val)
@@ -142,7 +249,7 @@ export function CustomSelect({
         id={id}
         type="button"
         disabled={disabled}
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={handleToggle}
         title={selectedOption ? selectedOption.label : undefined}
         className={cn(
           'w-full text-left font-medium transition-all duration-150',
@@ -204,14 +311,22 @@ export function CustomSelect({
         />
       </button>
 
-      {/* Dropdown Menu Container */}
-      {isOpen && (
+      {/* Dropdown Menu Container Portalled to document.body */}
+      {mounted && isOpen && coords && createPortal(
         <div
+          ref={menuRef}
+          style={{
+            position: 'fixed',
+            top: coords.top !== undefined ? `${coords.top}px` : undefined,
+            bottom: coords.bottom !== undefined ? `${coords.bottom}px` : undefined,
+            left: `${coords.left}px`,
+            minWidth: `${coords.minWidth}px`,
+            maxWidth: `${coords.maxWidth}px`,
+            maxHeight: `${coords.maxHeight}px`,
+            zIndex: 9999,
+          }}
           className={cn(
-            'absolute z-50',
-            align === 'right' ? 'right-0' : 'left-0',
-            (direction === 'down' ? false : direction === 'up' ? true : openUpwards) ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
-            'min-w-full w-max max-w-[min(calc(100vw-2rem),440px)] rounded-2xl overflow-hidden',
+            'flex flex-col rounded-2xl overflow-hidden',
             'bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-700/90',
             'shadow-[0_16px_40px_rgba(0,0,0,0.16)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.7)]',
             'animate-in fade-in zoom-in-95 duration-150',
@@ -220,7 +335,7 @@ export function CustomSelect({
         >
           {/* Search bar inside dropdown if list is long */}
           {isSearchable && (
-            <div className="p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+            <div className="shrink-0 p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
               <div className="relative">
                 <Search className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 <input
@@ -238,7 +353,7 @@ export function CustomSelect({
                   <button
                     type="button"
                     onClick={() => setSearch('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                   >
                     <X className="size-3" />
                   </button>
@@ -248,7 +363,7 @@ export function CustomSelect({
           )}
 
           {/* Options List */}
-          <div className="max-h-60 overflow-y-auto p-1.5 space-y-1 scrollbar-thin">
+          <div className="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-1 scrollbar-thin">
             {filteredOptions.length === 0 ? (
               <div className="py-6 px-4 text-center text-xs text-slate-400 select-none">
                 {emptyMessage}
@@ -313,7 +428,8 @@ export function CustomSelect({
               })
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )

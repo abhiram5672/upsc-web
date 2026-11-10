@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useRef, useEffect, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { Clock, ChevronDown, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppTheme } from '@/context/theme-context'
@@ -48,6 +49,13 @@ const PRESET_TIMES = [
 const HOURS_LIST = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 const MINUTES_LIST = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]
 
+interface TimePickerCoords {
+  top: number
+  left: number
+  width: number
+  openUpwards: boolean
+}
+
 export function TimePicker({
   id,
   value,
@@ -58,11 +66,18 @@ export function TimePicker({
   align = 'auto',
 }: TimePickerProps) {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
+  const [mounted, setMounted] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
   const [openUpwards, setOpenUpwards] = useState(false)
   const [openLeftwards, setOpenLeftwards] = useState(false)
+  const [coords, setCoords] = useState<TimePickerCoords | null>(null)
 
   const containerRef = useRef<HTMLDivElement>(null)
+  const popoverRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   // Current selected 12h pieces
   const { selectedHour, selectedMinute, selectedPeriod } = useMemo(() => {
@@ -77,40 +92,120 @@ export function TimePicker({
     return { selectedHour: h12, selectedMinute: m, selectedPeriod: period }
   }, [value])
 
-  // Handle outside click, auto-flip vertical & collision-aware horizontal position
+  const calculateCoords = (): TimePickerCoords | null => {
+    if (!containerRef.current || typeof window === 'undefined') return null
+    const rect = containerRef.current.getBoundingClientRect()
+    const popoverWidth = 290
+    const approxHeight = 320
+
+    let boundaryBottom = window.innerHeight
+    let boundaryTop = 0
+
+    let el = containerRef.current.parentElement
+    while (el && el !== document.body) {
+      const style = window.getComputedStyle(el)
+      const overflowY = style.overflowY
+      if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'hidden') {
+        const bRect = el.getBoundingClientRect()
+        if (bRect.bottom < boundaryBottom && bRect.bottom > rect.bottom + 120) {
+          boundaryBottom = bRect.bottom
+        }
+        if (bRect.top > boundaryTop && bRect.top < rect.top - 120) {
+          boundaryTop = bRect.top
+        }
+      }
+      el = el.parentElement
+    }
+
+    const spaceBelow = boundaryBottom - rect.bottom
+    const spaceAbove = rect.top - boundaryTop
+
+    // Only open upwards if bottom space is restricted AND top space is genuinely sufficient
+    const openUp = spaceBelow < approxHeight && spaceAbove > spaceBelow
+    setOpenUpwards(openUp)
+
+    let openLeft = false
+    if (align === 'right') {
+      openLeft = true
+    } else if (align === 'auto') {
+      const spaceRight = window.innerWidth - rect.left
+      const spaceLeft = rect.right
+      openLeft = spaceRight < popoverWidth && spaceLeft >= popoverWidth
+      setOpenLeftwards(openLeft)
+    }
+
+    const width = Math.min(290, window.innerWidth - 32)
+    let left = openLeft ? rect.right - width : rect.left
+    if (left + width > window.innerWidth - 16) {
+      left = window.innerWidth - width - 16
+    }
+    if (left < 16) {
+      left = 16
+    }
+
+    let top = 0
+    if (openUp) {
+      top = Math.max(16, rect.top - approxHeight - 6)
+    } else {
+      top = Math.min(rect.bottom + 6, window.innerHeight - approxHeight - 16)
+    }
+
+    return { top, left, width, openUpwards: openUp }
+  }
+
+  // Handle outside click, escape, and reposition on scroll/resize
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+    if (!isOpen) return
+
+    function handleClickOutside(event: MouseEvent | TouchEvent) {
+      const target = event.target as Node
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        popoverRef.current &&
+        !popoverRef.current.contains(target)
+      ) {
+        setIsOpen(false)
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
         setIsOpen(false)
       }
     }
 
     function updatePosition() {
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect()
-        const spaceBelow = window.innerHeight - rect.bottom
-        setOpenUpwards(spaceBelow < 320 && rect.top > 320)
-
-        if (align === 'auto') {
-          const spaceRight = window.innerWidth - rect.left
-          const spaceLeft = rect.right
-          const popoverWidth = 290
-          setOpenLeftwards(spaceRight < popoverWidth && spaceLeft >= popoverWidth)
-        }
+      const nextCoords = calculateCoords()
+      if (nextCoords) {
+        setCoords(nextCoords)
       }
     }
 
-    if (isOpen) {
-      updatePosition()
-      document.addEventListener('mousedown', handleClickOutside)
-      window.addEventListener('resize', updatePosition)
-    }
+    updatePosition()
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('touchstart', handleClickOutside, { passive: true })
+    document.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('touchstart', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
     }
   }, [isOpen, align])
+
+  const handleToggle = () => {
+    if (disabled) return
+    if (!isOpen) {
+      const nextCoords = calculateCoords()
+      if (nextCoords) setCoords(nextCoords)
+    }
+    setIsOpen((prev) => !prev)
+  }
 
   const handleHourSelect = (h: number) => {
     const time24 = convertTo24Hour(h, selectedMinute, selectedPeriod)
@@ -142,7 +237,7 @@ export function TimePicker({
         id={id}
         type="button"
         disabled={disabled}
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={handleToggle}
         className={cn(
           'w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-normal text-left transition-all duration-150',
           'border border-slate-200 dark:border-slate-800',
@@ -172,18 +267,25 @@ export function TimePicker({
         <ChevronDown className="size-4 text-slate-400 shrink-0" />
       </button>
 
-      {/* Popover Panel */}
-      {isOpen && (
+      {/* Popover Panel Portalled to document.body */}
+      {mounted && isOpen && coords && createPortal(
         <div
+          ref={popoverRef}
+          style={{
+            position: 'fixed',
+            top: `${coords.top}px`,
+            left: `${coords.left}px`,
+            width: `${coords.width}px`,
+            zIndex: 9999,
+          }}
           className={cn(
-            'absolute z-50 p-3 rounded-2xl shadow-xl border border-slate-200/80 dark:border-slate-800/80',
+            'p-3 rounded-2xl shadow-xl border border-slate-200/80 dark:border-slate-800/80',
             'w-[290px] max-w-[min(290px,calc(100vw-32px))]',
             'bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl',
             'animate-in fade-in-0 zoom-in-95 duration-150',
-            openUpwards ? 'bottom-full mb-2' : 'top-full mt-2',
-            (align === 'right' || (align === 'auto' && openLeftwards))
+            align === 'right' || (align === 'auto' && openLeftwards)
               ? 'right-0 left-auto'
-              : 'left-0 sm:left-auto sm:right-0 md:left-0'
+              : 'left-0 right-auto'
           )}
         >
           {/* Header & Now Button */}
@@ -194,7 +296,7 @@ export function TimePicker({
             <button
               type="button"
               onClick={handleSetNow}
-              className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+              className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
             >
               Current Time
             </button>
@@ -211,7 +313,7 @@ export function TimePicker({
                   setIsOpen(false)
                 }}
                 className={cn(
-                  'text-[10px] font-semibold px-2 py-1 rounded-lg border transition-colors',
+                  'text-[10px] font-semibold px-2 py-1 rounded-lg border transition-colors cursor-pointer',
                   value === preset.value
                     ? 'border-transparent'
                     : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -238,7 +340,7 @@ export function TimePicker({
                 type="button"
                 onClick={() => handlePeriodToggle(period)}
                 className={cn(
-                  'flex-1 py-1 rounded-lg text-xs font-bold transition-all text-center'
+                  'flex-1 py-1 rounded-lg text-xs font-bold transition-all text-center cursor-pointer'
                 )}
                 style={
                   selectedPeriod === period
@@ -270,7 +372,7 @@ export function TimePicker({
                       type="button"
                       onClick={() => handleHourSelect(h)}
                       className={cn(
-                        'size-7 rounded-lg text-xs font-semibold flex items-center justify-center transition-all'
+                        'size-7 rounded-lg text-xs font-semibold flex items-center justify-center transition-all cursor-pointer'
                       )}
                       style={
                         isSelected
@@ -303,7 +405,7 @@ export function TimePicker({
                       type="button"
                       onClick={() => handleMinuteSelect(m)}
                       className={cn(
-                        'size-7 rounded-lg text-xs font-semibold flex items-center justify-center transition-all'
+                        'size-7 rounded-lg text-xs font-semibold flex items-center justify-center transition-all cursor-pointer'
                       )}
                       style={
                         isSelected
@@ -321,7 +423,8 @@ export function TimePicker({
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )

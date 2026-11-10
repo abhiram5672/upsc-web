@@ -24,7 +24,12 @@ import { ErrorMessage } from '@/components/shared/error-message'
 import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
 import { CustomSelect, type SelectOption } from '@/components/ui/custom-select'
 import { DatePicker } from '@/components/ui/date-picker'
-import { useTodos, type UnifiedTodoItem } from '@/hooks/use-todos'
+import {
+  SearchableMultiSelect,
+  type MultiSelectOption,
+} from '@/components/ui/searchable-multi-select'
+import { useTodos, invalidateExamTodoQueries, type UnifiedTodoItem } from '@/hooks/use-todos'
+import { usePtsRevisionsDue } from '@/hooks/use-pts-data'
 import { cn } from '@/lib/utils'
 
 export interface TodoPopupProps {
@@ -51,6 +56,24 @@ interface TopicOption {
   subtopics?: SubtopicOption[]
 }
 
+interface PtsTopicOption {
+  id: string
+  label: string
+  test_id: string
+  created_at?: string
+  done?: boolean
+  done_on?: string | null
+}
+
+interface ExamTestOption {
+  id: string
+  test_no: string
+  title: string
+  test_date: string | null
+  completed: boolean
+  pts_topics?: PtsTopicOption[]
+}
+
 export function TodoPopup({
   isOpen,
   onClose,
@@ -60,19 +83,29 @@ export function TodoPopup({
   const queryClient = useQueryClient()
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const {
+    todos,
     todayItems,
     toggleItem,
     activeItemId,
     deleteTodo,
     isLoading: loadingTodos,
   } = useTodos()
+  const { data: ptsRevisions = [] } = usePtsRevisionsDue()
 
   const [mode, setMode] = useState<'list' | 'add'>(initialMode)
+  const [todoType, setTodoType] = useState<'syllabus' | 'exam'>('syllabus')
   const [dueDate, setDueDate] = useState(initialDate || '')
+
+  // Form selection states
   const [selectedPaper, setSelectedPaper] = useState('')
-  const [selectedSubject, setSelectedSubject] = useState('')
   const [selectedTopicId, setSelectedTopicId] = useState('')
-  const [selectedSubtopicId, setSelectedSubtopicId] = useState('')
+  const [selectedTestId, setSelectedTestId] = useState('')
+
+  // Batch selection states (IDs for SearchableMultiSelect)
+  const [selectedSyllabusIds, setSelectedSyllabusIds] = useState<string[]>([])
+  const [selectedExamIds, setSelectedExamIds] = useState<string[]>([])
+
+  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<TranslatedError | null>(null)
 
@@ -80,11 +113,14 @@ export function TodoPopup({
   useEffect(() => {
     if (isOpen) {
       setMode(initialMode || 'list')
+      setTodoType('syllabus')
       setDueDate(initialDate || getKolkataTodayString())
       setSelectedPaper('')
-      setSelectedSubject('')
       setSelectedTopicId('')
-      setSelectedSubtopicId('')
+      setSelectedTestId('')
+      setSelectedSyllabusIds([])
+      setSelectedExamIds([])
+      setFeedbackMessage(null)
       setError(null)
     }
   }, [isOpen, initialDate, initialMode])
@@ -149,6 +185,24 @@ export function TodoPopup({
     },
   })
 
+  // Category options: Syllabus or Exam (default Syllabus)
+  const todoTypeOptions: SelectOption[] = [
+    { value: 'syllabus', label: 'Syllabus' },
+    { value: 'exam', label: 'Exam' },
+  ]
+
+  // Interface for data attached to multi-select options
+  interface SyllabusItemData {
+    topicId: string
+    subtopicId: string | null
+    label: string
+  }
+
+  interface ExamItemData {
+    ptsTopicId: string
+    label: string
+  }
+
   // 1. Available uncompleted Papers (unique, sorted)
   const availablePapers = useMemo(() => {
     const set = new Set<string>()
@@ -158,64 +212,156 @@ export function TodoPopup({
     return Array.from(set).sort((a, b) => a.localeCompare(b))
   }, [topics])
 
-  // 2. Available Subjects for the chosen Paper (unique, sorted)
-  const availableSubjects = useMemo(() => {
-    if (!selectedPaper) return []
-    const set = new Set<string>()
-    topics.forEach((t) => {
-      if (t.paper === selectedPaper && t.subject && t.subject.trim()) {
-        set.add(t.subject.trim())
-      }
-    })
-    return Array.from(set).sort((a, b) => a.localeCompare(b))
-  }, [topics, selectedPaper])
-
-  // 3. Available Topics for the chosen Paper & Subject
-  const availableTopics = useMemo(() => {
-    if (!selectedPaper || !selectedSubject) return []
-    return topics.filter(
-      (t) => t.paper === selectedPaper && t.subject === selectedSubject
-    )
-  }, [topics, selectedPaper, selectedSubject])
-
-  // 4. Selected Topic entity
-  const selectedTopic = useMemo(
-    () => topics.find((t) => t.id === selectedTopicId),
-    [topics, selectedTopicId]
-  )
-
-  // 5. Subtopics of the selected topic that have NOT been completed from syllabus
-  const availableSubtopics = useMemo(() => {
-    if (!selectedTopic || !Array.isArray(selectedTopic.subtopics)) return []
-    return selectedTopic.subtopics.filter((s) => !s.done)
-  }, [selectedTopic])
-
-  // Select options for CustomSelect
   const paperOptions = useMemo<SelectOption[]>(
     () => availablePapers.map((paper) => ({ value: paper, label: paper })),
     [availablePapers]
   )
 
-  const subjectOptions = useMemo<SelectOption[]>(
-    () => availableSubjects.map((sub) => ({ value: sub, label: sub })),
-    [availableSubjects]
+  // 2. Available Topics for chosen Paper
+  const availableTopics = useMemo(() => {
+    if (!selectedPaper) return []
+    return topics.filter((t) => t.paper === selectedPaper)
+  }, [topics, selectedPaper])
+
+  const topicOptions = useMemo<SelectOption[]>(() => {
+    return availableTopics.map((t) => ({
+      value: t.id,
+      label: t.topic,
+      badge: t.subject && t.subject !== t.paper ? t.subject : undefined,
+    }))
+  }, [availableTopics])
+
+  const selectedTopic = useMemo(
+    () => availableTopics.find((t) => t.id === selectedTopicId),
+    [availableTopics, selectedTopicId]
   )
 
-  const topicOptions = useMemo<SelectOption[]>(
-    () =>
-      availableTopics.map((t) => ({
-        value: t.id,
-        label: t.topic,
-      })),
-    [availableTopics]
+  // 3. Subtopics for chosen Topic to select via SearchableMultiSelect
+  const syllabusSubtopicOptions = useMemo<MultiSelectOption<SyllabusItemData>[]>(() => {
+    if (!selectedTopic) return []
+    const uncompletedSubs = (selectedTopic.subtopics || []).filter((s) => !s.done)
+
+    if (uncompletedSubs.length > 0) {
+      return uncompletedSubs.map((sub) => ({
+        id: `sub-${sub.id}`,
+        label: sub.name,
+        subtitle: selectedTopic.topic,
+        data: {
+          topicId: selectedTopic.id,
+          subtopicId: sub.id,
+          label: sub.name,
+        },
+      }))
+    }
+
+    if (!selectedTopic.manual_done && !selectedTopic.completed_on) {
+      return [
+        {
+          id: `topic-${selectedTopic.id}`,
+          label: `${selectedTopic.topic} (Entire topic)`,
+          subtitle: selectedTopic.subject,
+          data: {
+            topicId: selectedTopic.id,
+            subtopicId: null,
+            label: selectedTopic.topic,
+          },
+        },
+      ]
+    }
+
+    return []
+  }, [selectedTopic])
+
+  // Query uncompleted exams from pts_tests with their topics
+  const {
+    data: examTests = [],
+    isLoading: loadingExams,
+  } = useQuery<ExamTestOption[]>({
+    queryKey: ['todo-exam-tests'],
+    enabled: isOpen && mode === 'add' && todoType === 'exam',
+    staleTime: 30 * 1000,
+    queryFn: async () => {
+      const supabase = createClient()
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (!user) return []
+
+      const { data, error } = await supabase
+        .from('pts_tests')
+        .select(`
+          id,
+          test_no,
+          title,
+          test_date,
+          completed,
+          pts_topics (
+            id,
+            test_id,
+            label,
+            created_at,
+            done,
+            done_on
+          )
+        `)
+        .eq('user_id', user.id)
+        .eq('completed', false)
+        .order('test_date', { ascending: true })
+
+      if (error) throw error
+      return (data as unknown as ExamTestOption[]) || []
+    },
+  })
+
+  // Exam dropdown options: test number and title
+  const examOptions = useMemo<SelectOption[]>(() => {
+    return examTests.map((t) => ({
+      value: t.id,
+      label: t.test_no ? `${t.test_no} · ${t.title}` : t.title,
+    }))
+  }, [examTests])
+
+  const selectedTest = useMemo(
+    () => examTests.find((t) => t.id === selectedTestId),
+    [examTests, selectedTestId]
   )
 
-  const subtopicOptions = useMemo<SelectOption[]>(() => {
-    return [
-      { value: '', label: 'Entire topic (no specific subtopic)' },
-      ...availableSubtopics.map((s) => ({ value: s.id, label: s.name })),
-    ]
-  }, [availableSubtopics])
+  // Exam topics for chosen Exam to select via SearchableMultiSelect
+  const examTopicOptions = useMemo<MultiSelectOption<ExamItemData>[]>(() => {
+    if (!selectedTest) return []
+    const uncompletedTopics = (selectedTest.pts_topics || []).filter((tp) => !tp.done)
+    const testTitle = selectedTest.test_no
+      ? `${selectedTest.test_no} · ${selectedTest.title}`
+      : selectedTest.title
+
+    return uncompletedTopics.map((tp) => ({
+      id: tp.id,
+      label: tp.label,
+      subtitle: testTitle,
+      data: {
+        ptsTopicId: tp.id,
+        label: tp.label,
+      },
+    }))
+  }, [selectedTest])
+
+  // Fast map lookup for selected items
+  const syllabusOptionsMap = useMemo(() => {
+    const map = new Map<string, MultiSelectOption<SyllabusItemData>>()
+    syllabusSubtopicOptions.forEach((opt) => map.set(opt.id, opt))
+    return map
+  }, [syllabusSubtopicOptions])
+
+  const examOptionsMap = useMemo(() => {
+    const map = new Map<string, MultiSelectOption<ExamItemData>>()
+    examTopicOptions.forEach((opt) => map.set(opt.id, opt))
+    return map
+  }, [examTopicOptions])
+
+  // Count of selected items
+  const selectedCount =
+    todoType === 'syllabus' ? selectedSyllabusIds.length : selectedExamIds.length
 
   const pendingCount = useMemo(
     () => todayItems.filter((i) => !i.done).length,
@@ -227,6 +373,7 @@ export function TodoPopup({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+    setFeedbackMessage(null)
 
     if (!dueDate.trim()) {
       setError({
@@ -237,50 +384,195 @@ export function TodoPopup({
       return
     }
 
-    if (!selectedPaper) {
-      setError({
-        title: 'Missing Paper',
-        message: 'Please select a paper first.',
-        action: 'Choose a paper from the dropdown.',
-      })
-      return
+    const isToday = dueDate === getKolkataTodayString()
+
+    // 1. Prepare items to process
+    interface BatchTodoItem {
+      label: string
+      topicId: string | null
+      subtopicId: string | null
+      ptsTopicId: string | null
     }
 
-    if (!selectedSubject) {
-      setError({
-        title: 'Missing Subject',
-        message: 'Please select a subject from the list.',
-        action: 'Choose a subject.',
-      })
-      return
-    }
+    const itemsToProcess: BatchTodoItem[] = []
 
-    if (!selectedTopicId) {
-      setError({
-        title: 'Missing Topic',
-        message: 'Please select a syllabus topic.',
-        action: 'Choose a topic from the list.',
-      })
-      return
+    if (todoType === 'exam') {
+      if (!selectedTestId) {
+        setError({
+          title: 'Missing Exam',
+          message: 'Please select an exam first.',
+          action: 'Choose an exam from the dropdown.',
+        })
+        return
+      }
+
+      if (selectedExamIds.length === 0) {
+        setError({
+          title: 'Missing Exam Topic',
+          message: 'Please select at least one exam topic to add.',
+          action: 'Select at least one exam topic from the list.',
+        })
+        return
+      }
+
+      for (const id of selectedExamIds) {
+        const item = examOptionsMap.get(id)
+        if (item?.data) {
+          itemsToProcess.push({
+            label: item.data.label,
+            topicId: null,
+            subtopicId: null,
+            ptsTopicId: item.data.ptsTopicId,
+          })
+        }
+      }
+    } else {
+      if (!selectedPaper) {
+        setError({
+          title: 'Missing Paper',
+          message: 'Please select a paper first.',
+          action: 'Choose a paper from the dropdown.',
+        })
+        return
+      }
+
+      if (!selectedTopicId) {
+        setError({
+          title: 'Missing Topic',
+          message: 'Please select a topic first.',
+          action: 'Choose a topic from the dropdown.',
+        })
+        return
+      }
+
+      if (selectedSyllabusIds.length === 0) {
+        setError({
+          title: 'Missing Subtopic',
+          message: 'Please select at least one subtopic or topic to add.',
+          action: 'Select at least one subtopic from the list.',
+        })
+        return
+      }
+
+      for (const id of selectedSyllabusIds) {
+        const item = syllabusOptionsMap.get(id)
+        if (item?.data) {
+          itemsToProcess.push({
+            label: item.data.label,
+            topicId: item.data.topicId,
+            subtopicId: item.data.subtopicId,
+            ptsTopicId: null,
+          })
+        }
+      }
     }
 
     setSubmitting(true)
+    let addedCount = 0
+    let skippedCount = 0
+    const failedItems: Array<{ name: string; error: TranslatedError }> = []
+
     try {
-      await createTodo({
-        dueDate,
-        topicId: selectedTopicId,
-        subtopicId: selectedSubtopicId || null,
-      })
+      for (const item of itemsToProcess) {
+        let shouldSkip = false
+
+        if (item.ptsTopicId) {
+          // Check if already in todos for this date
+          const inTodosForDate = todos.some(
+            (t) => t.pts_topic_id === item.ptsTopicId && t.due_date === dueDate
+          )
+          // Also duplicate rule: exam topic already due today is not added again
+          const inDueToday =
+            isToday &&
+            (todayItems.some((i) => i.ptsItem?.topicId === item.ptsTopicId) ||
+              ptsRevisions.some((r) => r.topicId === item.ptsTopicId))
+
+          if (inTodosForDate || inDueToday) {
+            shouldSkip = true
+          }
+        } else {
+          // Syllabus item check
+          const inTodosForDate = todos.some((t) => {
+            if (t.due_date !== dueDate) return false
+            if (item.subtopicId) {
+              return t.subtopic_id === item.subtopicId
+            }
+            return t.topic_id === item.topicId && !t.subtopic_id
+          })
+          if (inTodosForDate) {
+            shouldSkip = true
+          }
+        }
+
+        if (shouldSkip) {
+          skippedCount++
+          continue
+        }
+
+        // Insert item
+        try {
+          await createTodo({
+            dueDate,
+            topicId: item.topicId,
+            subtopicId: item.subtopicId,
+            ptsTopicId: item.ptsTopicId,
+          })
+          addedCount++
+        } catch (err: unknown) {
+          const errObj = err as { code?: string; message?: string }
+          const isDuplicate =
+            errObj?.code === '23505' ||
+            String(errObj?.message || '').toLowerCase().includes('duplicate') ||
+            String(errObj?.message || '').toLowerCase().includes('unique')
+
+          if (isDuplicate) {
+            skippedCount++
+          } else {
+            failedItems.push({
+              name: item.label,
+              error: translateError(err),
+            })
+          }
+        }
+      }
 
       // Invalidate relevant queries so all views update immediately
-      await queryClient.invalidateQueries({ queryKey: ['todos'] })
-      await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      await queryClient.invalidateQueries({ queryKey: ['todos-topic-options'] })
+      if (todoType === 'exam') {
+        await invalidateExamTodoQueries(queryClient)
+      } else {
+        await queryClient.invalidateQueries({ queryKey: ['todos'], refetchType: 'all' })
+        await queryClient.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'all' })
+        await queryClient.invalidateQueries({ queryKey: ['todos-topic-options'], refetchType: 'all' })
+      }
 
-      // Return to today's list view
+      // Compose feedback message
+      let messageText = ''
+      if (skippedCount > 0) {
+        messageText = `Added ${addedCount}. Skipped ${skippedCount} already in your To-do.`
+      } else {
+        messageText = `Added ${addedCount} to your To-do.`
+      }
+      setFeedbackMessage(messageText)
+
+      if (failedItems.length > 0) {
+        setError({
+          title: 'Some items could not be added',
+          message: failedItems
+            .map((f) => `"${f.name}": ${f.error.message}`)
+            .join('; '),
+          action: 'Check the failed items and try again.',
+        })
+      }
+
+      // Clear selections and return to list view
+      setSelectedPaper('')
+      setSelectedTopicId('')
+      setSelectedTestId('')
+      setSelectedSyllabusIds([])
+      setSelectedExamIds([])
       setMode('list')
-    } catch (err: unknown) {
-      setError(translateError(err))
+    } catch (outerErr: unknown) {
+      setError(translateError(outerErr))
     } finally {
       setSubmitting(false)
     }
@@ -291,14 +583,17 @@ export function TodoPopup({
       role="dialog"
       aria-modal="true"
       aria-labelledby="todo-popup-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <GlassCard className="w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden bg-white/95 dark:bg-slate-900/95 shadow-2xl border-white/60 dark:border-white/10">
+      <GlassCard className={cn(
+        'w-full max-w-lg max-h-[90dvh] flex flex-col bg-white/95 dark:bg-slate-900/95 shadow-2xl border-white/60 dark:border-white/10 my-auto',
+        'overflow-hidden'
+      )}>
         {/* Header */}
-        <div className="flex items-center justify-between p-5 sm:p-6 border-b border-slate-200/70 dark:border-slate-800">
+        <div className="flex items-center justify-between p-5 sm:p-6 border-b border-slate-200/70 dark:border-slate-800 shrink-0">
           <div className="flex items-center gap-3">
             <div
               className="size-10 rounded-2xl flex items-center justify-center shrink-0"
@@ -378,7 +673,30 @@ export function TodoPopup({
         {/* VIEW 1: TO-DO LIST (Everything due today)                      */}
         {/* ------------------------------------------------------------- */}
         {mode === 'list' && (
-          <div className="p-5 sm:p-6 overflow-y-auto space-y-3 flex-1">
+          <div className="p-5 sm:p-6 overflow-y-auto space-y-3 flex-1 min-h-0">
+            {feedbackMessage && (
+              <div className="p-3.5 rounded-xl text-xs bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-200 flex items-center justify-between gap-2 animate-in fade-in duration-150">
+                <div className="flex items-center gap-2">
+                  <Check className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <span className="font-semibold">{feedbackMessage}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFeedbackMessage(null)}
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  aria-label="Dismiss message"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            )}
+            {error && (
+              <ErrorMessage
+                title={error.title}
+                message={error.message}
+                action={error.action}
+              />
+            )}
             {loadingTodos ? (
               <div className="space-y-3 py-4 animate-pulse">
                 <div className="h-16 bg-slate-200 dark:bg-slate-800 rounded-2xl" />
@@ -518,7 +836,9 @@ export function TodoPopup({
         {/* VIEW 2: ADD TO-DO FORM                                        */}
         {/* ------------------------------------------------------------- */}
         {mode === 'add' && (
-          <form onSubmit={handleSubmit} className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1">
+          <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+            {/* Scrollable form body */}
+            <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
             {error && (
               <ErrorMessage
                 title={error.title}
@@ -527,9 +847,29 @@ export function TodoPopup({
               />
             )}
 
+            {/* Top Dropdown: Category (Syllabus or Exam, default Syllabus) */}
+            <div className="shrink-0">
+              <label
+                htmlFor="todo-category-select"
+                className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300 mb-1.5"
+              >
+                Category *
+              </label>
+              <CustomSelect
+                id="todo-category-select"
+                value={todoType}
+                onChange={(val) => {
+                  setTodoType(val as 'syllabus' | 'exam')
+                  setError(null)
+                }}
+                options={todoTypeOptions}
+                dropdownClassName="w-full min-w-full max-w-full"
+              />
+            </div>
+
             {/* Due Date */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
+              <div className="shrink-0">
+                <div className="flex items-center justify-between mb-1.5">
                 <label
                   htmlFor="todo-due-date"
                   className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300 flex items-center gap-1.5"
@@ -550,170 +890,243 @@ export function TodoPopup({
                 id="todo-due-date"
                 value={dueDate}
                 onChange={(val) => setDueDate(val)}
+                align="left"
               />
             </div>
 
-            {loadingTopics ? (
-              <div className="flex items-center gap-2 p-3 text-xs text-slate-500 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
-                <Loader2 className="size-4 animate-spin" />
-                Loading your syllabus topics...
-              </div>
-            ) : topics.length === 0 ? (
-              <div className="p-3 text-xs text-slate-500 dark:text-slate-400 bg-amber-500/10 border border-amber-500/20 rounded-xl space-y-1">
-                <div className="flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-400">
-                  <AlertCircle className="size-4" />
-                  No uncompleted topics found
-                </div>
-                <p>
-                  All your syllabus topics are marked completed or you haven&apos;t added any yet.{' '}
-                  <Link
-                    href="/syllabus"
-                    onClick={onClose}
-                    className="underline font-semibold"
-                    style={{ color: currentAccentColor }}
-                  >
-                    Go to Syllabus
-                  </Link>{' '}
-                  to add or manage topics.
-                </p>
-              </div>
-            ) : (
+            {/* EXAM FLOW */}
+            {todoType === 'exam' && (
               <>
-                {/* Paper & Subject Dropdowns side by side */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  {/* 1. Paper Dropdown */}
-                  <div>
-                    <label
-                      htmlFor="todo-paper-select"
-                      className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300 mb-1.5"
-                    >
-                      1. Paper *
-                    </label>
-                    <CustomSelect
-                      id="todo-paper-select"
-                      value={selectedPaper}
-                      onChange={(val) => {
-                        setSelectedPaper(val)
-                        setSelectedSubject('')
-                        setSelectedTopicId('')
-                        setSelectedSubtopicId('')
-                      }}
-                      options={paperOptions}
-                      placeholder="-- Select Paper --"
-                    />
+                {loadingExams ? (
+                  <div className="flex items-center gap-2 p-3 text-xs text-slate-500 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <Loader2 className="size-4 animate-spin" />
+                    Loading your exams...
                   </div>
-
-                  {/* 2. Subject Dropdown */}
-                  <div>
-                    <label
-                      htmlFor="todo-subject-select"
-                      className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300 mb-1.5"
-                    >
-                      2. Subject *
-                    </label>
-                    <CustomSelect
-                      id="todo-subject-select"
-                      value={selectedSubject}
-                      disabled={!selectedPaper}
-                      onChange={(val) => {
-                        setSelectedSubject(val)
-                        setSelectedTopicId('')
-                        setSelectedSubtopicId('')
-                      }}
-                      options={subjectOptions}
-                      placeholder={
-                        selectedPaper ? '-- Select Subject --' : '-- Choose Paper first --'
-                      }
-                    />
+                ) : examTests.length === 0 ? (
+                  <div className="p-3 text-xs text-slate-500 dark:text-slate-400 bg-amber-500/10 border border-amber-500/20 rounded-xl space-y-1">
+                    <div className="flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-400">
+                      <AlertCircle className="size-4" />
+                      No active exams found
+                    </div>
+                    <p>
+                      You don&apos;t have any active (uncompleted) exams yet.{' '}
+                      <Link
+                        href="/pts"
+                        onClick={onClose}
+                        className="underline font-semibold"
+                        style={{ color: currentAccentColor }}
+                      >
+                        Go to Exams
+                      </Link>{' '}
+                      to add or manage test series.
+                    </p>
                   </div>
-                </div>
-
-                {/* 3. Topic Dropdown */}
-                <div>
-                  <label
-                    htmlFor="todo-topic-select"
-                    className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1.5"
-                  >
-                    <BookOpen className="size-3.5" />
-                    3. Topic *
-                  </label>
-                  <CustomSelect
-                    id="todo-topic-select"
-                    value={selectedTopicId}
-                    disabled={!selectedSubject}
-                    onChange={(val) => {
-                      setSelectedTopicId(val)
-                      setSelectedSubtopicId('')
-                    }}
-                    options={topicOptions}
-                    placeholder={
-                      selectedSubject ? '-- Select Topic --' : '-- Choose Subject first --'
-                    }
-                    searchable={true}
-                    searchPlaceholder="Search topic keywords..."
-                    emptyMessage="No uncompleted topics found in this subject"
-                  />
-                </div>
-
-                {/* 4. Subtopic Dropdown (Optional, displayed once topic is selected) */}
-                {selectedTopicId && (
-                  <div className="animate-in fade-in duration-150">
-                    <label
-                      htmlFor="todo-subtopic-select"
-                      className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300 mb-1.5"
-                    >
-                      4. Subtopic (Optional)
-                    </label>
-
-                    {availableSubtopics.length === 0 ? (
-                      <div className="p-2.5 text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
-                        No uncompleted subtopics in this topic. This to-do will be assigned to the entire topic.
-                      </div>
-                    ) : (
+                ) : (
+                  <div className="space-y-3 pt-0.5">
+                    {/* 1. Exam Dropdown */}
+                      <div className="shrink-0">
+                        <label
+                          htmlFor="todo-exam-select"
+                        className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300 mb-1.5"
+                      >
+                        1. Exam *
+                      </label>
                       <CustomSelect
-                        id="todo-subtopic-select"
-                        value={selectedSubtopicId}
-                        onChange={(val) => setSelectedSubtopicId(val)}
-                        options={subtopicOptions}
-                        placeholder="Entire topic (no specific subtopic)"
+                        id="todo-exam-select"
+                        value={selectedTestId}
+                        onChange={(val) => {
+                          setSelectedTestId(val)
+                          setSelectedExamIds([])
+                        }}
+                        options={examOptions}
+                        placeholder="-- Select Exam --"
+                        searchable={true}
+                        searchPlaceholder="Search exam..."
+                        dropdownClassName="w-full min-w-full max-w-full"
                       />
+                    </div>
+
+                    {/* 2. Exam Topics Searchable Multi-Select */}
+                    {selectedTestId && selectedTest && (
+                      <div className="space-y-1.5 pt-1 animate-in fade-in duration-150">
+                        <label className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+                          <BookOpen className="size-3.5" />
+                          2. Exam Topics *
+                        </label>
+                        {examTopicOptions.length === 0 ? (
+                          <div className="p-3 text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
+                            No uncompleted topics found for this exam.
+                          </div>
+                        ) : (
+                          <SearchableMultiSelect
+                            id="todo-exam-topics-select"
+                            options={examTopicOptions}
+                            selectedIds={selectedExamIds}
+                            onChange={setSelectedExamIds}
+                            searchPlaceholder="Search exam topics..."
+                            emptyMessage="No matching exam topics found."
+                            selectAllText="Select all"
+                          />
+                        )}
+                      </div>
                     )}
                   </div>
                 )}
               </>
             )}
 
-            {/* Action buttons */}
-            <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-200/70 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setMode('list')}
-                disabled={submitting}
-                className="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting || !selectedTopicId}
-                className="px-5 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-sm transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                style={{
-                  backgroundColor: currentAccentColor,
-                  color: currentAccentForeground,
-                }}
-              >
-                {submitting ? (
-                  <>
+            {/* SYLLABUS FLOW */}
+            {todoType === 'syllabus' && (
+              <>
+                {loadingTopics ? (
+                  <div className="flex items-center gap-2 p-3 text-xs text-slate-500 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
                     <Loader2 className="size-4 animate-spin" />
-                    Adding...
-                  </>
+                    Loading your syllabus topics...
+                  </div>
+                ) : topics.length === 0 ? (
+                  <div className="p-3 text-xs text-slate-500 dark:text-slate-400 bg-amber-500/10 border border-amber-500/20 rounded-xl space-y-1">
+                    <div className="flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-400">
+                      <AlertCircle className="size-4" />
+                      No uncompleted topics found
+                    </div>
+                    <p>
+                      All your syllabus topics are marked completed or you haven&apos;t added any yet.{' '}
+                      <Link
+                        href="/syllabus"
+                        onClick={onClose}
+                        className="underline font-semibold"
+                        style={{ color: currentAccentColor }}
+                      >
+                        Go to Syllabus
+                      </Link>{' '}
+                      to add or manage topics.
+                    </p>
+                  </div>
                 ) : (
-                  <>
-                    <Check className="size-4" />
-                    Add To-Do
-                  </>
+                  <div className="space-y-3 pt-0.5">
+                    {/* Paper & Topic Dropdowns */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 shrink-0">
+                      {/* 1. Paper Dropdown */}
+                      <div className="relative z-20">
+                        <label
+                          htmlFor="todo-paper-select"
+                          className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300 mb-1.5"
+                        >
+                          1. Paper *
+                        </label>
+                        <CustomSelect
+                          id="todo-paper-select"
+                          value={selectedPaper}
+                          onChange={(val) => {
+                            setSelectedPaper(val)
+                            setSelectedTopicId('')
+                            setSelectedSyllabusIds([])
+                          }}
+                          options={paperOptions}
+                          placeholder="-- Select Paper --"
+                          searchable={true}
+                          searchPlaceholder="Search paper..."
+                          dropdownClassName="w-full min-w-full max-w-full"
+                        />
+                      </div>
+
+                      {/* 2. Topic Dropdown */}
+                      <div className="relative z-10">
+                        <label
+                          htmlFor="todo-topic-select"
+                          className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300 mb-1.5"
+                        >
+                          2. Topic *
+                        </label>
+                        <CustomSelect
+                          id="todo-topic-select"
+                          value={selectedTopicId}
+                          disabled={!selectedPaper}
+                          onChange={(val) => {
+                            setSelectedTopicId(val)
+                            setSelectedSyllabusIds([])
+                          }}
+                          options={topicOptions}
+                          placeholder={
+                            selectedPaper ? '-- Select Topic --' : '-- Choose Paper first --'
+                          }
+                          searchable={true}
+                          searchPlaceholder="Search topic..."
+                          align="right"
+                          dropdownClassName="w-full min-w-full max-w-full"
+                        />
+                      </div>
+                    </div>
+
+                    {/* 3. Subtopics Searchable Multi-Select */}
+                    {selectedPaper && selectedTopicId && selectedTopic && (
+                      <div className="space-y-1.5 pt-1 animate-in fade-in duration-150">
+                        <label className="block text-xs font-semibold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+                          <BookOpen className="size-3.5" />
+                          3. Subtopics *
+                        </label>
+                        {syllabusSubtopicOptions.length === 0 ? (
+                          <div className="p-3 text-xs text-slate-500 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
+                            No uncompleted subtopics in this topic.
+                          </div>
+                        ) : (
+                          <SearchableMultiSelect
+                            id="todo-syllabus-subtopics-select"
+                            options={syllabusSubtopicOptions}
+                            selectedIds={selectedSyllabusIds}
+                            onChange={setSelectedSyllabusIds}
+                            searchPlaceholder="Search subtopics..."
+                            emptyMessage="No matching subtopics found."
+                            selectAllText="Select all"
+                          />
+                        )}
+                      </div>
+                    )}
+                  </div>
                 )}
-              </button>
+              </>
+            )}
+
+            {/* Action buttons with count */}
+            </div>
+
+            <div className="p-4 sm:p-5 flex items-center justify-between gap-3 border-t border-slate-200/70 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xs shrink-0">
+              <div className="text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 tabular-nums">
+                {selectedCount === 1 ? '1 selected' : `${selectedCount} selected`}
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setMode('list')}
+                  disabled={submitting}
+                  className="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting || selectedCount === 0}
+                  className="px-5 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-sm transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  style={{
+                    backgroundColor: currentAccentColor,
+                    color: currentAccentForeground,
+                  }}
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Adding {selectedCount}...
+                    </>
+                  ) : (
+                    <>
+                      <Check className="size-4" />
+                      {selectedCount > 0
+                        ? `Add ${selectedCount} to To-do`
+                        : 'Add to To-do'}
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </form>
         )}
