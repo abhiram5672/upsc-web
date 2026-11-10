@@ -30,7 +30,57 @@ import { cn } from '@/lib/utils'
 import { DEFAULT_MANDATORY_RULE_LABELS, type MandatoryRuleLabels } from '@/lib/settings'
 import { SUPPORT_TELEGRAM_URL } from '@/lib/constants/support'
 import { useRouter } from 'next/navigation'
-import { resetTourCompletion } from '@/components/tour/use-tour'
+import { resetTourCompletion, type CorePageKey } from '@/components/tour/use-tour'
+
+const CORE_PAGE_TOURS_INFO: Array<{
+  page: CorePageKey
+  title: string
+  route: string
+  description: string
+}> = [
+  {
+    page: 'today',
+    title: 'Today',
+    route: '/today',
+    description: 'Study time rings, revisions due, and daily to-dos.',
+  },
+  {
+    page: 'revise',
+    title: 'Revise',
+    route: '/revise',
+    description: 'Overdue, Due Today, and Next 7 Days queues with spaced logging.',
+  },
+  {
+    page: 'focus',
+    title: 'Focus',
+    route: '/focus',
+    description: 'Start and stop deep-work timers and review session logs.',
+  },
+  {
+    page: 'syllabus',
+    title: 'Syllabus',
+    route: '/syllabus',
+    description: 'Paper tabs, expandable subject groups, and subtopic ticks.',
+  },
+  {
+    page: 'classes',
+    title: 'Classes',
+    route: '/classes',
+    description: 'Upcoming lectures, attendance status, and timetable imports.',
+  },
+  {
+    page: 'settings',
+    title: 'Settings',
+    route: '/settings',
+    description: 'Time allocation rules, revision gaps, and custom labels.',
+  },
+  {
+    page: 'groups',
+    title: 'Groups',
+    route: '/groups',
+    description: 'Group codes, live studying indicators, and leaderboards.',
+  },
+]
 
 export function hasDuplicateClassHours(
   rows: Array<{ fromHours: number | string | '' }>
@@ -564,8 +614,9 @@ export function SettingsView() {
         </GlassCard>
 
         {/* 2. Revision gaps */}
-        <GlassCard id="revision-gaps" className="p-[24px] scroll-mt-20">
-          <div className="flex items-center gap-2 mb-2 pb-3 border-b border-black/5 dark:border-white/10">
+        <div id="revision-gaps" className="scroll-mt-20">
+          <GlassCard id="tour-settings-gaps" className="p-[24px]">
+            <div className="flex items-center gap-2 mb-2 pb-3 border-b border-black/5 dark:border-white/10">
             <RotateCcw className="size-5" style={{ color: currentAccentColor }} />
             <h3 className="font-semibold text-[20px] text-slate-900 dark:text-white">
               Revision gaps
@@ -724,24 +775,26 @@ export function SettingsView() {
             </div>
           </div>
         </GlassCard>
+        </div>
 
         {/* 3. Mandatory time rules */}
-        <GlassCard id="mandatory-time-rules" className="p-[24px] scroll-mt-20">
-          <div className="flex items-center gap-2 mb-2 pb-3 border-b border-black/5 dark:border-white/10">
-            <Clock className="size-5" style={{ color: currentAccentColor }} />
-            <div>
-              <h3 className="font-semibold text-[20px] text-slate-900 dark:text-white">
-                Mandatory time rules
-              </h3>
+        <div id="tour-settings-rules" className="scroll-mt-20">
+          <GlassCard id="mandatory-time-rules" className="p-[24px]">
+            <div className="flex items-center gap-2 mb-2 pb-3 border-b border-black/5 dark:border-white/10">
+              <Clock className="size-5" style={{ color: currentAccentColor }} />
+              <div>
+                <h3 className="font-semibold text-[20px] text-slate-900 dark:text-white">
+                  Mandatory time rules
+                </h3>
+              </div>
             </div>
-          </div>
-          <p className="text-[13px] font-normal text-slate-600 dark:text-slate-400 mb-6">
-            You can change the class hours, the study time for each section, and the names of the sections to suit your schedule. The first row (0) is for days with no class and stays fixed. Your study time for the day is picked automatically: the app adds up the class time you attend in the Classes section, and uses the last row whose class hours are at or below that total. Use a different number for each row.
-          </p>
+            <p className="text-[13px] font-normal text-slate-600 dark:text-slate-400 mb-6">
+              You can change the class hours, the study time for each section, and the names of the sections to suit your schedule. The first row (0) is for days with no class and stays fixed. Your study time for the day is picked automatically: the app adds up the class time you attend in the Classes section, and uses the last row whose class hours are at or below that total. Use a different number for each row.
+            </p>
 
-          <div>
-            {/* Table Column Labels */}
-            <div className="grid grid-cols-[1fr_1fr_1fr_1fr_32px] gap-2 sm:gap-3 items-center mb-2 px-1">
+            <div>
+              {/* Table Column Labels */}
+              <div id="tour-settings-labels" className="grid grid-cols-[1fr_1fr_1fr_1fr_32px] gap-2 sm:gap-3 items-center mb-2 px-1">
               <div
                 className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate px-1"
                 title="Attended class hours"
@@ -930,6 +983,7 @@ export function SettingsView() {
             </div>
           </div>
         </GlassCard>
+        </div>
 
         {/* 4. Notifications */}
         <GlassCard className="p-[24px]">
@@ -1033,42 +1087,55 @@ export function SettingsView() {
           </div>
         </GlassCard>
 
-        {/* 7. Product Welcome Tour */}
+        {/* 7. Guided Tours */}
         <GlassCard className="p-[24px]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start sm:items-center gap-3">
-              <div
-                className="size-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
-                style={{
-                  backgroundColor: `${currentAccentColor}1A`,
-                  color: currentAccentColor,
-                }}
-              >
-                <Sparkles className="size-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Welcome tour
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Walk through the daily command centre and dashboard features.
-                </p>
-              </div>
+          <div className="flex items-center gap-3 pb-4 mb-5 border-b border-black/5 dark:border-white/10">
+            <div
+              className="size-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
+              style={{
+                backgroundColor: `${currentAccentColor}1A`,
+                color: currentAccentColor,
+              }}
+            >
+              <Sparkles className="size-5" />
             </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Guided tours
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Replay interactive walkthroughs for any of Revizora&apos;s core pages.
+              </p>
+            </div>
+          </div>
 
-            <div className="flex items-center gap-2 pt-1 sm:pt-0 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  resetTourCompletion()
-                  router.push('/today?tour=1')
-                }}
-                className="h-9 px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 border border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 transition-all active:scale-95 cursor-pointer w-full sm:w-auto text-slate-700 dark:text-slate-300"
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {CORE_PAGE_TOURS_INFO.map((item) => (
+              <div
+                key={item.page}
+                className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 hover:border-black/10 dark:hover:border-white/15 transition-all"
               >
-                <Sparkles className="size-3.5" />
-                <span>Replay tour</span>
-              </button>
-            </div>
+                <div className="space-y-0.5 min-w-0 pr-2">
+                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                    {item.title}
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
+                    {item.description}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetTourCompletion(item.page)
+                    router.push(`${item.route}?tour=1`)
+                  }}
+                  className="h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 border border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 transition-all active:scale-95 cursor-pointer shrink-0 text-slate-700 dark:text-slate-300"
+                >
+                  <Sparkles className="size-3.5" />
+                  <span>Replay</span>
+                </button>
+              </div>
+            ))}
           </div>
         </GlassCard>
 
