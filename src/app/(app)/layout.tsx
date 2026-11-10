@@ -2,9 +2,15 @@
 
 import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import dynamic from 'next/dynamic'
 import { createClient } from '@/lib/supabase/client'
 import { TodoFab } from '@/components/features/todos/todo-fab'
 import { CoffeeButton } from '@/components/shared/coffee-button'
+
+const ContinuousTour = dynamic(
+  () => import('@/components/tour/continuous-tour').then((m) => m.ContinuousTour),
+  { ssr: false }
+)
 
 export default function AppLayoutGroup({
   children,
@@ -42,6 +48,7 @@ export default function AppLayoutGroup({
       {children}
       <CoffeeButton />
       <TodoFab />
+      <ContinuousTour />
     </>
   )
 }

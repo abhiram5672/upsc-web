@@ -2,7 +2,6 @@
 
 import React, { Suspense } from 'react'
 import { ReviseView } from '@/components/features/revise/revise-view'
-import { CoreTour } from '@/components/tour/core-tour'
 
 export default function RevisePage() {
   return (
@@ -17,7 +16,6 @@ export default function RevisePage() {
       }
     >
       <ReviseView />
-      <CoreTour page="revise" />
     </Suspense>
   )
 }

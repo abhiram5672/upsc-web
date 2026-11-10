@@ -2,7 +2,6 @@
 
 import React, { use, Suspense } from 'react'
 import { GroupDetailView } from '@/components/features/groups/group-detail-view'
-import { CoreTour } from '@/components/tour/core-tour'
 
 export default function GroupDetailPage({
   params,
@@ -22,7 +21,6 @@ export default function GroupDetailPage({
       }
     >
       <GroupDetailView groupId={id} />
-      <CoreTour page="groups" />
     </Suspense>
   )
 }

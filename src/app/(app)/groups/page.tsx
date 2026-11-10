@@ -2,7 +2,6 @@
 
 import React, { Suspense } from 'react'
 import { GroupsView } from '@/components/features/groups/groups-view'
-import { CoreTour } from '@/components/tour/core-tour'
 
 export default function GroupsPage() {
   return (
@@ -17,7 +16,6 @@ export default function GroupsPage() {
       }
     >
       <GroupsView />
-      <CoreTour page="groups" />
     </Suspense>
   )
 }

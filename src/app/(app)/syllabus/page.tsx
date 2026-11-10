@@ -2,7 +2,6 @@
 
 import React, { Suspense } from 'react'
 import { SyllabusView } from '@/components/features/syllabus/syllabus-view'
-import { CoreTour } from '@/components/tour/core-tour'
 
 export default function SyllabusPage() {
   return (
@@ -17,7 +16,6 @@ export default function SyllabusPage() {
       }
     >
       <SyllabusView />
-      <CoreTour page="syllabus" />
     </Suspense>
   )
 }

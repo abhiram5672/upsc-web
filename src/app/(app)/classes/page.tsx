@@ -2,7 +2,6 @@
 
 import React, { Suspense } from 'react'
 import { ClassesView } from '@/components/features/classes/classes-view'
-import { CoreTour } from '@/components/tour/core-tour'
 
 export default function ClassesPage() {
   return (
@@ -17,7 +16,6 @@ export default function ClassesPage() {
       }
     >
       <ClassesView />
-      <CoreTour page="classes" />
     </Suspense>
   )
 }
