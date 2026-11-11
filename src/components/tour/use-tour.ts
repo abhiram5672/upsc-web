@@ -57,7 +57,8 @@ export function useContinuousTour() {
       setTargetElement(null)
       setIsOpen(false)
 
-      if (nextStepObj.route !== pathname) {
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : pathname
+      if (nextStepObj.route !== currentPath) {
         isHandlingNavRef.current = true
         router.push(nextStepObj.route)
       }
@@ -80,7 +81,8 @@ export function useContinuousTour() {
       setTargetElement(null)
       setIsOpen(false)
 
-      if (prevStepObj.route !== pathname) {
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : pathname
+      if (prevStepObj.route !== currentPath) {
         isHandlingNavRef.current = true
         router.push(prevStepObj.route)
       }
@@ -95,7 +97,8 @@ export function useContinuousTour() {
     setTargetElement(null)
     setIsOpen(false)
 
-    if (pathname !== '/today') {
+    const currentPath = typeof window !== 'undefined' ? window.location.pathname : pathname
+    if (currentPath !== '/today' && currentPath !== '/') {
       isHandlingNavRef.current = true
       router.push('/today')
     }

@@ -158,7 +158,7 @@ export function TodayView() {
         {/* ========================================================= */}
         {isLoading && (
           <div className="space-y-6 animate-pulse">
-            <GlassCard className="p-8">
+            <GlassCard id="tour-targets" className="p-8">
               <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/4 mb-4" />
               <div className="h-12 bg-slate-200 dark:bg-slate-800 rounded w-1/3 mb-6" />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -177,7 +177,7 @@ export function TodayView() {
                 </div>
               </GlassCard>
 
-              <GlassCard className="p-6">
+              <GlassCard id="tour-todos" className="p-6">
                 <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/3 mb-4" />
                 <div className="space-y-3">
                   <div className="h-16 bg-slate-200 dark:bg-slate-800 rounded-xl" />
