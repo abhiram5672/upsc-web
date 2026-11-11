@@ -68,16 +68,17 @@ class SimpleCDP {
     })
   }
 
-  async evaluate(expression: string): Promise<Record<string, unknown> | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async evaluate<T = any>(expression: string): Promise<T> {
     try {
       const res = (await this.send('Runtime.evaluate', {
         expression,
         returnByValue: true,
         awaitPromise: true,
-      })) as { result?: { value?: Record<string, unknown> } }
-      return res?.result?.value ?? null
+      })) as { result?: { value?: T } }
+      return res?.result?.value as T
     } catch {
-      return null
+      return null as T
     }
   }
 
