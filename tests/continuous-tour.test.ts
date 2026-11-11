@@ -5,9 +5,15 @@ import path from 'node:path'
 import {
   CONTINUOUS_TOUR_STEPS,
   TOUR_STORAGE_KEY,
+  TOUR_RELEASE_CUTOFF,
   getTourRunState,
   setTourRunState,
   clearTourRunState,
+  isTourCompletedOrSkipped,
+  isReturningAccount,
+  isExistingUser,
+  isReturningPopupShown,
+  setReturningPopupShown,
 } from '../src/components/tour/tours'
 
 describe('Revizora Continuous Tour - Unit & Spec Suite (v5)', () => {
@@ -429,6 +435,345 @@ describe('Revizora Continuous Tour - Unit & Spec Suite (v5)', () => {
     assert.ok(
       content.includes("router.push('/today')"),
       'Replay must navigate to /today'
+    )
+  })
+
+  it('12. verifies highlight ring border is 4px and background dim alpha is 0.08', () => {
+    const tourComponentPath = path.resolve(
+      process.cwd(),
+      'src/components/tour/continuous-tour.tsx'
+    )
+    const content = fs.readFileSync(tourComponentPath, 'utf8')
+
+    // Dim opacity must be exactly 0.08
+    assert.ok(
+      content.includes("backgroundColor: 'rgba(0, 0, 0, 0.08)'"),
+      'Background dim must have alpha 0.08'
+    )
+    // Blur must be 6px
+    assert.ok(
+      content.includes("backdropFilter: 'blur(6px)'"),
+      'Backdrop filter blur must be 6px'
+    )
+    // Highlight ring border must be 4px solid
+    assert.ok(
+      content.includes('border: `4px solid ${currentAccentColor}`') ||
+        content.includes('border: `4px solid'),
+      'Highlight ring border width must be 4px solid'
+    )
+  })
+
+  it('13. verifies new-user path and returning-user path with prompt skip and acceptance', () => {
+    const memoryStore: Record<string, string> = {}
+    ;(globalThis as unknown as { localStorage: Storage }).localStorage = {
+      getItem: (key: string) => memoryStore[key] || null,
+      setItem: (key: string, val: string) => {
+        memoryStore[key] = val
+      },
+      removeItem: (key: string) => {
+        delete memoryStore[key]
+      },
+      clear: () => {},
+      key: () => null,
+      length: 0,
+    }
+
+    const testUserId = 'test-user-returning-123'
+
+    // 1. Cutoff comparison: accounts created before TOUR_RELEASE_CUTOFF are existing users
+    const userBeforeCutoff = {
+      id: testUserId,
+      created_at: '2026-11-10T12:00:00.000Z',
+    }
+    assert.strictEqual(
+      isExistingUser(userBeforeCutoff),
+      true,
+      'Account created before release cutoff must be recognized as existing user'
+    )
+    assert.strictEqual(
+      isReturningAccount(userBeforeCutoff),
+      true,
+      'isReturningAccount must delegate to isExistingUser'
+    )
+
+    // 2. Cutoff comparison: accounts created after TOUR_RELEASE_CUTOFF are new users
+    const userAfterCutoff = {
+      id: 'test-user-new-456',
+      created_at: '2026-11-12T12:00:00.000Z',
+    }
+    assert.strictEqual(
+      isExistingUser(userAfterCutoff),
+      false,
+      'Account created after release cutoff must be recognized as new user'
+    )
+    assert.strictEqual(
+      isReturningAccount(userAfterCutoff),
+      false,
+      'New user after cutoff must return false'
+    )
+
+    // Missing or invalid created_at returns false
+    assert.strictEqual(isExistingUser(null), false)
+    assert.strictEqual(isExistingUser({}), false)
+
+    // 3. Stored "shown" state: initially false
+    assert.strictEqual(isReturningPopupShown(testUserId), false)
+
+    // 4. Stored "shown" state: set after Take or Skip
+    setReturningPopupShown(testUserId)
+    assert.strictEqual(isReturningPopupShown(testUserId), true)
+    assert.strictEqual(memoryStore[`revizora_returning_popup_shown_${testUserId}`], 'true')
+
+    // Different user is isolated
+    assert.strictEqual(isReturningPopupShown('other-user'), false)
+
+    // 5. Status initially false (not completed, not skipped)
+    assert.strictEqual(isTourCompletedOrSkipped(testUserId), false)
+
+    // 6. Returning user skips: records skipped
+    setTourRunState({ status: 'dismissed', step: 0 }, testUserId)
+    assert.strictEqual(memoryStore[`revizora_tour_status_${testUserId}`], 'skipped')
+    assert.strictEqual(isTourCompletedOrSkipped(testUserId), true)
+
+    // 7. Returning user starts/replays tour: clears skip and sets running step 0
+    setTourRunState({ status: 'running', step: 0 }, testUserId)
+    assert.strictEqual(memoryStore[`revizora_tour_status_${testUserId}`], undefined)
+    assert.strictEqual(isTourCompletedOrSkipped(testUserId), false)
+
+    // 8. Tour completes step 17: records completed
+    setTourRunState({ status: 'done', step: 17 }, testUserId)
+    assert.strictEqual(memoryStore[`revizora_tour_status_${testUserId}`], 'completed')
+    assert.strictEqual(isTourCompletedOrSkipped(testUserId), true)
+
+    // Clear state
+    clearTourRunState(testUserId)
+    assert.strictEqual(memoryStore[`revizora_tour_status_${testUserId}`], undefined)
+  })
+
+  it('14. verifies navigation token logic and single source of truth step transitions', () => {
+    const useTourPath = path.resolve(
+      process.cwd(),
+      'src/components/tour/use-tour.ts'
+    )
+    const content = fs.readFileSync(useTourPath, 'utf8')
+
+    // Must have navTokenRef
+    assert.ok(
+      content.includes('navTokenRef = useRef(0)') || content.includes('navTokenRef'),
+      'use-tour.ts must declare navTokenRef'
+    )
+
+    // Must increment token on navigation
+    assert.ok(
+      content.includes('navTokenRef.current++') || content.includes('++navTokenRef.current'),
+      'use-tour.ts must increment navToken on user action'
+    )
+
+    // Must check token before applying step
+    assert.ok(
+      content.includes('token !== navTokenRef.current'),
+      'use-tour.ts must cancel pending transitions when token does not match'
+    )
+
+    // Must guard against double navigation
+    assert.ok(
+      content.includes('isNavigatingRef'),
+      'use-tour.ts must track active navigation in ref'
+    )
+
+    // Must update step in single coordinated applyStep function
+    assert.ok(
+      content.includes('applyStep'),
+      'use-tour.ts must use coordinated applyStep to maintain single source of truth'
+    )
+
+    // Must keep current step during cross-route transition instead of setting to null
+    assert.ok(
+      content.includes('pendingTargetStepRef'),
+      'use-tour.ts must track pendingTargetStepRef during cross-page transition'
+    )
+  })
+
+  it('15. verifies Error Boundary wraps ContinuousTour and handles step skipping', () => {
+    const tourComponentPath = path.resolve(
+      process.cwd(),
+      'src/components/tour/continuous-tour.tsx'
+    )
+    const content = fs.readFileSync(tourComponentPath, 'utf8')
+
+    assert.ok(
+      content.includes('class TourErrorBoundary'),
+      'continuous-tour.tsx must declare TourErrorBoundary'
+    )
+    assert.ok(
+      content.includes('componentDidCatch'),
+      'TourErrorBoundary must implement componentDidCatch'
+    )
+    assert.ok(
+      content.includes('<TourErrorBoundary'),
+      'ContinuousTour must wrap inner view in TourErrorBoundary'
+    )
+  })
+
+  it('16. verifies Settings steps 17 and 18 placements and scroll margins', () => {
+    const settingsPath = path.resolve(
+      process.cwd(),
+      'src/components/features/settings/settings-view.tsx'
+    )
+    const content = fs.readFileSync(settingsPath, 'utf8')
+
+    // tour-settings-gaps has scroll-mt
+    assert.ok(
+      content.includes('id="tour-settings-gaps"') && content.includes('scroll-mt-24'),
+      'tour-settings-gaps must have scroll-mt-24 for scroll clearance'
+    )
+
+    // tour-settings-labels is a styled card with id="tour-settings-labels"
+    assert.ok(
+      content.includes('id="tour-settings-labels"'),
+      'settings-view.tsx must contain tour-settings-labels'
+    )
+    assert.ok(
+      content.includes('Study section labels'),
+      'tour-settings-labels card must include title "Study section labels"'
+    )
+  })
+
+  it('17. verifies returning user prompt logic, cutoff comparison, shown flag, and replay', () => {
+    // 1. Cutoff logic verification
+    const cutoffDate = new Date(TOUR_RELEASE_CUTOFF)
+    assert.ok(!isNaN(cutoffDate.getTime()), 'TOUR_RELEASE_CUTOFF must be a valid ISO date string')
+
+    const beforeCutoff = new Date(cutoffDate.getTime() - 1000).toISOString()
+    const afterCutoff = new Date(cutoffDate.getTime() + 1000).toISOString()
+
+    const existingAccount = { id: 'user-before-cutoff', created_at: beforeCutoff }
+    const newAccount = { id: 'user-after-cutoff', created_at: afterCutoff }
+
+    assert.strictEqual(isExistingUser(existingAccount), true, 'User created before cutoff is an existing user')
+    assert.strictEqual(isExistingUser(newAccount), false, 'User created after cutoff is a new user')
+
+    // 2. Mock storage for shown flag and tour status
+    const store: Record<string, string> = {}
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(globalThis as any).localStorage = {
+      getItem: (key: string) => store[key] ?? null,
+      setItem: (key: string, val: string) => {
+        store[key] = val
+      },
+      removeItem: (key: string) => {
+        delete store[key]
+      },
+      clear: () => {},
+      key: () => null,
+      length: 0,
+    }
+
+    const userId = 'existing-user-999'
+
+    // 3. Existing user with prior completed tour still shows popup if shown state is false
+    // Simulate user previously completed tour:
+    store[`revizora_tour_status_${userId}`] = 'completed'
+    assert.strictEqual(isTourCompletedOrSkipped(userId), true, 'User previously completed the tour')
+    assert.strictEqual(isReturningPopupShown(userId), false, 'Shown flag is initially false')
+
+    // 4. "Shown" state set after Take:
+    // Take a quick tour sets shown flag and starts tour (status: 'running', step: 0)
+    setReturningPopupShown(userId)
+    setTourRunState({ status: 'running', step: 0 }, userId)
+    assert.strictEqual(isReturningPopupShown(userId), true, 'Shown flag is true after Take')
+    assert.strictEqual(getTourRunState(userId)?.status, 'running', 'Tour is running at step 0 after Take')
+    assert.strictEqual(isTourCompletedOrSkipped(userId), false, 'Completed flag cleared when running')
+
+    // 5. Popup does not show again once shown:
+    assert.strictEqual(isReturningPopupShown(userId), true, 'Popup marked shown will not show again')
+
+    // 6. Test "Shown" state set after Skip:
+    const skipUserId = 'existing-user-skip-888'
+    assert.strictEqual(isReturningPopupShown(skipUserId), false, 'Initially not shown')
+    setReturningPopupShown(skipUserId)
+    setTourRunState({ status: 'dismissed', step: 0 }, skipUserId)
+    assert.strictEqual(isReturningPopupShown(skipUserId), true, 'Shown flag is true after Skip')
+    assert.strictEqual(isTourCompletedOrSkipped(skipUserId), true, 'Tour is marked skipped')
+
+    // 7. New users never see popup:
+    // For new users, isExistingUser is false, so returning popup is never shown
+    assert.strictEqual(isExistingUser(newAccount), false, 'New users never match existing user criteria')
+
+    // 8. Replay works for both existing and new users:
+    // For existing user:
+    setTourRunState({ status: 'running', step: 0 }, userId)
+    assert.strictEqual(getTourRunState(userId)?.status, 'running')
+    assert.strictEqual(getTourRunState(userId)?.step, 0)
+
+    // For new user:
+    setTourRunState({ status: 'running', step: 0 }, newAccount.id)
+    assert.strictEqual(getTourRunState(newAccount.id)?.status, 'running')
+    assert.strictEqual(getTourRunState(newAccount.id)?.step, 0)
+  })
+
+  it('18. verifies Replay state, start logic bypass, Revise empty-state, and Syllabus empty-state', () => {
+    // 1. Replay sets running state at step 0 and clears completed/skipped status
+    const store: Record<string, string> = {}
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(globalThis as any).localStorage = {
+      getItem: (key: string) => store[key] ?? null,
+      setItem: (key: string, val: string) => {
+        store[key] = val
+      },
+      removeItem: (key: string) => {
+        delete store[key]
+      },
+      clear: () => {},
+      key: () => null,
+      length: 0,
+    }
+
+    const testUserId = 'replay-user-456'
+    // User had completed tour
+    store[`revizora_tour_status_${testUserId}`] = 'completed'
+    store[TOUR_STORAGE_KEY] = JSON.stringify({ status: 'done', step: 17 })
+
+    // Simulate Replay click:
+    setTourRunState({ status: 'running', step: 0 }, testUserId)
+    assert.strictEqual(store[`revizora_tour_status_${testUserId}`], undefined, 'Replay must clear completed/skipped status')
+    const replayedState = getTourRunState(testUserId)
+    assert.strictEqual(replayedState?.status, 'running', 'Replay sets status: running')
+    assert.strictEqual(replayedState?.step, 0, 'Replay sets step: 0')
+
+    // 2. Start logic in use-tour.ts verifies running state bypasses completion flag
+    const useTourContent = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/tour/use-tour.ts'),
+      'utf8'
+    )
+    assert.ok(
+      useTourContent.includes("state && state.status === 'running'") &&
+      useTourContent.includes('setShowReturningPrompt(false)'),
+      'use-tour.ts must bypass returning-user prompt and proceed straight to step resolution when tour is running'
+    )
+
+    // 3. Revise empty-state target exists with id="tour-revise-log" and non-zero card layout
+    const reviseViewContent = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/features/revise/revise-view.tsx'),
+      'utf8'
+    )
+    assert.ok(
+      reviseViewContent.includes('id="tour-revise-log"'),
+      'revise-view.tsx must contain empty-state target with id="tour-revise-log"'
+    )
+    assert.ok(
+      reviseViewContent.includes('Nothing due right now'),
+      'revise empty-state card must contain title "Nothing due right now"'
+    )
+
+    // 4. Syllabus empty-state target exists with id="tour-syllabus-subject"
+    const syllabusViewContent = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/features/syllabus/syllabus-view.tsx'),
+      'utf8'
+    )
+    assert.ok(
+      syllabusViewContent.includes('id="tour-syllabus-subject"'),
+      'syllabus-view.tsx must assign id="tour-syllabus-subject" to FirstVisitCard or empty state'
     )
   })
 })

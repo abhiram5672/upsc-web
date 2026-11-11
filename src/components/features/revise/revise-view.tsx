@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Undo2,
   Clock,
-  Loader2,
   Award,
   ChevronRight,
 } from 'lucide-react'
@@ -337,6 +336,37 @@ export function ReviseView() {
             {/* Dedicated To-Do Topics Card */}
             <TodoCard title="To-Do Topics" />
 
+            {/* Empty queue card when no revisions are due */}
+            {!firstRevisionId && (
+              <GlassCard className="p-[20px] sm:p-6 border border-black/10 dark:border-white/10">
+                <div
+                  id="tour-revise-log"
+                  className="p-4 rounded-2xl border border-dashed border-black/15 dark:border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-black/[0.02] dark:bg-white/[0.02]"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="size-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                      <CheckCircle2 className="size-5" />
+                    </div>
+                    <div>
+                      <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white">
+                        Nothing due right now
+                      </h4>
+                      <p className="text-[14px] text-slate-500 dark:text-slate-400">
+                        {allCompletedCount === 0
+                          ? 'Complete topics in the Syllabus tab to start tracking spaced revisions.'
+                          : 'No revisions are due right now. Mark completed topics in Syllabus as you study.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                    <span className="text-[13px] font-medium text-slate-400 dark:text-slate-500 px-3 py-1.5 rounded-lg border border-black/5 dark:border-white/10 bg-black/5 dark:bg-white/5">
+                      Log revision
+                    </span>
+                  </div>
+                </div>
+              </GlassCard>
+            )}
+
             {/* PRELIMS TEST SERIES (PTS) REVISIONS SECTION */}
             {ptsRevisions.length > 0 && (
               <GlassCard className="p-[24px] sm:p-7 border-indigo-500/20">
@@ -621,23 +651,6 @@ export function ReviseView() {
               </GlassCard>
             )}
             </div>
-
-            {/* EMPTY STATE */}
-            {overdueList.length === 0 && dueTodayList.length === 0 && upcomingList.length === 0 && (
-              <GlassCard className="p-[24px] sm:p-12 text-center space-y-3">
-                <div className="size-14 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="size-7" />
-                </div>
-                <h3 className="text-[20px] font-semibold text-slate-900 dark:text-white">
-                  {allCompletedCount === 0 ? 'Nothing here yet' : 'All caught up!'}
-                </h3>
-                <p className="text-[15px] text-slate-500 max-w-sm mx-auto">
-                  {allCompletedCount === 0
-                    ? 'Complete topics in the Syllabus tab to start tracking spaced revisions.'
-                    : 'No revisions are due right now. Mark completed topics in Syllabus as you study.'}
-                </p>
-              </GlassCard>
-            )}
           </div>
         )}
       </div>

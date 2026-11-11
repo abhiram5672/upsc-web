@@ -172,11 +172,26 @@ export const CONTINUOUS_TOUR_STEPS: TourStep[] = [
   },
 ]
 
-export function getTourRunState(): TourRunState | null {
+export function getTourRunState(userId?: string): TourRunState | null {
   try {
     if (typeof localStorage === 'undefined') return null
+
+    // Check account-specific status first
+    if (userId) {
+      const accountStatus = localStorage.getItem(`revizora_tour_status_${userId}`)
+      if (accountStatus === 'completed') {
+        return { status: 'done', step: CONTINUOUS_TOUR_STEPS.length - 1 }
+      }
+      if (accountStatus === 'skipped') {
+        return { status: 'dismissed', step: 0 }
+      }
+    }
+
     const raw = localStorage.getItem(TOUR_STORAGE_KEY)
     if (!raw) return null
+    if (raw === 'completed') return { status: 'done', step: CONTINUOUS_TOUR_STEPS.length - 1 }
+    if (raw === 'skipped') return { status: 'dismissed', step: 0 }
+
     const parsed = JSON.parse(raw) as TourRunState
     if (
       parsed &&
@@ -193,22 +208,94 @@ export function getTourRunState(): TourRunState | null {
   return null
 }
 
-export function setTourRunState(state: TourRunState): void {
+export function isTourCompletedOrSkipped(userId?: string): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return false
+    if (userId) {
+      const accountStatus = localStorage.getItem(`revizora_tour_status_${userId}`)
+      if (accountStatus === 'completed' || accountStatus === 'skipped') {
+        return true
+      }
+    }
+    const raw = localStorage.getItem(TOUR_STORAGE_KEY)
+    if (raw === 'completed' || raw === 'skipped') return true
+    if (raw) {
+      const parsed = JSON.parse(raw) as TourRunState
+      if (parsed?.status === 'done' || parsed?.status === 'dismissed') return true
+    }
+  } catch {
+    // Restricted environment
+  }
+  return false
+}
+
+export function setTourRunState(state: TourRunState, userId?: string): void {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(TOUR_STORAGE_KEY, JSON.stringify(state))
+      if (userId) {
+        if (state.status === 'running') {
+          localStorage.removeItem(`revizora_tour_status_${userId}`)
+        } else if (state.status === 'done') {
+          localStorage.setItem(`revizora_tour_status_${userId}`, 'completed')
+        } else if (state.status === 'dismissed') {
+          localStorage.setItem(`revizora_tour_status_${userId}`, 'skipped')
+        }
+      }
     }
   } catch {
     // Restricted environment
   }
 }
 
-export function clearTourRunState(): void {
+export function clearTourRunState(userId?: string): void {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(TOUR_STORAGE_KEY)
+      if (userId) {
+        localStorage.removeItem(`revizora_tour_status_${userId}`)
+      }
     }
   } catch {
     // Restricted environment
   }
 }
+
+// Cutoff timestamp for continuous tour release (ISO string)
+// Accounts created before this cutoff are treated as existing users.
+export const TOUR_RELEASE_CUTOFF = '2026-11-11T13:40:00.000Z'
+
+export function isExistingUser(
+  user: { created_at?: string } | null | undefined
+): boolean {
+  if (!user?.created_at) return false
+  const userCreatedAt = new Date(user.created_at).getTime()
+  const cutoffTime = new Date(TOUR_RELEASE_CUTOFF).getTime()
+  return userCreatedAt < cutoffTime
+}
+
+export function isReturningPopupShown(userId?: string): boolean {
+  try {
+    if (typeof localStorage === 'undefined' || !userId) return false
+    return localStorage.getItem(`revizora_returning_popup_shown_${userId}`) === 'true'
+  } catch {
+    return false
+  }
+}
+
+export function setReturningPopupShown(userId?: string): void {
+  try {
+    if (typeof localStorage !== 'undefined' && userId) {
+      localStorage.setItem(`revizora_returning_popup_shown_${userId}`, 'true')
+    }
+  } catch {
+    // Restricted environment
+  }
+}
+
+export function isReturningAccount(
+  user: { created_at?: string; last_sign_in_at?: string | null } | null
+): boolean {
+  return isExistingUser(user)
+}
+

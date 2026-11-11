@@ -164,7 +164,7 @@ export function TodayView() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="h-24 bg-slate-200 dark:bg-slate-800 rounded-2xl" />
                 <div className="h-24 bg-slate-200 dark:bg-slate-800 rounded-2xl" />
-                <div className="h-24 bg-slate-200 dark:bg-slate-800 rounded-2xl" />
+                <div id="tour-summary" className="h-24 bg-slate-200 dark:bg-slate-800 rounded-2xl" />
               </div>
             </GlassCard>
 
