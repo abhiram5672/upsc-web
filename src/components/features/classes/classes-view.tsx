@@ -801,18 +801,16 @@ export function ClassesView() {
 
             {filteredClasses.length === 0 ? (
               <div id="tour-classes-upcoming" className="py-12 text-center space-y-2">
-                <div id="tour-classes-status" className="contents">
-                  <div className="size-12 rounded-2xl bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-400 mx-auto">
-                    <GraduationCap className="size-6" />
-                  </div>
-                  <p className="text-[15px] font-semibold text-slate-600 dark:text-slate-400">
-                    Nothing here yet
-                  </p>
-                  <p className="text-[14px] text-slate-400 max-w-sm mx-auto">
-                    Add your coaching or lecture schedule above to keep your daily
-                    target dynamically balanced.
-                  </p>
+                <div className="size-12 rounded-2xl bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-400 mx-auto">
+                  <GraduationCap className="size-6" />
                 </div>
+                <p className="text-[15px] font-semibold text-slate-600 dark:text-slate-400">
+                  Nothing here yet
+                </p>
+                <p className="text-[14px] text-slate-400 max-w-sm mx-auto">
+                  Add your coaching or lecture schedule above to keep your daily
+                  target dynamically balanced.
+                </p>
               </div>
             ) : (
               <div className="space-y-6">
@@ -922,7 +920,7 @@ export function ClassesView() {
               />
             </div>
           ) : (
-            <div id="tour-classes-status" className="p-6 text-center text-slate-400 text-sm rounded-2xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02]">
+            <div className="p-6 text-center text-slate-400 text-sm rounded-2xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02]">
               No upcoming classes scheduled. Past classes are listed below.
             </div>
           )}

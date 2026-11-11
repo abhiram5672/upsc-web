@@ -531,12 +531,11 @@ export function SyllabusView() {
             {/* 3. TOPICS LIST GROUPED BY SUBJECT OR FIRST-VISIT / EMPTY STATE */}
             {activeTopics.length === 0 && !dismissedFirstVisit ? (
               <FirstVisitCard
-                id="tour-syllabus-subject"
                 onSuccess={handleLoadSuccess}
                 onStartOwnTopics={() => setDismissedFirstVisit(true)}
               />
             ) : sortedGroupKeys.length === 0 ? (
-              <GlassCard id="tour-syllabus-subject" className="p-8 text-center space-y-3">
+              <GlassCard className="p-8 text-center space-y-3">
                 <div className="size-12 rounded-2xl bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-400 mx-auto">
                   <BookOpen className="size-6" />
                 </div>

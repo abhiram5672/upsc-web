@@ -188,8 +188,8 @@ export function useContinuousTour() {
     })
     observerRef.current = observer
 
-    // Fallback: 5s on initial step (to allow data to load), 3s on subsequent steps
-    const waitTimeout = targetStepIndex === 0 ? 5000 : 3000
+    // Fallback: 5s on initial step (to allow data to load), 1.5s on subsequent steps
+    const waitTimeout = targetStepIndex === 0 ? 5000 : 1500
     timeoutRef.current = setTimeout(() => {
       cleanupObserver()
       const el = document.getElementById(stepObj.targetId)
@@ -197,7 +197,12 @@ export function useContinuousTour() {
         setTargetElement(el)
         setIsOpen(true)
       } else if (targetStepIndex > 0) {
-        // Skip missing intermediate step quietly
+        // Skip missing intermediate step cleanly and log dev-only warning
+        if (process.env.NODE_ENV !== 'production') {
+          console.warn(
+            `[Tour] Step "${stepObj.id}" target "#${stepObj.targetId}" not found in DOM, skipping step.`
+          )
+        }
         nextStep()
       } else {
         // On initial step, if target still not found after 5s, give up quietly
