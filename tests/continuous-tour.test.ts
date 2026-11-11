@@ -14,8 +14,8 @@ import {
 } from '../src/components/tour/tours'
 
 describe('Revizora Continuous Tour - Unit & Spec Suite (v5)', () => {
-  it('1. verifies continuous tour definition contains exactly 18 steps in order with exact copy', () => {
-    assert.strictEqual(CONTINUOUS_TOUR_STEPS.length, 18, 'Must have exactly 18 steps')
+  it('1. verifies continuous tour definition contains exactly 24 steps in order with exact copy', () => {
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS.length, 24, 'Must have exactly 24 steps')
 
     // Today (steps 0-2)
     assert.strictEqual(CONTINUOUS_TOUR_STEPS[0].route, '/today')
@@ -157,31 +157,87 @@ describe('Revizora Continuous Tour - Unit & Spec Suite (v5)', () => {
       'Set a class to Attended, Missed, Watch again or Cancelled. Attended classes update your study targets on the Today page.'
     )
 
-    // Settings (steps 15-17)
-    assert.strictEqual(CONTINUOUS_TOUR_STEPS[15].route, '/settings')
-    assert.strictEqual(CONTINUOUS_TOUR_STEPS[15].targetId, 'tour-settings-rules')
+    // Exams (steps 15-17)
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[15].route, '/pts')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[15].targetId, 'tour-exams-list')
     assert.strictEqual(CONTINUOUS_TOUR_STEPS[15].side, 'bottom')
-    assert.strictEqual(CONTINUOUS_TOUR_STEPS[15].title, 'Time allocation')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[15].title, 'Your exams')
     assert.strictEqual(
       CONTINUOUS_TOUR_STEPS[15].text,
+      "This is your Exams schedule. Each test shows its date, number, and whether you've completed it."
+    )
+
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[16].route, '/pts')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[16].targetId, 'tour-exams-topics')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[16].side, 'top')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[16].title, 'Revise after each exam')
+    assert.strictEqual(
+      CONTINUOUS_TOUR_STEPS[16].text,
+      "Once an exam topic is completed, it's scheduled for revision on the gaps set in Settings (default 1, 2, 4 and 7 days). Mark it complete from the revision or to-do section to schedule its next revision."
+    )
+
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[17].route, '/pts')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[17].targetId, 'tour-exams-score')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[17].side, 'top')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[17].title, 'Record your score')
+    assert.strictEqual(
+      CONTINUOUS_TOUR_STEPS[17].text,
+      'After a test is marked, enter your score and total marks here to track your progress.'
+    )
+
+    // Groups (steps 18-20)
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[18].route, '/groups')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[18].targetId, 'tour-groups-join')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[18].side, 'bottom')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[18].title, 'Join or create a group')
+    assert.strictEqual(
+      CONTINUOUS_TOUR_STEPS[18].text,
+      'Create a study group, or share your group code so friends can join.'
+    )
+
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[19].route, '/groups')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[19].targetId, 'tour-groups-studying')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[19].side, 'top')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[19].title, "Who's studying now")
+    assert.strictEqual(
+      CONTINUOUS_TOUR_STEPS[19].text,
+      'See which members are studying right now.'
+    )
+
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[20].route, '/groups')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[20].targetId, 'tour-groups-leaderboard')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[20].side, 'top')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[20].title, 'Leaderboard')
+    assert.strictEqual(
+      CONTINUOUS_TOUR_STEPS[20].text,
+      'Compare study hours with your group for today, this week or this month.'
+    )
+
+    // Settings (steps 21-23)
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[21].route, '/settings')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[21].targetId, 'tour-settings-rules')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[21].side, 'bottom')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[21].title, 'Time allocation')
+    assert.strictEqual(
+      CONTINUOUS_TOUR_STEPS[21].text,
       'Set how many hours you plan to study on your own for each class-hour tier. These feed your Today targets.'
     )
 
-    assert.strictEqual(CONTINUOUS_TOUR_STEPS[16].route, '/settings')
-    assert.strictEqual(CONTINUOUS_TOUR_STEPS[16].targetId, 'tour-settings-gaps')
-    assert.strictEqual(CONTINUOUS_TOUR_STEPS[16].side, 'bottom')
-    assert.strictEqual(CONTINUOUS_TOUR_STEPS[16].title, 'Revision gaps')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[22].route, '/settings')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[22].targetId, 'tour-settings-gaps')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[22].side, 'bottom')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[22].title, 'Revision gaps')
     assert.strictEqual(
-      CONTINUOUS_TOUR_STEPS[16].text,
+      CONTINUOUS_TOUR_STEPS[22].text,
       'Enter the days between reviews, for example 1, 7, 30 for syllabus topics and 1, 2, 4, 7 for mock tests.'
     )
 
-    assert.strictEqual(CONTINUOUS_TOUR_STEPS[17].route, '/settings')
-    assert.strictEqual(CONTINUOUS_TOUR_STEPS[17].targetId, 'tour-settings-labels')
-    assert.strictEqual(CONTINUOUS_TOUR_STEPS[17].side, 'bottom')
-    assert.strictEqual(CONTINUOUS_TOUR_STEPS[17].title, 'Your labels')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[23].route, '/settings')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[23].targetId, 'tour-settings-labels')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[23].side, 'bottom')
+    assert.strictEqual(CONTINUOUS_TOUR_STEPS[23].title, 'Your labels')
     assert.strictEqual(
-      CONTINUOUS_TOUR_STEPS[17].text,
+      CONTINUOUS_TOUR_STEPS[23].text,
       'Rename CA, AW and Rev to match your own study routine. Your labels appear across the app.'
     )
   })
@@ -334,7 +390,7 @@ describe('Revizora Continuous Tour - Unit & Spec Suite (v5)', () => {
     }
   })
 
-  it('8. verifies empty-data behavior across all 18 steps: 15 rendered, 3 skipped cleanly', () => {
+  it('8. verifies empty-data behavior across all 24 steps: 21 rendered, 3 skipped cleanly', () => {
     // Expected empty-data targets
     const expectedEmptyBehavior: Record<string, 'rendered' | 'skipped'> = {
       'tour-targets': 'rendered',
@@ -352,17 +408,23 @@ describe('Revizora Continuous Tour - Unit & Spec Suite (v5)', () => {
       'tour-classes-add': 'rendered',
       'tour-classes-upcoming': 'rendered',
       'tour-classes-status': 'skipped', // no class cards on empty account
+      'tour-exams-list': 'rendered',
+      'tour-exams-topics': 'rendered',
+      'tour-exams-score': 'rendered',
+      'tour-groups-join': 'rendered',
+      'tour-groups-studying': 'rendered',
+      'tour-groups-leaderboard': 'rendered',
       'tour-settings-rules': 'rendered',
       'tour-settings-gaps': 'rendered',
       'tour-settings-labels': 'rendered',
     }
 
-    assert.strictEqual(Object.keys(expectedEmptyBehavior).length, 18)
+    assert.strictEqual(Object.keys(expectedEmptyBehavior).length, 24)
 
     const renderedCount = Object.values(expectedEmptyBehavior).filter((v) => v === 'rendered').length
     const skippedCount = Object.values(expectedEmptyBehavior).filter((v) => v === 'skipped').length
 
-    assert.strictEqual(renderedCount, 15, '15 steps must render on empty account')
+    assert.strictEqual(renderedCount, 21, '21 steps must render on empty account')
     assert.strictEqual(skippedCount, 3, '3 steps without valid DOM representations must skip cleanly')
   })
 
@@ -400,6 +462,16 @@ describe('Revizora Continuous Tour - Unit & Spec Suite (v5)', () => {
     checkFileContains('src/components/features/classes/classes-view.tsx', 'tour-classes-add')
     checkFileContains('src/components/features/classes/classes-view.tsx', 'tour-classes-upcoming')
     checkFileContains('src/components/features/classes/classes-view.tsx', 'tour-classes-status')
+
+    // Exams
+    checkFileContains('src/components/features/pts/pts-view.tsx', 'tour-exams-list')
+    checkFileContains('src/components/features/pts/pts-view.tsx', 'tour-exams-topics')
+    checkFileContains('src/components/features/pts/pts-view.tsx', 'tour-exams-score')
+
+    // Groups
+    checkFileContains('src/components/features/groups/groups-view.tsx', 'tour-groups-join')
+    checkFileContains('src/components/features/groups/groups-view.tsx', 'tour-groups-studying')
+    checkFileContains('src/components/features/groups/groups-view.tsx', 'tour-groups-leaderboard')
 
     // Settings
     checkFileContains('src/components/features/settings/settings-view.tsx', 'tour-settings-rules')
@@ -576,7 +648,7 @@ describe('Revizora Continuous Tour - Unit & Spec Suite (v5)', () => {
     )
   })
 
-  it('16. verifies Settings steps 17 and 18 placements and scroll margins', () => {
+  it('16. verifies Settings steps 23 and 24 placements and scroll margins', () => {
     const settingsPath = path.resolve(
       process.cwd(),
       'src/components/features/settings/settings-view.tsx'

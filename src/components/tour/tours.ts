@@ -145,6 +145,58 @@ export const CONTINUOUS_TOUR_STEPS: TourStep[] = [
     text: 'Set a class to Attended, Missed, Watch again or Cancelled. Attended classes update your study targets on the Today page.',
   },
 
+  // Exams (/pts)
+  {
+    id: 'exams-list',
+    route: '/pts',
+    targetId: 'tour-exams-list',
+    side: 'bottom',
+    title: 'Your exams',
+    text: "This is your Exams schedule. Each test shows its date, number, and whether you've completed it.",
+  },
+  {
+    id: 'exams-topics',
+    route: '/pts',
+    targetId: 'tour-exams-topics',
+    side: 'top',
+    title: 'Revise after each exam',
+    text: "Once an exam topic is completed, it's scheduled for revision on the gaps set in Settings (default 1, 2, 4 and 7 days). Mark it complete from the revision or to-do section to schedule its next revision.",
+  },
+  {
+    id: 'exams-score',
+    route: '/pts',
+    targetId: 'tour-exams-score',
+    side: 'top',
+    title: 'Record your score',
+    text: "After a test is marked, enter your score and total marks here to track your progress.",
+  },
+
+  // Groups (/groups)
+  {
+    id: 'groups-join',
+    route: '/groups',
+    targetId: 'tour-groups-join',
+    side: 'bottom',
+    title: 'Join or create a group',
+    text: 'Create a study group, or share your group code so friends can join.',
+  },
+  {
+    id: 'groups-studying',
+    route: '/groups',
+    targetId: 'tour-groups-studying',
+    side: 'top',
+    title: "Who's studying now",
+    text: 'See which members are studying right now.',
+  },
+  {
+    id: 'groups-leaderboard',
+    route: '/groups',
+    targetId: 'tour-groups-leaderboard',
+    side: 'top',
+    title: 'Leaderboard',
+    text: 'Compare study hours with your group for today, this week or this month.',
+  },
+
   // Settings (/settings)
   {
     id: 'settings-rules',

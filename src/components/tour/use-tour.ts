@@ -13,7 +13,24 @@ import {
   setReturningPopupShown,
 } from './tours'
 
-const ALL_TOUR_ROUTES = ['/today', '/revise', '/focus', '/syllabus', '/classes', '/settings']
+const ALL_TOUR_ROUTES = [
+  '/today',
+  '/revise',
+  '/focus',
+  '/syllabus',
+  '/classes',
+  '/pts',
+  '/groups',
+  '/settings',
+]
+
+function isMatchingTourRoute(stepRoute: string, currentPath: string): boolean {
+  if (stepRoute === currentPath) return true
+  if (stepRoute === '/today' && currentPath === '/') return true
+  if (stepRoute === '/' && currentPath === '/today') return true
+  if (stepRoute === '/pts' && (currentPath === '/exams' || currentPath === '/pts-tests')) return true
+  return false
+}
 
 export function useContinuousTour() {
   const router = useRouter()
@@ -189,10 +206,7 @@ export function useContinuousTour() {
     const nextIdx = currentIdx + 1
     const nextStepObj = CONTINUOUS_TOUR_STEPS[nextIdx]
     const currentPath = typeof window !== 'undefined' ? window.location.pathname : pathname
-    const isMatchingRoute =
-      nextStepObj.route === currentPath ||
-      (nextStepObj.route === '/today' && currentPath === '/') ||
-      (nextStepObj.route === '/' && currentPath === '/today')
+    const isMatchingRoute = isMatchingTourRoute(nextStepObj.route, currentPath)
 
     cleanupObserver()
     const token = ++navTokenRef.current
@@ -256,10 +270,7 @@ export function useContinuousTour() {
     const prevIdx = currentIdx - 1
     const prevStepObj = CONTINUOUS_TOUR_STEPS[prevIdx]
     const currentPath = typeof window !== 'undefined' ? window.location.pathname : pathname
-    const isMatchingRoute =
-      prevStepObj.route === currentPath ||
-      (prevStepObj.route === '/today' && currentPath === '/') ||
-      (prevStepObj.route === '/' && currentPath === '/today')
+    const isMatchingRoute = isMatchingTourRoute(prevStepObj.route, currentPath)
 
     cleanupObserver()
     const token = ++navTokenRef.current
@@ -480,10 +491,7 @@ export function useContinuousTour() {
 
     // 4. Verify route match
     const currentPath = typeof window !== 'undefined' ? window.location.pathname : pathname
-    const isMatchingRoute =
-      stepObj.route === currentPath ||
-      (stepObj.route === '/today' && currentPath === '/') ||
-      (stepObj.route === '/' && currentPath === '/today')
+    const isMatchingRoute = isMatchingTourRoute(stepObj.route, currentPath)
 
     if (!isMatchingRoute) {
       // Still on intermediate route, start navigation

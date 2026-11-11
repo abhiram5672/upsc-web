@@ -4,11 +4,8 @@ import React, { useState } from 'react'
 import {
   Calendar,
   CheckCircle2,
-  Clock,
   Edit2,
   MoreVertical,
-  Plus,
-  RotateCcw,
   Trash2,
   Undo2,
   ChevronDown,
@@ -28,10 +25,11 @@ import { getKolkataTodayString } from '@/lib/kolkata-date'
 interface PtsTestCardProps {
   card: PtsCard
   onEdit: (card: PtsCard) => void
+  isFirstCard?: boolean
 }
 
-export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
-  const [expanded, setExpanded] = useState(false)
+export function PtsTestCard({ card, onEdit, isFirstCard = false }: PtsTestCardProps) {
+  const [expanded, setExpanded] = useState(isFirstCard)
   const [newTopicLabel, setNewTopicLabel] = useState('')
   const [addingTopic, setAddingTopic] = useState(false)
   const [editingTopicId, setEditingTopicId] = useState<string | null>(null)
@@ -182,6 +180,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
 
   return (
     <div
+      id={isFirstCard ? 'tour-exams-list' : undefined}
       className={cn(
         'relative flex flex-col rounded-3xl transition-all duration-200',
         'bg-white/80 dark:bg-slate-900/80 backdrop-blur-md',
@@ -291,12 +290,24 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
             <span className="tabular-nums">{dateFormatted}</span>
           </div>
 
-          {card.score != null && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[13px] font-semibold bg-[#FFD93B] text-[#1B1A4B] tabular-nums">
+          <div
+            id={isFirstCard ? 'tour-exams-score' : undefined}
+            className="inline-flex items-center"
+          >
+            <button
+              type="button"
+              onClick={() => onEdit(card)}
+              className={cn(
+                'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[13px] font-semibold tabular-nums transition-all cursor-pointer',
+                card.score != null
+                  ? 'bg-[#FFD93B] text-[#1B1A4B]'
+                  : 'bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-300 hover:bg-black/10 dark:hover:bg-white/15'
+              )}
+            >
               <Award className="size-3.5" />
-              Score: {card.score}
-            </span>
-          )}
+              <span>{card.score != null ? `Score: ${card.score}` : 'Record score'}</span>
+            </button>
+          </div>
 
           {isArt && card.covers.length > 0 && (
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[13px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
@@ -346,7 +357,10 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
       {/* 4. Expanded Topics Section                               */}
       {/* ========================================================= */}
       {expanded && (
-        <div className="px-5 pb-5 pt-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 space-y-2">
+        <div
+          id={isFirstCard ? 'tour-exams-topics' : undefined}
+          className="px-5 pb-5 pt-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 space-y-2"
+        >
           {isMockOrComp ? (
             <p className="text-center py-3 text-xs text-slate-500 font-medium">
               Whole UPSC Syllabus Coverage

@@ -189,8 +189,30 @@ function ContinuousTourInner() {
           setTargetRect(newRect)
           setTargetRadius(rawRadius)
         }
-      } else if (targetElement && !targetElement.isConnected) {
-        if (lastRectRef.current !== null) {
+      } else if (currentStep) {
+        const reacquired = document.getElementById(currentStep.targetId)
+        if (reacquired && reacquired.isConnected) {
+          const r = reacquired.getBoundingClientRect()
+          const computed = window.getComputedStyle(reacquired)
+          const rawRadius = parseFloat(computed.borderRadius) || 0
+          const newRect: Rect = {
+            top: r.top,
+            left: r.left,
+            bottom: r.bottom,
+            right: r.right,
+            width: r.width,
+            height: r.height,
+          }
+          if (
+            !rectEquals(lastRectRef.current, newRect) ||
+            Math.abs(lastRadiusRef.current - rawRadius) > 0.5
+          ) {
+            lastRectRef.current = newRect
+            lastRadiusRef.current = rawRadius
+            setTargetRect(newRect)
+            setTargetRadius(rawRadius)
+          }
+        } else if (lastRectRef.current !== null) {
           lastRectRef.current = null
           setTargetRect(null)
         }
@@ -211,7 +233,7 @@ function ContinuousTourInner() {
       cancelAnimationFrame(rafId)
       ro.disconnect()
     }
-  }, [isOpen, targetElement])
+  }, [isOpen, targetElement, currentStep])
 
   // Scroll target into view once per step if not fully visible
   // If target is tall (e.g. settings cards > viewport height - 80), scroll to block: 'start' so header is visible
