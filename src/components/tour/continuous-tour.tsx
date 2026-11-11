@@ -350,10 +350,10 @@ export function ContinuousTour() {
           y="0"
           width="100%"
           height="100%"
-          fill="rgba(0, 0, 0, 0.45)"
+          fill="rgba(0, 0, 0, 0.32)"
           style={{
-            backdropFilter: 'blur(6px)',
-            WebkitBackdropFilter: 'blur(6px)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
           }}
           mask={`url(#${maskId})`}
         />
