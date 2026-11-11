@@ -5,13 +5,10 @@ import path from 'node:path'
 import {
   CONTINUOUS_TOUR_STEPS,
   TOUR_STORAGE_KEY,
-  TOUR_RELEASE_CUTOFF,
   getTourRunState,
   setTourRunState,
   clearTourRunState,
   isTourCompletedOrSkipped,
-  isReturningAccount,
-  isExistingUser,
   isReturningPopupShown,
   setReturningPopupShown,
 } from '../src/components/tour/tours'
@@ -463,7 +460,7 @@ describe('Revizora Continuous Tour - Unit & Spec Suite (v5)', () => {
     )
   })
 
-  it('13. verifies new-user path and returning-user path with prompt skip and acceptance', () => {
+  it('13. verifies popup prompt logic: shows to every account once, Take starts step 1, Skip records skipped, and Replay bypasses popup', () => {
     const memoryStore: Record<string, string> = {}
     ;(globalThis as unknown as { localStorage: Storage }).localStorage = {
       getItem: (key: string) => memoryStore[key] || null,
@@ -478,48 +475,12 @@ describe('Revizora Continuous Tour - Unit & Spec Suite (v5)', () => {
       length: 0,
     }
 
-    const testUserId = 'test-user-returning-123'
+    const testUserId = 'test-user-all-123'
 
-    // 1. Cutoff comparison: accounts created before TOUR_RELEASE_CUTOFF are existing users
-    const userBeforeCutoff = {
-      id: testUserId,
-      created_at: '2026-11-10T12:00:00.000Z',
-    }
-    assert.strictEqual(
-      isExistingUser(userBeforeCutoff),
-      true,
-      'Account created before release cutoff must be recognized as existing user'
-    )
-    assert.strictEqual(
-      isReturningAccount(userBeforeCutoff),
-      true,
-      'isReturningAccount must delegate to isExistingUser'
-    )
-
-    // 2. Cutoff comparison: accounts created after TOUR_RELEASE_CUTOFF are new users
-    const userAfterCutoff = {
-      id: 'test-user-new-456',
-      created_at: '2026-11-12T12:00:00.000Z',
-    }
-    assert.strictEqual(
-      isExistingUser(userAfterCutoff),
-      false,
-      'Account created after release cutoff must be recognized as new user'
-    )
-    assert.strictEqual(
-      isReturningAccount(userAfterCutoff),
-      false,
-      'New user after cutoff must return false'
-    )
-
-    // Missing or invalid created_at returns false
-    assert.strictEqual(isExistingUser(null), false)
-    assert.strictEqual(isExistingUser({}), false)
-
-    // 3. Stored "shown" state: initially false
+    // 1. Stored "shown" state: initially false for any account
     assert.strictEqual(isReturningPopupShown(testUserId), false)
 
-    // 4. Stored "shown" state: set after Take or Skip
+    // 2. Stored "shown" state: set after Take or Skip
     setReturningPopupShown(testUserId)
     assert.strictEqual(isReturningPopupShown(testUserId), true)
     assert.strictEqual(memoryStore[`revizora_returning_popup_shown_${testUserId}`], 'true')
@@ -527,20 +488,20 @@ describe('Revizora Continuous Tour - Unit & Spec Suite (v5)', () => {
     // Different user is isolated
     assert.strictEqual(isReturningPopupShown('other-user'), false)
 
-    // 5. Status initially false (not completed, not skipped)
+    // 3. Status initially false (not completed, not skipped)
     assert.strictEqual(isTourCompletedOrSkipped(testUserId), false)
 
-    // 6. Returning user skips: records skipped
+    // 4. User skips: records skipped
     setTourRunState({ status: 'dismissed', step: 0 }, testUserId)
     assert.strictEqual(memoryStore[`revizora_tour_status_${testUserId}`], 'skipped')
     assert.strictEqual(isTourCompletedOrSkipped(testUserId), true)
 
-    // 7. Returning user starts/replays tour: clears skip and sets running step 0
+    // 5. User starts/replays tour: clears skip and sets running step 0 (starts step 1)
     setTourRunState({ status: 'running', step: 0 }, testUserId)
     assert.strictEqual(memoryStore[`revizora_tour_status_${testUserId}`], undefined)
     assert.strictEqual(isTourCompletedOrSkipped(testUserId), false)
 
-    // 8. Tour completes step 17: records completed
+    // 6. Tour completes step 17: records completed
     setTourRunState({ status: 'done', step: 17 }, testUserId)
     assert.strictEqual(memoryStore[`revizora_tour_status_${testUserId}`], 'completed')
     assert.strictEqual(isTourCompletedOrSkipped(testUserId), true)
@@ -639,21 +600,8 @@ describe('Revizora Continuous Tour - Unit & Spec Suite (v5)', () => {
     )
   })
 
-  it('17. verifies returning user prompt logic, cutoff comparison, shown flag, and replay', () => {
-    // 1. Cutoff logic verification
-    const cutoffDate = new Date(TOUR_RELEASE_CUTOFF)
-    assert.ok(!isNaN(cutoffDate.getTime()), 'TOUR_RELEASE_CUTOFF must be a valid ISO date string')
-
-    const beforeCutoff = new Date(cutoffDate.getTime() - 1000).toISOString()
-    const afterCutoff = new Date(cutoffDate.getTime() + 1000).toISOString()
-
-    const existingAccount = { id: 'user-before-cutoff', created_at: beforeCutoff }
-    const newAccount = { id: 'user-after-cutoff', created_at: afterCutoff }
-
-    assert.strictEqual(isExistingUser(existingAccount), true, 'User created before cutoff is an existing user')
-    assert.strictEqual(isExistingUser(newAccount), false, 'User created after cutoff is a new user')
-
-    // 2. Mock storage for shown flag and tour status
+  it('17. verifies popup logic across all accounts: every account shows popup once, Take starts step 1, Skip never shows it again, Replay skips popup', () => {
+    // 1. Mock storage for shown flag and tour status
     const store: Record<string, string> = {}
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ;(globalThis as any).localStorage = {
@@ -669,47 +617,36 @@ describe('Revizora Continuous Tour - Unit & Spec Suite (v5)', () => {
       length: 0,
     }
 
-    const userId = 'existing-user-999'
+    const newUserId = 'new-user-101'
+    const existingUserId = 'existing-user-999'
 
-    // 3. Existing user with prior completed tour still shows popup if shown state is false
-    // Simulate user previously completed tour:
-    store[`revizora_tour_status_${userId}`] = 'completed'
-    assert.strictEqual(isTourCompletedOrSkipped(userId), true, 'User previously completed the tour')
-    assert.strictEqual(isReturningPopupShown(userId), false, 'Shown flag is initially false')
+    // 2. Every account shows popup once: initially false for both new and existing accounts
+    assert.strictEqual(isReturningPopupShown(newUserId), false, 'New user popup shown flag is initially false')
+    assert.strictEqual(isReturningPopupShown(existingUserId), false, 'Existing user popup shown flag is initially false')
 
-    // 4. "Shown" state set after Take:
-    // Take a quick tour sets shown flag and starts tour (status: 'running', step: 0)
-    setReturningPopupShown(userId)
-    setTourRunState({ status: 'running', step: 0 }, userId)
-    assert.strictEqual(isReturningPopupShown(userId), true, 'Shown flag is true after Take')
-    assert.strictEqual(getTourRunState(userId)?.status, 'running', 'Tour is running at step 0 after Take')
-    assert.strictEqual(isTourCompletedOrSkipped(userId), false, 'Completed flag cleared when running')
+    // 3. Take starts step 1: sets shown flag and sets status 'running' at step 0
+    setReturningPopupShown(newUserId)
+    setTourRunState({ status: 'running', step: 0 }, newUserId)
+    assert.strictEqual(isReturningPopupShown(newUserId), true, 'Shown flag is true after Take')
+    assert.strictEqual(getTourRunState(newUserId)?.status, 'running', 'Tour is running at step 0 (step 1 in UI) after Take')
+    assert.strictEqual(getTourRunState(newUserId)?.step, 0)
+    assert.strictEqual(isTourCompletedOrSkipped(newUserId), false, 'Not skipped or completed when running')
 
-    // 5. Popup does not show again once shown:
-    assert.strictEqual(isReturningPopupShown(userId), true, 'Popup marked shown will not show again')
-
-    // 6. Test "Shown" state set after Skip:
-    const skipUserId = 'existing-user-skip-888'
+    // 4. Skip never shows it again: sets shown flag and marks status 'skipped'
+    const skipUserId = 'skip-user-888'
     assert.strictEqual(isReturningPopupShown(skipUserId), false, 'Initially not shown')
     setReturningPopupShown(skipUserId)
     setTourRunState({ status: 'dismissed', step: 0 }, skipUserId)
     assert.strictEqual(isReturningPopupShown(skipUserId), true, 'Shown flag is true after Skip')
     assert.strictEqual(isTourCompletedOrSkipped(skipUserId), true, 'Tour is marked skipped')
+    // Subsequent check: shown flag prevents popup from showing again
+    assert.strictEqual(isReturningPopupShown(skipUserId), true, 'Popup marked shown will never show again')
 
-    // 7. New users never see popup:
-    // For new users, isExistingUser is false, so returning popup is never shown
-    assert.strictEqual(isExistingUser(newAccount), false, 'New users never match existing user criteria')
-
-    // 8. Replay works for both existing and new users:
-    // For existing user:
-    setTourRunState({ status: 'running', step: 0 }, userId)
-    assert.strictEqual(getTourRunState(userId)?.status, 'running')
-    assert.strictEqual(getTourRunState(userId)?.step, 0)
-
-    // For new user:
-    setTourRunState({ status: 'running', step: 0 }, newAccount.id)
-    assert.strictEqual(getTourRunState(newAccount.id)?.status, 'running')
-    assert.strictEqual(getTourRunState(newAccount.id)?.step, 0)
+    // 5. Replay skips popup: sets status 'running', step 0, and clears skipped/completed status
+    setTourRunState({ status: 'running', step: 0 }, skipUserId)
+    assert.strictEqual(getTourRunState(skipUserId)?.status, 'running')
+    assert.strictEqual(getTourRunState(skipUserId)?.step, 0)
+    assert.strictEqual(isTourCompletedOrSkipped(skipUserId), false, 'Cleared skipped status on Replay')
   })
 
   it('18. verifies Replay state, start logic bypass, Revise empty-state, and Syllabus empty-state', () => {

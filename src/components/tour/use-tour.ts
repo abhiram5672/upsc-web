@@ -9,7 +9,6 @@ import {
   getTourRunState,
   setTourRunState,
   isTourCompletedOrSkipped,
-  isExistingUser,
   isReturningPopupShown,
   setReturningPopupShown,
 } from './tours'
@@ -405,7 +404,7 @@ export function useContinuousTour() {
     }
 
     // 1. Check current stored state
-    let state = getTourRunState(userId)
+    const state = getTourRunState(userId)
 
     // If tour is actively in 'running' state (from ongoing tour or Replay click),
     // start or resume the tour immediately without showing returning-user popup or early bailout
@@ -416,9 +415,8 @@ export function useContinuousTour() {
         }
       })
     } else {
-      // Existing user logic: accounts created before TOUR_RELEASE_CUTOFF
-      // Show one-time popup on /today on first login after release, whether or not completed previously.
-      if (currentUser && isExistingUser(currentUser)) {
+      // Show one-time popup to all users (new and existing accounts) on /today
+      if (currentUser) {
         const alreadyShown = isReturningPopupShown(userId)
         if (!alreadyShown) {
           const sessionShown = userId
@@ -450,12 +448,6 @@ export function useContinuousTour() {
       const alreadyCompletedOrSkipped = isTourCompletedOrSkipped(userId)
       if (alreadyCompletedOrSkipped) {
         return
-      }
-
-      // New users (accounts created after release cutoff): auto-start on /today with no popup
-      if (!state && isTodayPage && currentUser && !isExistingUser(currentUser)) {
-        state = { status: 'running', step: 0 }
-        setTourRunState(state, userId)
       }
     }
 

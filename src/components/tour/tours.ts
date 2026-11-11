@@ -261,19 +261,6 @@ export function clearTourRunState(userId?: string): void {
   }
 }
 
-// Cutoff timestamp for continuous tour release (ISO string)
-// Accounts created before this cutoff are treated as existing users.
-export const TOUR_RELEASE_CUTOFF = '2026-11-11T13:40:00.000Z'
-
-export function isExistingUser(
-  user: { created_at?: string } | null | undefined
-): boolean {
-  if (!user?.created_at) return false
-  const userCreatedAt = new Date(user.created_at).getTime()
-  const cutoffTime = new Date(TOUR_RELEASE_CUTOFF).getTime()
-  return userCreatedAt < cutoffTime
-}
-
 export function isReturningPopupShown(userId?: string): boolean {
   try {
     if (typeof localStorage === 'undefined' || !userId) return false
@@ -291,11 +278,5 @@ export function setReturningPopupShown(userId?: string): void {
   } catch {
     // Restricted environment
   }
-}
-
-export function isReturningAccount(
-  user: { created_at?: string; last_sign_in_at?: string | null } | null
-): boolean {
-  return isExistingUser(user)
 }
 
