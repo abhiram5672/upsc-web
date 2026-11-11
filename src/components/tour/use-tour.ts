@@ -108,8 +108,8 @@ export function useContinuousTour() {
     // 1. Check current stored state
     let state = getTourRunState()
 
-    // 2. If no state exists yet and user visits /today, auto-start
-    if (!state && pathname === '/today') {
+    const isTodayPage = pathname === '/today' || pathname === '/'
+    if (!state && isTodayPage) {
       state = { status: 'running', step: 0 }
       setTourRunState(state)
     }
@@ -142,7 +142,12 @@ export function useContinuousTour() {
     }
 
     // 5. If step belongs to another route, navigate to it
-    if (stepObj.route !== pathname) {
+    const isMatchingRoute =
+      stepObj.route === pathname ||
+      (stepObj.route === '/today' && pathname === '/') ||
+      (stepObj.route === '/' && pathname === '/today')
+
+    if (!isMatchingRoute) {
       cleanupObserver()
       requestAnimationFrame(() => {
         setIsOpen((prev) => (prev ? false : prev))
@@ -183,18 +188,23 @@ export function useContinuousTour() {
     })
     observerRef.current = observer
 
-    // 3-second fallback: if target still not found, skip step quietly
+    // Fallback: 5s on initial step (to allow data to load), 3s on subsequent steps
+    const waitTimeout = targetStepIndex === 0 ? 5000 : 3000
     timeoutRef.current = setTimeout(() => {
       cleanupObserver()
       const el = document.getElementById(stepObj.targetId)
       if (el) {
         setTargetElement(el)
         setIsOpen(true)
-      } else {
-        // Skip missing step
+      } else if (targetStepIndex > 0) {
+        // Skip missing intermediate step quietly
         nextStep()
+      } else {
+        // On initial step, if target still not found after 5s, give up quietly
+        setIsOpen(false)
+        setTargetElement(null)
       }
-    }, 3000)
+    }, waitTimeout)
 
     return () => {
       cleanupObserver()
