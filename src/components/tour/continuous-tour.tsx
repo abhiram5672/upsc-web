@@ -225,8 +225,8 @@ export function ContinuousTour() {
   }
 
   const isMobile = viewportSize.width < 640
-  const padding = 8
-  const ringRadius = Math.max(8, targetRadius + padding)
+  const padding = 4
+  const ringRadius = targetRadius === 0 ? 0 : targetRadius >= 999 ? 9999 : targetRadius + padding
 
   // Cut-out rect dimensions (fallback to center of screen if not measured yet)
   const cutoutRect = targetRect
@@ -321,17 +321,18 @@ export function ContinuousTour() {
       className="fixed inset-0 z-[10000] pointer-events-none"
       style={{ overflow: 'hidden' }}
     >
-      {/* 1. Global SVG Dim & Blur Mask Overlay */}
+      {/* 1. Global Dim & Blur Mask Overlay */}
+      {/* SVG mask definition */}
       <svg
-        className="fixed inset-0 w-full h-full pointer-events-none"
-        style={{ width: '100vw', height: '100vh' }}
+        className="fixed inset-0 w-0 h-0 pointer-events-none"
+        style={{ width: 0, height: 0, position: 'absolute' }}
         aria-hidden="true"
       >
         <defs>
           <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
             {/* White covers entire viewport (visible dim & blur) */}
             <rect x="0" y="0" width="100%" height="100%" fill="white" />
-            {/* Black rounded rect cuts out the target (fully transparent) */}
+            {/* Black rounded rect cuts out the target (fully transparent, original colors preserved) */}
             <rect
               x={cutoutRect.x}
               y={cutoutRect.y}
@@ -343,21 +344,21 @@ export function ContinuousTour() {
             />
           </mask>
         </defs>
-
-        {/* Viewport Dim & Blur Rect masked with cut-out */}
-        <rect
-          x="0"
-          y="0"
-          width="100%"
-          height="100%"
-          fill="rgba(0, 0, 0, 0.32)"
-          style={{
-            backdropFilter: 'blur(12px)',
-            WebkitBackdropFilter: 'blur(12px)',
-          }}
-          mask={`url(#${maskId})`}
-        />
       </svg>
+
+      {/* Viewport Dim & Blur Overlay div masked by the SVG mask */}
+      <div
+        className="fixed inset-0 w-full h-full pointer-events-none"
+        style={{
+          width: '100vw',
+          height: '100vh',
+          backgroundColor: 'rgba(0, 0, 0, 0.32)',
+          backdropFilter: 'blur(12px)',
+          WebkitBackdropFilter: 'blur(12px)',
+          mask: `url(#${maskId})`,
+          WebkitMask: `url(#${maskId})`,
+        }}
+      />
 
       {/* 2. 2px Pulsing Highlight Ring around target */}
       {targetRect && (
@@ -371,6 +372,7 @@ export function ContinuousTour() {
             borderRadius: `${ringRadius}px`,
             border: `2px solid ${currentAccentColor}`,
             boxShadow: `0 0 16px ${currentAccentColor}44`,
+            boxSizing: 'border-box',
             animation: 'tour-ring-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
           }}
         />
