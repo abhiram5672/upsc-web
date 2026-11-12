@@ -141,6 +141,13 @@ describe('Feature 2: Edit Logged Time & Overlap Validation', () => {
     ]
 
     // 1. Completely inside existing session [10:15 - 10:45]
+    assert.equal(
+      checkSessionOverlap(
+        { id: 's-new', startTime: `${baseDay}T10:15:00.000Z`, endTime: `${baseDay}T10:45:00.000Z` },
+        existingSessions
+      ),
+      true
+    )
     const inside = validateTimeLogSession({
       id: 's-new',
       startTime: `${baseDay}T10:15:00.000Z`,

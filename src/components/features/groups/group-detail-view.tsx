@@ -92,7 +92,6 @@ function MemberStudiedBadge({
   useEffect(() => {
     if (!isStudying) return
 
-    setNowMs(Date.now())
     const timer = setInterval(() => setNowMs(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [isStudying, startedAt])
@@ -141,6 +140,12 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
   const [isEditingName, setIsEditingName] = useState(false)
   const [editNameValue, setEditNameValue] = useState('')
   const [nameError, setNameError] = useState<string | null>(null)
+  const [nowMs, setNowMs] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 15000)
+    return () => clearInterval(timer)
+  }, [])
 
   const topRowRef = useRef<HTMLDivElement | null>(null)
 
@@ -298,7 +303,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
       const gB = getGroupWeight(b)
       if (gA !== gB) return gA - gB
 
-      const now = Date.now()
+      const now = nowMs
       const totalA =
         (dailySecondsMap[a.user_id] || 0) +
         (gA === 1 ? getLiveSeconds(a.started_at, now) : 0)
@@ -309,7 +314,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
 
       return a.display_name.localeCompare(b.display_name)
     })
-  }, [liveMembers, dailySecondsMap, onlineUserIds, currentUserId])
+  }, [liveMembers, dailySecondsMap, onlineUserIds, currentUserId, nowMs])
 
   // Count online/studying members
   const onlineCount = useMemo(() => {
@@ -349,13 +354,13 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
 
   // Total studied today across the group (daily completed + live elapsed for online members)
   const groupTotalSeconds = useMemo(() => {
-    const now = Date.now()
+    const now = nowMs
     return liveMembers.reduce((sum, m) => {
       const completed = dailySecondsMap[m.user_id] || 0
       const live = m.is_studying && !m.is_paused ? getLiveSeconds(m.started_at, now) : 0
       return sum + completed + live
     }, 0)
-  }, [liveMembers, dailySecondsMap])
+  }, [liveMembers, dailySecondsMap, nowMs])
 
   // Check if any study time was logged in current leaderboard period
   const hasLoggedTime = useMemo(() => {
