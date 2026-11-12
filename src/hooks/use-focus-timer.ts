@@ -17,7 +17,7 @@ import {
 } from '@/lib/focus/timer-logic'
 
 export interface RunningTimer {
-  activity: 'ca' | 'aw' | 'rev'
+  activity: string
   subject: string
   topic: string
   start: Date
@@ -30,7 +30,7 @@ export interface TimeSession {
   log_date: string
   subject: string
   topic: string
-  activity: 'ca' | 'aw' | 'rev'
+  activity: string
   start_time: string
   end_time: string
   durationMinutes: number
@@ -68,7 +68,7 @@ export function useFocusTimer() {
       const pausedAt = data.paused_at ? new Date(data.paused_at) : null
 
       return {
-        activity: data.activity as 'ca' | 'aw' | 'rev',
+        activity: String(data.activity || 'ca'),
         subject: data.subject,
         topic: data.topic || '',
         start: new Date(data.start_time),
@@ -107,7 +107,7 @@ export function useFocusTimer() {
           log_date: row.log_date,
           subject: row.subject,
           topic: row.topic || '',
-          activity: row.activity as 'ca' | 'aw' | 'rev',
+          activity: String(row.activity || 'ca'),
           start_time: row.start_time,
           end_time: row.end_time,
           durationMinutes,
@@ -138,11 +138,14 @@ export function useFocusTimer() {
   const startTimerMutation = useMutation<
     void,
     Error,
-    { activity: 'ca' | 'aw' | 'rev'; subject?: string; topic?: string }
+    { activity: string; subject?: string; topic?: string }
   >({
     mutationFn: async ({ activity, subject, topic }) => {
       const startTime = new Date()
-      const subj = subject || ACTIVITIES[activity].fullLabel
+      const subj =
+        subject ||
+        (ACTIVITIES as Record<string, { fullLabel: string }>)[activity]?.fullLabel ||
+        activity
       const top = topic || ''
 
       const { error } = await startTimerRpc(supabase, {
@@ -158,7 +161,10 @@ export function useFocusTimer() {
       await queryClient.cancelQueries({ queryKey: ['active_timer'] })
       queryClient.setQueryData<RunningTimer | null>(['active_timer'], () => ({
         activity,
-        subject: subject || ACTIVITIES[activity].fullLabel,
+        subject:
+          subject ||
+          (ACTIVITIES as Record<string, { fullLabel: string }>)[activity]?.fullLabel ||
+          activity,
         topic: topic || '',
         start: new Date(),
       }))
@@ -289,23 +295,27 @@ export function useFocusTimer() {
 
   // Calculations for today's accumulated duration per activity
   const sessions = sessionsQuery.data || []
-  const todayMinutesByActivity = {
+  const todayMinutesByActivity: Record<string, number> = {
     ca: sessions.filter((s) => s.activity === 'ca').reduce((sum, s) => sum + s.durationMinutes, 0),
     aw: sessions.filter((s) => s.activity === 'aw').reduce((sum, s) => sum + s.durationMinutes, 0),
     rev: sessions.filter((s) => s.activity === 'rev').reduce((sum, s) => sum + s.durationMinutes, 0),
   }
 
-  const todaySecondsByActivity = {
+  const todaySecondsByActivity: Record<string, number> = {
     ca: sessions.filter((s) => s.activity === 'ca').reduce((sum, s) => sum + s.durationSeconds, 0),
     aw: sessions.filter((s) => s.activity === 'aw').reduce((sum, s) => sum + s.durationSeconds, 0),
     rev: sessions.filter((s) => s.activity === 'rev').reduce((sum, s) => sum + s.durationSeconds, 0),
   }
 
-  const totalMinutesToday =
-    todayMinutesByActivity.ca + todayMinutesByActivity.aw + todayMinutesByActivity.rev
+  for (const s of sessions) {
+    if (s.activity !== 'ca' && s.activity !== 'aw' && s.activity !== 'rev') {
+      todayMinutesByActivity[s.activity] = (todayMinutesByActivity[s.activity] || 0) + s.durationMinutes
+      todaySecondsByActivity[s.activity] = (todaySecondsByActivity[s.activity] || 0) + s.durationSeconds
+    }
+  }
 
-  const totalSecondsToday =
-    todaySecondsByActivity.ca + todaySecondsByActivity.aw + todaySecondsByActivity.rev
+  const totalMinutesToday = Object.values(todayMinutesByActivity).reduce((sum, m) => sum + m, 0)
+  const totalSecondsToday = Object.values(todaySecondsByActivity).reduce((sum, s) => sum + s, 0)
 
   return {
     running,

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 export interface StartTimerParams {
-  p_activity: 'ca' | 'aw' | 'rev'
+  p_activity: string
   p_subject: string
   p_topic: string
   p_start: string
