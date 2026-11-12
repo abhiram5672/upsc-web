@@ -240,8 +240,9 @@ describe('Focus Timer Phone Notifications Suite', () => {
 
       assert.equal(result, true)
       assert.equal(shownTitle, 'Studying: Current Affairs')
-      assert.equal(shownOptions?.tag, 'revizora-timer')
-      assert.equal(shownOptions?.renotify, false)
+      const options = shownOptions as NotificationPayloadOptions | null
+      assert.equal(options?.tag, 'revizora-timer')
+      assert.equal(options?.renotify, false)
     })
 
     it('closes notification on stopped state (state=null)', async () => {
