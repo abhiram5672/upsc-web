@@ -1,8 +1,8 @@
 'use client'
 
-import React, { useState, useRef, useEffect, useMemo } from 'react'
+import React, { useState, useRef, useEffect, useMemo, useCallback, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Clock, ChevronDown, Check } from 'lucide-react'
+import { Clock, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppTheme } from '@/context/theme-context'
 
@@ -15,6 +15,7 @@ export interface TimePickerProps {
   className?: string
   required?: boolean
   align?: 'left' | 'right' | 'auto'
+  'data-testid'?: string
 }
 
 // Convert 24-hour "HH:mm" to 12-hour display "hh:mm AM/PM"
@@ -54,6 +55,7 @@ interface TimePickerCoords {
   left: number
   width: number
   openUpwards: boolean
+  openLeftwards: boolean
 }
 
 export function TimePicker({
@@ -64,20 +66,19 @@ export function TimePicker({
   disabled = false,
   className,
   align = 'auto',
+  'data-testid': dataTestId,
 }: TimePickerProps) {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
-  const [mounted, setMounted] = useState(false)
+  const isMounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  )
   const [isOpen, setIsOpen] = useState(false)
-  const [openUpwards, setOpenUpwards] = useState(false)
-  const [openLeftwards, setOpenLeftwards] = useState(false)
   const [coords, setCoords] = useState<TimePickerCoords | null>(null)
 
   const containerRef = useRef<HTMLDivElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
 
   // Current selected 12h pieces
   const { selectedHour, selectedMinute, selectedPeriod } = useMemo(() => {
@@ -92,7 +93,7 @@ export function TimePicker({
     return { selectedHour: h12, selectedMinute: m, selectedPeriod: period }
   }, [value])
 
-  const calculateCoords = (): TimePickerCoords | null => {
+  const calculateCoords = useCallback((): TimePickerCoords | null => {
     if (!containerRef.current || typeof window === 'undefined') return null
     const rect = containerRef.current.getBoundingClientRect()
     const popoverWidth = 290
@@ -122,7 +123,6 @@ export function TimePicker({
 
     // Only open upwards if bottom space is restricted AND top space is genuinely sufficient
     const openUp = spaceBelow < approxHeight && spaceAbove > spaceBelow
-    setOpenUpwards(openUp)
 
     let openLeft = false
     if (align === 'right') {
@@ -131,7 +131,6 @@ export function TimePicker({
       const spaceRight = window.innerWidth - rect.left
       const spaceLeft = rect.right
       openLeft = spaceRight < popoverWidth && spaceLeft >= popoverWidth
-      setOpenLeftwards(openLeft)
     }
 
     const width = Math.min(290, window.innerWidth - 32)
@@ -150,8 +149,8 @@ export function TimePicker({
       top = Math.min(rect.bottom + 6, window.innerHeight - approxHeight - 16)
     }
 
-    return { top, left, width, openUpwards: openUp }
-  }
+    return { top, left, width, openUpwards: openUp, openLeftwards: openLeft }
+  }, [align])
 
   // Handle outside click, escape, and reposition on scroll/resize
   useEffect(() => {
@@ -196,7 +195,7 @@ export function TimePicker({
       window.removeEventListener('resize', updatePosition)
       window.removeEventListener('scroll', updatePosition, true)
     }
-  }, [isOpen, align])
+  }, [isOpen, calculateCoords])
 
   const handleToggle = () => {
     if (disabled) return
@@ -235,6 +234,7 @@ export function TimePicker({
       {/* Trigger Button */}
       <button
         id={id}
+        data-testid={dataTestId}
         type="button"
         disabled={disabled}
         onClick={handleToggle}
@@ -268,7 +268,7 @@ export function TimePicker({
       </button>
 
       {/* Popover Panel Portalled to document.body */}
-      {mounted && isOpen && coords && createPortal(
+      {isMounted && isOpen && coords && createPortal(
         <div
           ref={popoverRef}
           style={{
@@ -283,7 +283,7 @@ export function TimePicker({
             'w-[290px] max-w-[min(290px,calc(100vw-32px))]',
             'bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl',
             'animate-in fade-in-0 zoom-in-95 duration-150',
-            align === 'right' || (align === 'auto' && openLeftwards)
+            align === 'right' || (align === 'auto' && coords?.openLeftwards)
               ? 'right-0 left-auto'
               : 'left-0 right-auto'
           )}

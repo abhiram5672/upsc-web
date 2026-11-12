@@ -19,6 +19,7 @@ import {
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
+import { TimePicker } from '@/components/ui/time-picker'
 import { useAppTheme } from '@/context/theme-context'
 import { useFocusTimer, ACTIVITIES, type TimeSession } from '@/hooks/use-focus-timer'
 import { useDashboardData } from '@/hooks/use-dashboard-data'
@@ -381,35 +382,34 @@ function SessionLogItem({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Start Time
               </label>
-              <Input
-                type="time"
+              <TimePicker
                 value={startTimeStr}
-                onChange={(e) => handleStartTimeChange(e.target.value)}
+                onChange={handleStartTimeChange}
                 disabled={isSaving}
-                className="h-9 text-sm tabular-nums"
+                id={`edit-session-start-${session.id}`}
                 data-testid={`edit-session-start-${session.id}`}
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 End Time
               </label>
-              <Input
-                type="time"
+              <TimePicker
                 value={endTimeStr}
-                onChange={(e) => handleEndTimeChange(e.target.value)}
+                onChange={handleEndTimeChange}
                 disabled={isSaving}
-                className="h-9 text-sm tabular-nums"
+                align="right"
+                id={`edit-session-end-${session.id}`}
                 data-testid={`edit-session-end-${session.id}`}
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Duration (min)
               </label>
@@ -419,7 +419,7 @@ function SessionLogItem({
                 value={durationMinutes}
                 onChange={(e) => handleDurationChange(parseInt(e.target.value, 10) || 0)}
                 disabled={isSaving}
-                className="h-9 text-sm tabular-nums"
+                className="h-[42px] rounded-xl text-sm tabular-nums"
                 data-testid={`edit-session-duration-${session.id}`}
               />
             </div>
