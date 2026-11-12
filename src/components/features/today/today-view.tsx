@@ -10,6 +10,7 @@ import {
   AlertCircle,
   RefreshCw,
   ChevronRight,
+  ChevronDown,
   Award,
   Undo2,
   MapPin,
@@ -23,7 +24,8 @@ import { useRevisionsData } from '@/hooks/use-revisions-data'
 import { useClassesData, type ClassStatus } from '@/hooks/use-classes-data'
 import { CustomSelect, type SelectOption } from '@/components/ui/custom-select'
 import { daysOverdue, type TopicItem } from '@/lib/revisions'
-import { getActivityLabels } from '@/lib/settings'
+import { getActivityLabels, getStudySections } from '@/lib/settings'
+import { cn } from '@/lib/utils'
 import { formatKolkataDateLong } from '@/lib/kolkata-date'
 import { translateError } from '@/lib/errors/translate-error'
 import { ErrorMessage, showError } from '@/components/shared/error-message'
@@ -53,6 +55,8 @@ export function TodayView() {
   const { data, isLoading, isError, error, refetch, isFetching } =
     useDashboardData()
   const activityLabels = getActivityLabels(data?.settings)
+  const sections = getStudySections(data?.settings)
+  const [showAllSections, setShowAllSections] = useState(false)
   const formattedToday = formatKolkataDateLong(data?.todayDateStr)
   const { setStatus } = useClassesData()
   const { data: ptsDashboard } = usePtsDashboard()
@@ -395,6 +399,77 @@ export function TodayView() {
                     </div>
                   </Link>
                 </div>
+
+                {/* Additional Study Sections (Expanded inline below) */}
+                {sections.length > 3 && showAllSections && (
+                  <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-3.5">
+                    {sections.slice(3).map((section) => {
+                      const target = data.allocation.get(section.id)
+                      const logged = data.hoursByActivity?.[section.id] ?? 0
+                      const pct = target > 0 ? (logged / target) * 100 : 0
+                      return (
+                        <Link
+                          key={section.id}
+                          href="/focus"
+                          prefetch={false}
+                          aria-label={`${section.name} focus session`}
+                          className="group block rounded-2xl border-[1.2px] border-black/5 dark:border-white/10 bg-white/45 dark:bg-white/[0.04] p-4 space-y-2 transition-all duration-200 motion-safe:hover:-translate-y-0.5 motion-reduce:transform-none hover:border-black/20 dark:hover:border-white/25 hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 cursor-pointer"
+                          style={{ borderWidth: '1.2px' }}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="text-[16px] font-semibold text-slate-700 dark:text-slate-300 truncate">
+                              {section.name}
+                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span
+                                className="text-[16px] font-semibold tabular-nums"
+                                style={{ color: currentAccentColor }}
+                              >
+                                {target.toFixed(1)} h
+                              </span>
+                              <ChevronRight className="size-4 text-slate-400 dark:text-slate-500 group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-transform motion-safe:group-hover:translate-x-0.5" />
+                            </div>
+                          </div>
+                          <div className="h-2 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-300"
+                              style={{
+                                width: `${Math.min(100, pct)}%`,
+                                backgroundColor: currentAccentColor,
+                              }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[14px] font-medium text-slate-500 dark:text-slate-400">
+                            <span>Logged</span>
+                            <span className="font-semibold tabular-nums">
+                              {logged.toFixed(1)} h
+                            </span>
+                          </div>
+                        </Link>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {/* Show more / Show less toggle button */}
+                {sections.length > 3 && (
+                  <div className="md:col-span-3 flex justify-center pt-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllSections((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer min-h-[44px]"
+                      aria-expanded={showAllSections}
+                    >
+                      <span>{showAllSections ? 'Show less' : 'Show more'}</span>
+                      <ChevronDown
+                        className={cn(
+                          'size-4 transition-transform duration-200',
+                          showAllSections && 'rotate-180'
+                        )}
+                      />
+                    </button>
+                  </div>
+                )}
               </div>
             </GlassCard>
 
