@@ -117,6 +117,7 @@ export interface ActiveTimerRow {
   topic: string | null
   start_time: string
   updated_at: string
+  paused_at?: string | null
 }
 
 export interface NcertChapterRow {

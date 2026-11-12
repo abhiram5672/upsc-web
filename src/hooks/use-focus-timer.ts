@@ -3,13 +3,25 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
-import { startTimerRpc, stopTimerRpc } from '@/lib/rpc/timer'
+import {
+  startTimerRpc,
+  stopTimerRpc,
+  pauseTimerRpc,
+  resumeTimerRpc,
+} from '@/lib/rpc/timer'
+import {
+  calculateElapsedSeconds,
+  calculateResumedStartTime,
+  calculateEffectiveSessionBounds,
+} from '@/lib/focus/timer-logic'
 
 export interface RunningTimer {
   activity: 'ca' | 'aw' | 'rev'
   subject: string
   topic: string
   start: Date
+  isPaused?: boolean
+  pausedAt?: Date | null
 }
 
 export interface TimeSession {
@@ -51,11 +63,16 @@ export function useFocusTimer() {
       if (error) throw error
       if (!data) return null
 
+      const isPaused = Boolean(data.paused_at)
+      const pausedAt = data.paused_at ? new Date(data.paused_at) : null
+
       return {
         activity: data.activity as 'ca' | 'aw' | 'rev',
         subject: data.subject,
         topic: data.topic || '',
         start: new Date(data.start_time),
+        isPaused,
+        pausedAt,
       }
     },
     refetchInterval: 5000,
@@ -101,7 +118,11 @@ export function useFocusTimer() {
 
   const running = runningQuery.data
   const elapsedSeconds = running
-    ? Math.max(0, Math.floor((Date.now() - running.start.getTime()) / 1000))
+    ? calculateElapsedSeconds({
+        start: running.start,
+        isPaused: running.isPaused,
+        pausedAt: running.pausedAt,
+      })
     : 0
 
   // 4. Mutation: Start timer
@@ -131,6 +152,8 @@ export function useFocusTimer() {
         subject: subject || ACTIVITIES[activity].fullLabel,
         topic: topic || '',
         start: new Date(),
+        isPaused: false,
+        pausedAt: null,
       }))
     },
     onSettled: () => {
@@ -139,16 +162,81 @@ export function useFocusTimer() {
     },
   })
 
-  // 5. Mutation: Stop timer
+  // 5. Mutation: Pause timer
+  const pauseTimerMutation = useMutation<void, Error, void>({
+    mutationFn: async () => {
+      if (!running || running.isPaused) return
+      const { error } = await pauseTimerRpc(supabase)
+      if (error) throw error
+    },
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['active_timer'] })
+      queryClient.setQueryData<RunningTimer | null>(['active_timer'], (prev) =>
+        prev
+          ? {
+              ...prev,
+              isPaused: true,
+              pausedAt: new Date(),
+            }
+          : null
+      )
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['active_timer'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+
+  // 6. Mutation: Resume timer
+  const resumeTimerMutation = useMutation<void, Error, void>({
+    mutationFn: async () => {
+      if (!running || !running.isPaused) return
+      const { error } = await resumeTimerRpc(supabase, {
+        start: running.start,
+        pausedAt: running.pausedAt || running.start,
+      })
+      if (error) throw error
+    },
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['active_timer'] })
+      queryClient.setQueryData<RunningTimer | null>(['active_timer'], (prev) => {
+        if (!prev) return null
+        const newStart = prev.pausedAt
+          ? calculateResumedStartTime({
+              start: prev.start,
+              pausedAt: prev.pausedAt,
+              resumeTime: new Date(),
+            })
+          : prev.start
+        return {
+          ...prev,
+          start: newStart,
+          isPaused: false,
+          pausedAt: null,
+        }
+      })
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['active_timer'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+
+  // 7. Mutation: Stop timer
   const stopTimerMutation = useMutation<void, Error, void>({
     mutationFn: async () => {
       if (!running) return
-      const endTime = new Date()
+      const bounds = calculateEffectiveSessionBounds({
+        start: running.start,
+        isPaused: running.isPaused,
+        pausedAt: running.pausedAt,
+        stopTime: new Date(),
+      })
 
       const { error } = await stopTimerRpc(supabase, {
         p_log_date: todayStr,
-        p_start: running.start.toISOString(),
-        p_end: endTime.toISOString(),
+        p_start: bounds.startTime.toISOString(),
+        p_end: bounds.endTime.toISOString(),
       })
 
       if (error) throw error
@@ -207,6 +295,10 @@ export function useFocusTimer() {
     totalSecondsToday,
     startTimer: startTimerMutation.mutateAsync,
     isStarting: startTimerMutation.isPending,
+    pauseTimer: pauseTimerMutation.mutateAsync,
+    isPausing: pauseTimerMutation.isPending,
+    resumeTimer: resumeTimerMutation.mutateAsync,
+    isResuming: resumeTimerMutation.isPending,
     stopTimer: stopTimerMutation.mutateAsync,
     isStopping: stopTimerMutation.isPending,
     deleteSession: deleteSessionMutation.mutateAsync,
