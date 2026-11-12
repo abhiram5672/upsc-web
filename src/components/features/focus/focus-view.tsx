@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react'
 import {
   Timer,
   Play,
+  Pause,
   Square,
   Clock,
   Trash2,
@@ -25,6 +26,7 @@ import { allocationFor } from '@/lib/allocation'
 import { getActivityLabels } from '@/lib/settings'
 import { showError } from '@/components/shared/error-message'
 import { ShowAllList } from '@/components/shared/show-all-list'
+import { cn } from '@/lib/utils'
 import {
   recalculateDuration,
   calculateEndTimeFromDuration,
@@ -32,6 +34,7 @@ import {
   dateToTimeString,
   updateDateWithTimeString,
 } from '@/lib/focus/time-log-edit'
+import { calculateElapsedSeconds } from '@/lib/focus/timer-logic'
 
 function formatSeconds(totalSeconds: number): string {
   const h = Math.floor(totalSeconds / 3600)
@@ -45,20 +48,37 @@ function formatSeconds(totalSeconds: number): string {
   return `${hh}:${mm}:${ss}`
 }
 
-function ActiveTimerClock({ startTime }: { startTime: Date }) {
+function ActiveTimerClock({
+  startTime,
+  isPaused,
+  pausedAt,
+}: {
+  startTime: Date
+  isPaused?: boolean
+  pausedAt?: Date | null
+}) {
   const [elapsed, setElapsed] = useState(() =>
-    Math.max(0, Math.floor((Date.now() - startTime.getTime()) / 1000))
+    calculateElapsedSeconds({ start: startTime, isPaused, pausedAt, now: new Date() })
   )
 
   useEffect(() => {
-    setElapsed(Math.max(0, Math.floor((Date.now() - startTime.getTime()) / 1000)))
+    if (isPaused) {
+      return
+    }
 
     const timer = setInterval(() => {
-      setElapsed(Math.max(0, Math.floor((Date.now() - startTime.getTime()) / 1000)))
+      setElapsed(
+        calculateElapsedSeconds({
+          start: startTime,
+          isPaused: false,
+          pausedAt: null,
+          now: new Date(),
+        })
+      )
     }, 1000)
 
     return () => clearInterval(timer)
-  }, [startTime])
+  }, [startTime, isPaused, pausedAt])
 
   return <>{formatSeconds(elapsed)}</>
 }
@@ -71,13 +91,6 @@ function formatSecondsDetailed(totalSeconds: number): string {
   if (h > 0) return `${h}h ${m}m ${s}s`
   if (m > 0) return `${m}m ${s}s`
   return `${s}s`
-}
-
-function formatMinutes(mins: number): string {
-  const h = Math.floor(mins / 60)
-  const m = mins % 60
-  if (h > 0) return `${h}h ${m}m`
-  return `${m}m`
 }
 
 function formatHoursToXhYm(hours: number): string {
@@ -520,6 +533,10 @@ export function FocusView() {
     isStarting,
     stopTimer,
     isStopping,
+    pauseTimer,
+    isPausing,
+    resumeTimer,
+    isResuming,
     deleteSession,
     updateSession,
     isUpdatingSession,
@@ -567,6 +584,22 @@ export function FocusView() {
     }
   }
 
+  const handlePause = async () => {
+    try {
+      await pauseTimer()
+    } catch (err) {
+      showError(err, 'Pause focus timer')
+    }
+  }
+
+  const handleResume = async () => {
+    try {
+      await resumeTimer()
+    } catch (err) {
+      showError(err, 'Resume focus timer')
+    }
+  }
+
   const handleDeleteSession = async (id: string) => {
     try {
       await deleteSession({ id })
@@ -588,21 +621,37 @@ export function FocusView() {
         {/* 1. RUNNING TIMER HERO CARD (WHEN ACTIVE) */}
         {running ? (
           <div className="mb-[24px]">
-            <GlassCard className="p-[24px] sm:p-10 text-center relative overflow-hidden border-emerald-500/30 shadow-2xl">
+            <GlassCard
+              className={cn(
+                'p-[24px] sm:p-10 text-center relative overflow-hidden shadow-2xl transition-all',
+                running.isPaused
+                  ? 'border-amber-500/40 shadow-amber-500/5'
+                  : 'border-emerald-500/30 shadow-emerald-500/5'
+              )}
+            >
               <div
                 className="absolute -top-24 -left-24 size-72 rounded-full opacity-20 blur-3xl pointer-events-none"
-                style={{ backgroundColor: currentAccentColor }}
+                style={{ backgroundColor: running.isPaused ? '#f59e0b' : currentAccentColor }}
               />
 
               <div className="relative z-10 flex flex-col items-center max-w-lg mx-auto space-y-6">
-                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold tracking-[0.08em] uppercase">
-                  <span className="size-2 rounded-full bg-emerald-500 animate-ping" />
-                  <span>ACTIVE FOCUS SESSION</span>
-                </div>
+                {running.isPaused ? (
+                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-semibold tracking-[0.08em] uppercase">
+                    <span className="size-2 rounded-full bg-amber-500" />
+                    <span>SESSION PAUSED</span>
+                  </div>
+                ) : (
+                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold tracking-[0.08em] uppercase">
+                    <span className="size-2 rounded-full bg-emerald-500 animate-ping" />
+                    <span>ACTIVE FOCUS SESSION</span>
+                  </div>
+                )}
 
                 <div className="space-y-1">
                   <h2 className="text-xl sm:text-[22px] font-semibold tracking-[-0.01em] text-slate-900 dark:text-white">
-                    {activityLabels[running.activity] || ACTIVITIES[running.activity]?.fullLabel || running.subject}
+                    {activityLabels[running.activity] ||
+                      ACTIVITIES[running.activity]?.fullLabel ||
+                      running.subject}
                   </h2>
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2 tabular-nums">
                     <Clock className="size-3.5" />
@@ -617,23 +666,66 @@ export function FocusView() {
                 </div>
 
                 <div className="text-5xl sm:text-7xl font-bold tracking-tight text-slate-900 dark:text-white py-2 tabular-nums">
-                  <ActiveTimerClock startTime={running.start} />
+                  <ActiveTimerClock
+                    key={`${running.start.toISOString()}-${Boolean(running.isPaused)}-${running.pausedAt?.toISOString() || ''}`}
+                    startTime={running.start}
+                    isPaused={running.isPaused}
+                    pausedAt={running.pausedAt}
+                  />
                 </div>
 
-                <button
-                  id="tour-focus-timer"
-                  type="button"
-                  onClick={handleStop}
-                  disabled={isStopping}
-                  className="h-[48px] px-8 rounded-full inline-flex items-center justify-center gap-3 text-[16px] font-semibold bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-600/30 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-                >
-                  {isStopping ? (
-                    <Loader2 className="size-5 animate-spin" />
+                <div className="flex items-center justify-center gap-3 flex-wrap">
+                  {running.isPaused ? (
+                    <button
+                      type="button"
+                      onClick={handleResume}
+                      disabled={isResuming || isStopping}
+                      className="h-[48px] px-7 sm:px-8 rounded-full inline-flex items-center justify-center gap-2.5 text-[16px] font-semibold text-white shadow-lg transition-all hover:opacity-95 active:scale-95 cursor-pointer disabled:opacity-50"
+                      style={{ backgroundColor: currentAccentColor }}
+                      data-testid="resume-timer-button"
+                      title="Resume session"
+                    >
+                      {isResuming ? (
+                        <Loader2 className="size-5 animate-spin" />
+                      ) : (
+                        <Play className="size-5 fill-current" />
+                      )}
+                      <span>Resume</span>
+                    </button>
                   ) : (
-                    <Square className="size-5 fill-current" />
+                    <button
+                      type="button"
+                      onClick={handlePause}
+                      disabled={isPausing || isStopping}
+                      className="h-[48px] px-7 sm:px-8 rounded-full inline-flex items-center justify-center gap-2.5 text-[16px] font-semibold bg-amber-500 hover:bg-amber-600 text-white shadow-lg shadow-amber-500/25 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                      data-testid="pause-timer-button"
+                      title="Pause session"
+                    >
+                      {isPausing ? (
+                        <Loader2 className="size-5 animate-spin" />
+                      ) : (
+                        <Pause className="size-5 fill-current" />
+                      )}
+                      <span>Pause</span>
+                    </button>
                   )}
-                  <span>End &amp; Log Session</span>
-                </button>
+
+                  <button
+                    id="tour-focus-timer"
+                    type="button"
+                    onClick={handleStop}
+                    disabled={isStopping || isPausing || isResuming}
+                    className="h-[48px] px-7 sm:px-8 rounded-full inline-flex items-center justify-center gap-3 text-[16px] font-semibold bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-600/30 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                    data-testid="stop-timer-button"
+                  >
+                    {isStopping ? (
+                      <Loader2 className="size-5 animate-spin" />
+                    ) : (
+                      <Square className="size-5 fill-current" />
+                    )}
+                    <span>End &amp; Log Session</span>
+                  </button>
+                </div>
               </div>
             </GlassCard>
           </div>
