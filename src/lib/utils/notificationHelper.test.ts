@@ -35,7 +35,7 @@ describe('Notification Helper & Templates', () => {
   it('4. correctly interpolates STUDY_BREAK_3HR template', () => {
     const payload = getNotificationPayload('STUDY_BREAK_3HR', {}, 'brk_02')
     assert.strictEqual(payload.type, 'STUDY_BREAK_3HR')
-    assert(payload.body.includes('15 min') || payload.body.includes('3-hour'))
+    assert(payload.body.includes('15-minute') || payload.body.includes('3 hours'))
   })
 
   it('5. correctly interpolates GROUP_WAKEUP_POKE template with sender_name', () => {

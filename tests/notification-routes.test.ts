@@ -27,7 +27,7 @@ describe('Notification Routes & Prefetch Configuration', () => {
 
   it('1. verifies notificationTemplates.json has entries and valid structure', () => {
     assert.ok(templates.length > 0, 'Templates should not be empty')
-    assert.strictEqual(templates.length, 22, 'Expected exactly 22 notification templates')
+    assert.strictEqual(templates.length, 92, 'Expected exactly 92 notification templates')
   })
 
   it('2. confirms no template action_route is in the forbidden list', () => {
