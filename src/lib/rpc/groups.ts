@@ -47,6 +47,23 @@ export async function deleteGroupRpc(
   return { error: groupError }
 }
 
+export async function updateGroupNameRpc(
+  supabase: SupabaseClient,
+  params: { p_group_id: string; p_name: string }
+) {
+  // Try RPC first
+  const { error: rpcError } = await supabase.rpc('update_group_name', params)
+  if (!rpcError) return { error: null }
+
+  // Fallback: direct table update
+  const { error: groupError } = await supabase
+    .from('groups')
+    .update({ name: params.p_name })
+    .eq('id', params.p_group_id)
+
+  return { error: groupError }
+}
+
 export async function groupLiveStatusRpc(
   supabase: SupabaseClient,
   params: { p_group_id: string }

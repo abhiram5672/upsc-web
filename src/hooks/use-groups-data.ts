@@ -10,6 +10,7 @@ import {
   joinGroupByCodeRpc,
   leaveGroupRpc,
   deleteGroupRpc,
+  updateGroupNameRpc,
   groupLiveStatusRpc,
   groupLeaderboardRpc,
 } from '@/lib/rpc/groups'
@@ -20,6 +21,8 @@ export interface StudyGroup {
   invite_code: string
   role: 'admin' | 'member'
   member_count: number
+  admin_id?: string
+  created_by?: string
 }
 
 export interface LiveMemberStatus {
@@ -173,6 +176,8 @@ export function useGroupsData() {
         invite_code: String(g.invite_code),
         role: (g.role as 'admin' | 'member') || 'member',
         member_count: Number(g.member_count) || 1,
+        admin_id: g.admin_id ? String(g.admin_id) : (g.created_by ? String(g.created_by) : undefined),
+        created_by: g.created_by ? String(g.created_by) : undefined,
       }))
     },
   })
@@ -221,6 +226,40 @@ export function useGroupsData() {
     },
   })
 
+  // 6. Update group name mutation (with optimistic update)
+  const updateGroupNameMutation = useMutation<
+    void,
+    Error,
+    { groupId: string; name: string },
+    { previousGroups?: StudyGroup[] }
+  >({
+    mutationFn: async ({ groupId, name }) => {
+      const { error } = await updateGroupNameRpc(supabase, {
+        p_group_id: groupId,
+        p_name: name.trim(),
+      })
+      if (error) throw error
+    },
+    onMutate: async ({ groupId, name }) => {
+      await queryClient.cancelQueries({ queryKey: ['my_groups'] })
+      const previousGroups = queryClient.getQueryData<StudyGroup[]>(['my_groups'])
+      if (previousGroups) {
+        queryClient.setQueryData<StudyGroup[]>(['my_groups'], (old) =>
+          old?.map((g) => (g.id === groupId ? { ...g, name: name.trim() } : g))
+        )
+      }
+      return { previousGroups }
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousGroups) {
+        queryClient.setQueryData(['my_groups'], context.previousGroups)
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['my_groups'] })
+    },
+  })
+
   return {
     groups: groupsQuery.data || [],
     isLoading: groupsQuery.isLoading,
@@ -234,6 +273,8 @@ export function useGroupsData() {
     leaveGroup: leaveGroupMutation.mutateAsync,
     deleteGroup: deleteGroupMutation.mutateAsync,
     isDeleting: deleteGroupMutation.isPending,
+    updateGroupName: updateGroupNameMutation.mutateAsync,
+    isUpdatingName: updateGroupNameMutation.isPending,
   }
 }
 

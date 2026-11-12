@@ -117,6 +117,7 @@ export interface ActiveTimerRow {
   topic: string | null
   start_time: string
   updated_at: string
+  paused_at?: string | null
 }
 
 export interface NcertChapterRow {
@@ -612,6 +613,18 @@ export interface Database {
       }
       start_timer: {
         Args: StartTimerArgs
+        Returns: void
+      }
+      pause_timer: {
+        Args: Record<string, never>
+        Returns: void
+      }
+      resume_timer: {
+        Args: Record<string, never>
+        Returns: void
+      }
+      end_paused_timer: {
+        Args: Record<string, never>
         Returns: void
       }
       update_running_start: {

@@ -16,17 +16,19 @@ import {
   Trash2,
   X,
   Bell,
+  Pencil,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
+import { Input } from '@/components/ui/input'
 import { useAppTheme } from '@/context/theme-context'
 import { useUserProfile } from '@/hooks/use-user-profile'
 import { useGroupsData, useGroupDetail, type LiveMemberStatus } from '@/hooks/use-groups-data'
-import { getKolkataTodayString } from '@/lib/kolkata-date'
 import { translateError } from '@/lib/errors/translate-error'
 import { ErrorMessage } from '@/components/shared/error-message'
 import { MemberAvatar } from './member-avatar'
 import { DeleteGroupModal } from './delete-group-modal'
+import { canEditGroup, validateGroupName } from '@/lib/groups/validation'
 import { createClient } from '@/lib/supabase/client'
 import { sendWakeUpPoke } from '@/app/actions/notificationActions'
 import { cn } from '@/lib/utils'
@@ -90,7 +92,6 @@ function MemberStudiedBadge({
   useEffect(() => {
     if (!isStudying) return
 
-    setNowMs(Date.now())
     const timer = setInterval(() => setNowMs(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [isStudying, startedAt])
@@ -119,7 +120,14 @@ function MemberStudiedBadge({
 export function GroupDetailView({ groupId }: { groupId: string }) {
   const router = useRouter()
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
-  const { groups, leaveGroup, deleteGroup, isDeleting: isDeletingGroup } = useGroupsData()
+  const {
+    groups,
+    leaveGroup,
+    deleteGroup,
+    isDeleting: isDeletingGroup,
+    updateGroupName,
+    isUpdatingName,
+  } = useGroupsData()
   const [range, setRange] = useState<'daily' | 'weekly' | 'monthly'>('daily')
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false)
@@ -127,6 +135,17 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [memberFilter, setMemberFilter] = useState<'all' | 'online' | 'offline'>('all')
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set())
+
+  // Edit group name state
+  const [isEditingName, setIsEditingName] = useState(false)
+  const [editNameValue, setEditNameValue] = useState('')
+  const [nameError, setNameError] = useState<string | null>(null)
+  const [nowMs, setNowMs] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 15000)
+    return () => clearInterval(timer)
+  }, [])
 
   const topRowRef = useRef<HTMLDivElement | null>(null)
 
@@ -145,6 +164,26 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
   const currentUserId = useMemo(() => {
     return leaderboard.find((e) => e.is_me)?.user_id || null
   }, [leaderboard])
+
+  const isAdmin = useMemo(() => {
+    return canEditGroup(group, currentUserId)
+  }, [group, currentUserId])
+
+  const handleSaveGroupName = async () => {
+    const validation = validateGroupName(editNameValue)
+    if (!validation.valid) {
+      setNameError(validation.error || 'Group name is invalid.')
+      return
+    }
+
+    setNameError(null)
+    try {
+      await updateGroupName({ groupId, name: validation.trimmed })
+      setIsEditingName(false)
+    } catch (err: unknown) {
+      setNameError(translateError(err, 'Update group').message || 'Failed to update group name.')
+    }
+  }
 
   const { profile } = useUserProfile()
   const currentUserDisplayName = useMemo(() => {
@@ -264,7 +303,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
       const gB = getGroupWeight(b)
       if (gA !== gB) return gA - gB
 
-      const now = Date.now()
+      const now = nowMs
       const totalA =
         (dailySecondsMap[a.user_id] || 0) +
         (gA === 1 ? getLiveSeconds(a.started_at, now) : 0)
@@ -275,7 +314,7 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
 
       return a.display_name.localeCompare(b.display_name)
     })
-  }, [liveMembers, dailySecondsMap, onlineUserIds, currentUserId])
+  }, [liveMembers, dailySecondsMap, onlineUserIds, currentUserId, nowMs])
 
   // Count online/studying members
   const onlineCount = useMemo(() => {
@@ -315,13 +354,13 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
 
   // Total studied today across the group (daily completed + live elapsed for online members)
   const groupTotalSeconds = useMemo(() => {
-    const now = Date.now()
+    const now = nowMs
     return liveMembers.reduce((sum, m) => {
       const completed = dailySecondsMap[m.user_id] || 0
       const live = m.is_studying && !m.is_paused ? getLiveSeconds(m.started_at, now) : 0
       return sum + completed + live
     }, 0)
-  }, [liveMembers, dailySecondsMap])
+  }, [liveMembers, dailySecondsMap, nowMs])
 
   // Check if any study time was logged in current leaderboard period
   const hasLoggedTime = useMemo(() => {
@@ -457,16 +496,97 @@ export function GroupDetailView({ groupId }: { groupId: string }) {
             </Link>
 
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-[24px] sm:text-[30px] font-bold tracking-[-0.02em] text-slate-900 dark:text-white truncate">
-                  {group?.name || 'Study Group'}
-                </h1>
-                {group?.role && (
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-400 uppercase tracking-[0.08em] shrink-0">
-                    {group.role}
-                  </span>
-                )}
-              </div>
+              {isEditingName ? (
+                <div className="w-full max-w-md space-y-1.5 py-1">
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={editNameValue}
+                      onChange={(e) => {
+                        setEditNameValue(e.target.value)
+                        if (nameError) setNameError(null)
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          handleSaveGroupName()
+                        } else if (e.key === 'Escape') {
+                          setIsEditingName(false)
+                          setNameError(null)
+                        }
+                      }}
+                      placeholder="Enter group name"
+                      maxLength={100}
+                      disabled={isUpdatingName}
+                      autoFocus
+                      className="h-9 text-sm font-semibold"
+                      data-testid="edit-group-name-input"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSaveGroupName}
+                      disabled={isUpdatingName}
+                      className="px-3 h-9 rounded-xl text-xs font-bold inline-flex items-center gap-1 shadow-sm transition-all cursor-pointer shrink-0 disabled:opacity-50"
+                      style={{ backgroundColor: currentAccentColor, color: currentAccentForeground }}
+                      data-testid="save-group-name-button"
+                    >
+                      {isUpdatingName ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <Check className="size-3.5" />
+                      )}
+                      <span>Save</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsEditingName(false)
+                        setNameError(null)
+                      }}
+                      disabled={isUpdatingName}
+                      className="px-3 h-9 rounded-xl text-xs font-semibold border border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer shrink-0"
+                      data-testid="cancel-group-name-button"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  {nameError && (
+                    <p
+                      className="text-xs text-red-500 font-medium"
+                      role="alert"
+                      data-testid="group-name-error"
+                    >
+                      {nameError}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="text-[24px] sm:text-[30px] font-bold tracking-[-0.02em] text-slate-900 dark:text-white truncate">
+                    {group?.name || 'Study Group'}
+                  </h1>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditNameValue(group?.name || '')
+                        setNameError(null)
+                        setIsEditingName(true)
+                      }}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                      title="Edit group name"
+                      aria-label="Edit group name"
+                      data-testid="edit-group-name-button"
+                    >
+                      <Pencil className="size-4" />
+                    </button>
+                  )}
+                  {group?.role && (
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-400 uppercase tracking-[0.08em] shrink-0">
+                      {group.role}
+                    </span>
+                  )}
+                </div>
+              )}
 
               <div className="flex items-center gap-2 sm:gap-3 text-xs font-medium text-slate-500 dark:text-slate-400 mt-1 flex-wrap">
                 <span className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300">

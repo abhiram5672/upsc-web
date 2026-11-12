@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react'
 import {
   Timer,
   Play,
+  Pause,
   Square,
   Clock,
   Trash2,
@@ -12,16 +13,29 @@ import {
   RotateCcw,
   Loader2,
   Check,
+  Pencil,
+  X,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
+import { Input } from '@/components/ui/input'
+import { TimePicker } from '@/components/ui/time-picker'
 import { useAppTheme } from '@/context/theme-context'
-import { useFocusTimer, ACTIVITIES } from '@/hooks/use-focus-timer'
+import { useFocusTimer, ACTIVITIES, type TimeSession } from '@/hooks/use-focus-timer'
 import { useDashboardData } from '@/hooks/use-dashboard-data'
 import { allocationFor } from '@/lib/allocation'
 import { getActivityLabels } from '@/lib/settings'
 import { showError } from '@/components/shared/error-message'
 import { ShowAllList } from '@/components/shared/show-all-list'
+import { cn } from '@/lib/utils'
+import {
+  recalculateDuration,
+  calculateEndTimeFromDuration,
+  validateTimeLogSession,
+  dateToTimeString,
+  updateDateWithTimeString,
+} from '@/lib/focus/time-log-edit'
+import { calculateElapsedSeconds } from '@/lib/focus/timer-logic'
 
 function formatSeconds(totalSeconds: number): string {
   const h = Math.floor(totalSeconds / 3600)
@@ -35,20 +49,37 @@ function formatSeconds(totalSeconds: number): string {
   return `${hh}:${mm}:${ss}`
 }
 
-function ActiveTimerClock({ startTime }: { startTime: Date }) {
+function ActiveTimerClock({
+  startTime,
+  isPaused,
+  pausedAt,
+}: {
+  startTime: Date
+  isPaused?: boolean
+  pausedAt?: Date | null
+}) {
   const [elapsed, setElapsed] = useState(() =>
-    Math.max(0, Math.floor((Date.now() - startTime.getTime()) / 1000))
+    calculateElapsedSeconds({ start: startTime, isPaused, pausedAt, now: new Date() })
   )
 
   useEffect(() => {
-    setElapsed(Math.max(0, Math.floor((Date.now() - startTime.getTime()) / 1000)))
+    if (isPaused) {
+      return
+    }
 
     const timer = setInterval(() => {
-      setElapsed(Math.max(0, Math.floor((Date.now() - startTime.getTime()) / 1000)))
+      setElapsed(
+        calculateElapsedSeconds({
+          start: startTime,
+          isPaused: false,
+          pausedAt: null,
+          now: new Date(),
+        })
+      )
     }, 1000)
 
     return () => clearInterval(timer)
-  }, [startTime])
+  }, [startTime, isPaused, pausedAt])
 
   return <>{formatSeconds(elapsed)}</>
 }
@@ -61,13 +92,6 @@ function formatSecondsDetailed(totalSeconds: number): string {
   if (h > 0) return `${h}h ${m}m ${s}s`
   if (m > 0) return `${m}m ${s}s`
   return `${s}s`
-}
-
-function formatMinutes(mins: number): string {
-  const h = Math.floor(mins / 60)
-  const m = mins % 60
-  if (h > 0) return `${h}h ${m}m`
-  return `${m}m`
 }
 
 function formatHoursToXhYm(hours: number): string {
@@ -204,6 +228,299 @@ function ActivityCard({
   )
 }
 
+interface SessionLogItemProps {
+  session: TimeSession
+  allSessions: TimeSession[]
+  currentAccentColor: string
+  activityLabel: string
+  onDelete: (id: string) => void
+  onUpdate: (params: { id: string; startTime: string; endTime: string }) => Promise<void>
+  isUpdating: boolean
+}
+
+function SessionLogItem({
+  session,
+  allSessions,
+  currentAccentColor,
+  activityLabel,
+  onDelete,
+  onUpdate,
+  isUpdating,
+}: SessionLogItemProps) {
+  const [isEditing, setIsEditing] = useState(false)
+  const [startTimeStr, setStartTimeStr] = useState(() =>
+    dateToTimeString(new Date(session.start_time))
+  )
+  const [endTimeStr, setEndTimeStr] = useState(() =>
+    dateToTimeString(new Date(session.end_time))
+  )
+  const [durationMinutes, setDurationMinutes] = useState(session.durationMinutes)
+  const [inlineError, setInlineError] = useState<string | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
+
+  const handleStartEdit = () => {
+    setStartTimeStr(dateToTimeString(new Date(session.start_time)))
+    setEndTimeStr(dateToTimeString(new Date(session.end_time)))
+    setDurationMinutes(session.durationMinutes)
+    setInlineError(null)
+    setIsEditing(true)
+  }
+
+  const handleCancelEdit = () => {
+    setIsEditing(false)
+    setInlineError(null)
+  }
+
+  const handleStartTimeChange = (newTimeStr: string) => {
+    setStartTimeStr(newTimeStr)
+    const baseDate = new Date(session.start_time)
+    const newStartDate = updateDateWithTimeString(baseDate, newTimeStr)
+    const currentEndDate = updateDateWithTimeString(baseDate, endTimeStr)
+
+    const { durationMinutes: newDur } = recalculateDuration(newStartDate, currentEndDate)
+    setDurationMinutes(newDur)
+
+    const validation = validateTimeLogSession({
+      id: session.id,
+      startTime: newStartDate,
+      endTime: currentEndDate,
+      otherSessions: allSessions,
+    })
+    setInlineError(validation.valid ? null : validation.error || null)
+  }
+
+  const handleEndTimeChange = (newTimeStr: string) => {
+    setEndTimeStr(newTimeStr)
+    const baseDate = new Date(session.start_time)
+    const currentStartDate = updateDateWithTimeString(baseDate, startTimeStr)
+    const newEndDate = updateDateWithTimeString(baseDate, newTimeStr)
+
+    const { durationMinutes: newDur } = recalculateDuration(currentStartDate, newEndDate)
+    setDurationMinutes(newDur)
+
+    const validation = validateTimeLogSession({
+      id: session.id,
+      startTime: currentStartDate,
+      endTime: newEndDate,
+      otherSessions: allSessions,
+    })
+    setInlineError(validation.valid ? null : validation.error || null)
+  }
+
+  const handleDurationChange = (newMinutes: number) => {
+    const dur = Math.max(0, newMinutes)
+    setDurationMinutes(dur)
+    const baseDate = new Date(session.start_time)
+    const currentStartDate = updateDateWithTimeString(baseDate, startTimeStr)
+    const newEndDate = calculateEndTimeFromDuration(currentStartDate, dur)
+    setEndTimeStr(dateToTimeString(newEndDate))
+
+    const validation = validateTimeLogSession({
+      id: session.id,
+      startTime: currentStartDate,
+      endTime: newEndDate,
+      otherSessions: allSessions,
+    })
+    setInlineError(validation.valid ? null : validation.error || null)
+  }
+
+  const handleSave = async () => {
+    const baseDate = new Date(session.start_time)
+    const finalStart = updateDateWithTimeString(baseDate, startTimeStr)
+    const finalEnd = updateDateWithTimeString(baseDate, endTimeStr)
+
+    const validation = validateTimeLogSession({
+      id: session.id,
+      startTime: finalStart,
+      endTime: finalEnd,
+      otherSessions: allSessions,
+    })
+
+    if (!validation.valid) {
+      setInlineError(validation.error || 'Invalid session times.')
+      return
+    }
+
+    setInlineError(null)
+    setIsSaving(true)
+    try {
+      await onUpdate({
+        id: session.id,
+        startTime: finalStart.toISOString(),
+        endTime: finalEnd.toISOString(),
+      })
+      setIsEditing(false)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to save session update.'
+      setInlineError(msg)
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <GlassCardInner
+      className="p-4 transition-all duration-200"
+      data-testid={`session-log-card-${session.id}`}
+    >
+      {isEditing ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Edit Session &bull; {activityLabel}
+            </span>
+            <button
+              type="button"
+              onClick={handleCancelEdit}
+              disabled={isSaving}
+              className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded cursor-pointer"
+              aria-label="Close edit"
+              data-testid={`cancel-session-button-${session.id}`}
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Start Time
+              </label>
+              <TimePicker
+                value={startTimeStr}
+                onChange={handleStartTimeChange}
+                disabled={isSaving}
+                id={`edit-session-start-${session.id}`}
+                data-testid={`edit-session-start-${session.id}`}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                End Time
+              </label>
+              <TimePicker
+                value={endTimeStr}
+                onChange={handleEndTimeChange}
+                disabled={isSaving}
+                align="right"
+                id={`edit-session-end-${session.id}`}
+                data-testid={`edit-session-end-${session.id}`}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Duration (min)
+              </label>
+              <Input
+                type="number"
+                min={1}
+                value={durationMinutes}
+                onChange={(e) => handleDurationChange(parseInt(e.target.value, 10) || 0)}
+                disabled={isSaving}
+                className="h-[42px] rounded-xl text-sm tabular-nums"
+                data-testid={`edit-session-duration-${session.id}`}
+              />
+            </div>
+          </div>
+
+          {inlineError && (
+            <p
+              className="text-xs text-red-500 font-medium"
+              role="alert"
+              data-testid={`session-edit-error-${session.id}`}
+            >
+              {inlineError}
+            </p>
+          )}
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={handleCancelEdit}
+              disabled={isSaving}
+              className="px-3 h-8 rounded-lg text-xs font-semibold border border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer disabled:opacity-50"
+              data-testid={`cancel-button-${session.id}`}
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={isSaving || isUpdating}
+              className="px-3.5 h-8 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer disabled:opacity-50"
+              style={{
+                backgroundColor: currentAccentColor,
+                color: '#ffffff',
+              }}
+              data-testid={`save-session-button-${session.id}`}
+            >
+              {isSaving || isUpdating ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Check className="size-3.5" />
+              )}
+              <span>Save</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
+                {activityLabel}
+              </span>
+              <span className="text-[16px] font-semibold tracking-[0.04em] px-2.5 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-400 uppercase">
+                {session.activity}
+              </span>
+            </div>
+            <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums">
+              {formatTime(session.start_time)} - {formatTime(session.end_time)}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <span
+              className="text-[14px] font-semibold px-3 py-1 rounded-xl tabular-nums"
+              style={{
+                backgroundColor: `${currentAccentColor}1F`,
+                color: currentAccentColor,
+              }}
+            >
+              {formatSecondsDetailed(session.durationSeconds)}
+            </span>
+
+            <button
+              type="button"
+              onClick={handleStartEdit}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+              title="Edit session"
+              aria-label="Edit session"
+              data-testid={`edit-session-button-${session.id}`}
+            >
+              <Pencil className="size-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onDelete(session.id)}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
+              title="Delete session"
+              aria-label="Delete session"
+              data-testid={`delete-session-button-${session.id}`}
+            >
+              <Trash2 className="size-4" />
+            </button>
+          </div>
+        </div>
+      )}
+    </GlassCardInner>
+  )
+}
+
 export function FocusView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const {
@@ -216,7 +533,13 @@ export function FocusView() {
     isStarting,
     stopTimer,
     isStopping,
+    pauseTimer,
+    isPausing,
+    resumeTimer,
+    isResuming,
     deleteSession,
+    updateSession,
+    isUpdatingSession,
   } = useFocusTimer()
 
   const { data: dashboardData } = useDashboardData()
@@ -261,6 +584,22 @@ export function FocusView() {
     }
   }
 
+  const handlePause = async () => {
+    try {
+      await pauseTimer()
+    } catch (err) {
+      showError(err, 'Pause focus timer')
+    }
+  }
+
+  const handleResume = async () => {
+    try {
+      await resumeTimer()
+    } catch (err) {
+      showError(err, 'Resume focus timer')
+    }
+  }
+
   const handleDeleteSession = async (id: string) => {
     try {
       await deleteSession({ id })
@@ -282,21 +621,37 @@ export function FocusView() {
         {/* 1. RUNNING TIMER HERO CARD (WHEN ACTIVE) */}
         {running ? (
           <div className="mb-[24px]">
-            <GlassCard className="p-[24px] sm:p-10 text-center relative overflow-hidden border-emerald-500/30 shadow-2xl">
+            <GlassCard
+              className={cn(
+                'p-[24px] sm:p-10 text-center relative overflow-hidden shadow-2xl transition-all',
+                running.isPaused
+                  ? 'border-amber-500/40 shadow-amber-500/5'
+                  : 'border-emerald-500/30 shadow-emerald-500/5'
+              )}
+            >
               <div
                 className="absolute -top-24 -left-24 size-72 rounded-full opacity-20 blur-3xl pointer-events-none"
-                style={{ backgroundColor: currentAccentColor }}
+                style={{ backgroundColor: running.isPaused ? '#f59e0b' : currentAccentColor }}
               />
 
               <div className="relative z-10 flex flex-col items-center max-w-lg mx-auto space-y-6">
-                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold tracking-[0.08em] uppercase">
-                  <span className="size-2 rounded-full bg-emerald-500 animate-ping" />
-                  <span>ACTIVE FOCUS SESSION</span>
-                </div>
+                {running.isPaused ? (
+                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-semibold tracking-[0.08em] uppercase">
+                    <span className="size-2 rounded-full bg-amber-500" />
+                    <span>SESSION PAUSED</span>
+                  </div>
+                ) : (
+                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold tracking-[0.08em] uppercase">
+                    <span className="size-2 rounded-full bg-emerald-500 animate-ping" />
+                    <span>ACTIVE FOCUS SESSION</span>
+                  </div>
+                )}
 
                 <div className="space-y-1">
                   <h2 className="text-xl sm:text-[22px] font-semibold tracking-[-0.01em] text-slate-900 dark:text-white">
-                    {activityLabels[running.activity] || ACTIVITIES[running.activity]?.fullLabel || running.subject}
+                    {activityLabels[running.activity] ||
+                      ACTIVITIES[running.activity]?.fullLabel ||
+                      running.subject}
                   </h2>
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2 tabular-nums">
                     <Clock className="size-3.5" />
@@ -311,23 +666,66 @@ export function FocusView() {
                 </div>
 
                 <div className="text-5xl sm:text-7xl font-bold tracking-tight text-slate-900 dark:text-white py-2 tabular-nums">
-                  <ActiveTimerClock startTime={running.start} />
+                  <ActiveTimerClock
+                    key={`${running.start.toISOString()}-${Boolean(running.isPaused)}-${running.pausedAt?.toISOString() || ''}`}
+                    startTime={running.start}
+                    isPaused={running.isPaused}
+                    pausedAt={running.pausedAt}
+                  />
                 </div>
 
-                <button
-                  id="tour-focus-timer"
-                  type="button"
-                  onClick={handleStop}
-                  disabled={isStopping}
-                  className="h-[48px] px-8 rounded-full inline-flex items-center justify-center gap-3 text-[16px] font-semibold bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-600/30 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-                >
-                  {isStopping ? (
-                    <Loader2 className="size-5 animate-spin" />
+                <div className="flex items-center justify-center gap-3 flex-wrap">
+                  {running.isPaused ? (
+                    <button
+                      type="button"
+                      onClick={handleResume}
+                      disabled={isResuming || isStopping}
+                      className="h-[48px] px-7 sm:px-8 rounded-full inline-flex items-center justify-center gap-2.5 text-[16px] font-semibold text-white shadow-lg transition-all hover:opacity-95 active:scale-95 cursor-pointer disabled:opacity-50"
+                      style={{ backgroundColor: currentAccentColor }}
+                      data-testid="resume-timer-button"
+                      title="Resume session"
+                    >
+                      {isResuming ? (
+                        <Loader2 className="size-5 animate-spin" />
+                      ) : (
+                        <Play className="size-5 fill-current" />
+                      )}
+                      <span>Resume</span>
+                    </button>
                   ) : (
-                    <Square className="size-5 fill-current" />
+                    <button
+                      type="button"
+                      onClick={handlePause}
+                      disabled={isPausing || isStopping}
+                      className="h-[48px] px-7 sm:px-8 rounded-full inline-flex items-center justify-center gap-2.5 text-[16px] font-semibold bg-amber-500 hover:bg-amber-600 text-white shadow-lg shadow-amber-500/25 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                      data-testid="pause-timer-button"
+                      title="Pause session"
+                    >
+                      {isPausing ? (
+                        <Loader2 className="size-5 animate-spin" />
+                      ) : (
+                        <Pause className="size-5 fill-current" />
+                      )}
+                      <span>Pause</span>
+                    </button>
                   )}
-                  <span>End &amp; Log Session</span>
-                </button>
+
+                  <button
+                    id="tour-focus-timer"
+                    type="button"
+                    onClick={handleStop}
+                    disabled={isStopping || isPausing || isResuming}
+                    className="h-[48px] px-7 sm:px-8 rounded-full inline-flex items-center justify-center gap-3 text-[16px] font-semibold bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-600/30 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                    data-testid="stop-timer-button"
+                  >
+                    {isStopping ? (
+                      <Loader2 className="size-5 animate-spin" />
+                    ) : (
+                      <Square className="size-5 fill-current" />
+                    )}
+                    <span>End &amp; Log Session</span>
+                  </button>
+                </div>
               </div>
             </GlassCard>
           </div>
@@ -434,45 +832,18 @@ export function FocusView() {
               listClassName="space-y-[12px]"
               keyExtractor={(s) => s.id}
               renderItem={(s) => (
-                <GlassCardInner
+                <SessionLogItem
                   key={s.id}
-                  className="p-4 flex items-center justify-between gap-3"
-                >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
-                        {activityLabels[s.activity] || ACTIVITIES[s.activity]?.label || s.subject}
-                      </span>
-                      <span className="text-[16px] font-semibold tracking-[0.04em] px-2.5 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-400 uppercase">
-                        {s.activity}
-                      </span>
-                    </div>
-                    <p className="text-[14px] font-normal text-slate-500 dark:text-slate-400 tabular-nums">
-                      {formatTime(s.start_time)} - {formatTime(s.end_time)}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span
-                      className="text-[14px] font-semibold px-3 py-1 rounded-xl tabular-nums"
-                      style={{
-                        backgroundColor: `${currentAccentColor}1F`,
-                        color: currentAccentColor,
-                      }}
-                    >
-                      {formatSecondsDetailed(s.durationSeconds)}
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteSession(s.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
-                      title="Delete session"
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
-                  </div>
-                </GlassCardInner>
+                  session={s}
+                  allSessions={sessions}
+                  currentAccentColor={currentAccentColor}
+                  activityLabel={
+                    activityLabels[s.activity] || ACTIVITIES[s.activity]?.label || s.subject
+                  }
+                  onDelete={handleDeleteSession}
+                  onUpdate={updateSession}
+                  isUpdating={isUpdatingSession}
+                />
               )}
             />
           )}
