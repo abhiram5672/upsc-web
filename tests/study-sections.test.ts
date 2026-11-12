@@ -292,8 +292,10 @@ describe('Today & Focus Views Integration Audit: Expandable Sections & All Activ
       'Must check if sections.length > 3 to render toggle and expand view'
     )
     assert.ok(
-      todaySource.includes("showAllSections ? 'Show less' : 'Show more'"),
-      'Must display "Show more" when collapsed and "Show less" when expanded'
+      todaySource.includes('showAllSections') &&
+        todaySource.includes("'Show less'") &&
+        todaySource.includes('sections.length - 3'),
+      'Must display "Show X more" when collapsed and "Show less" when expanded'
     )
     assert.ok(
       todaySource.includes('sections.slice(3).map'),
