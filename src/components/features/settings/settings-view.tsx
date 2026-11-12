@@ -423,10 +423,10 @@ export function SettingsView() {
 
   const handleLabelBlur = (field: keyof MandatoryRuleLabels) => {
     setRuleLabels((prev) => {
-      const trimmed = prev[field].trim().slice(0, 30)
+      const trimmed = (prev[field] || '').trim().slice(0, 30)
       return {
         ...prev,
-        [field]: trimmed || DEFAULT_MANDATORY_RULE_LABELS[field],
+        [field]: trimmed || DEFAULT_MANDATORY_RULE_LABELS[field] || 'Study Section',
       }
     })
     setSections((prev) =>

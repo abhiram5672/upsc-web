@@ -711,7 +711,7 @@ export function FocusView() {
                 <div className="space-y-1">
                   <h2 className="text-xl sm:text-[22px] font-semibold tracking-[-0.01em] text-slate-900 dark:text-white">
                     {activityLabels[running.activity] ||
-                      ACTIVITIES[running.activity]?.fullLabel ||
+                      (ACTIVITIES as Record<string, { fullLabel: string }>)[running.activity]?.fullLabel ||
                       running.subject}
                   </h2>
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2 tabular-nums">
@@ -885,7 +885,9 @@ export function FocusView() {
                   allSessions={sessions}
                   currentAccentColor={currentAccentColor}
                   activityLabel={
-                    activityLabels[s.activity] || ACTIVITIES[s.activity]?.label || s.subject
+                    activityLabels[s.activity] ||
+                    (ACTIVITIES as Record<string, { label: string }>)[s.activity]?.label ||
+                    s.subject
                   }
                   onDelete={handleDeleteSession}
                   onUpdate={updateSession}
