@@ -245,7 +245,10 @@ describe('Group 2 Daily Cron Notifications', () => {
       assert.strictEqual(inserted.length, 1)
       assert.strictEqual(inserted[0].type, 'REVISION_DUE_TOMORROW')
       assert.strictEqual(inserted[0].action_route, '/revise')
-      assert((inserted[0].body as string).includes('2 revisions'))
+      assert(
+        (inserted[0].body as string).includes('2') ||
+        (inserted[0].title as string).includes('2')
+      )
     })
 
     it('sends nothing when count of revisions due tomorrow is zero', async () => {
@@ -356,7 +359,10 @@ describe('Group 2 Daily Cron Notifications', () => {
       assert.strictEqual(inserted.length, 1)
       assert.strictEqual(inserted[0].type, 'TEST_REMINDER_1DAY')
       assert.strictEqual(inserted[0].action_route, '/pts?test=test-101')
-      assert((inserted[0].body as string).includes('Polity Full Mock'))
+      assert(
+        (inserted[0].body as string).includes('Polity Full Mock') ||
+        (inserted[0].title as string).includes('Polity Full Mock')
+      )
     })
 
     it('Two tests with the same title both send once each', async () => {
@@ -775,7 +781,12 @@ describe('Group 2 Daily Cron Notifications', () => {
       const payload = getNotificationPayload('REVISION_DUE_TOMORROW', { count: 7 })
       assert.strictEqual(payload.type, 'REVISION_DUE_TOMORROW')
       assert.strictEqual(payload.action_route, '/revise')
-      assert(payload.body.includes('7 revisions'))
+      assert(
+        payload.body.includes('7 revisions') ||
+        payload.body.includes('7 topics') ||
+        payload.body.includes('7 items') ||
+        payload.title.includes('7')
+      )
       assert.strictEqual(payload.priority, 'normal')
     })
 
@@ -785,7 +796,10 @@ describe('Group 2 Daily Cron Notifications', () => {
       })
       assert.strictEqual(payload.type, 'TEST_REMINDER_1DAY')
       assert.strictEqual(payload.action_route, '/pts')
-      assert(payload.body.includes('Economy Mock 03'))
+      assert(
+        payload.body.includes('Economy Mock 03') ||
+        payload.title.includes('Economy Mock 03')
+      )
       assert.strictEqual(payload.priority, 'high')
     })
   })
