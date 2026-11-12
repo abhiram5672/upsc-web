@@ -8,7 +8,6 @@ import { allocationFor, type Allocation } from '@/lib/allocation'
 import {
   bucketRevisions,
   calculateRevisionNextDue,
-  daysOverdue,
   type TopicItem,
 } from '@/lib/revisions'
 import { isMissingVenueError } from '@/lib/rpc/classes'
@@ -32,7 +31,7 @@ export interface TimeLogRow {
   log_date: string
   subject: string
   topic: string
-  activity: 'ca' | 'aw' | 'rev'
+  activity: string
   start_time: string
   end_time: string
   durationHours: number
@@ -49,6 +48,7 @@ export interface DashboardData {
   hoursCaStudied: number
   hoursAwStudied: number
   hoursRevStudied: number
+  hoursByActivity: Record<string, number>
   revisionsDue: TopicItem[]
   overdueCount: number
   dueTodayCount: number
@@ -90,6 +90,7 @@ export function useDashboardData() {
           hoursCaStudied: 0,
           hoursAwStudied: 0,
           hoursRevStudied: 0,
+          hoursByActivity: { ca: 0, aw: 0, rev: 0 },
           revisionsDue: [],
           overdueCount: 0,
           dueTodayCount: 0,
@@ -187,7 +188,7 @@ export function useDashboardData() {
             log_date: String(s.log_date),
             subject: String(s.subject || ''),
             topic: String(s.topic || ''),
-            activity: (s.activity || 'ca') as 'ca' | 'aw' | 'rev',
+            activity: String(s.activity || 'ca'),
             start_time: String(s.start_time),
             end_time: String(s.end_time),
             durationHours,
@@ -204,6 +205,17 @@ export function useDashboardData() {
       const hoursRevStudied = todaySessions
         .filter((s) => s.activity === 'rev')
         .reduce((sum, s) => sum + s.durationHours, 0)
+
+      const hoursByActivity: Record<string, number> = {
+        ca: hoursCaStudied,
+        aw: hoursAwStudied,
+        rev: hoursRevStudied,
+      }
+      for (const s of todaySessions) {
+        if (s.activity && s.activity !== 'ca' && s.activity !== 'aw' && s.activity !== 'rev') {
+          hoursByActivity[s.activity] = (hoursByActivity[s.activity] || 0) + s.durationHours
+        }
+      }
 
       // 7. Process Topics & Revisions Due (supporting per-subtopic revision scheduling)
       const rawTopics = (topicsRes.data || []) as Record<string, unknown>[]
@@ -313,6 +325,7 @@ export function useDashboardData() {
         hoursCaStudied,
         hoursAwStudied,
         hoursRevStudied,
+        hoursByActivity,
         revisionsDue,
         overdueCount: buckets.overdue.length,
         dueTodayCount: buckets.dueToday.length,

@@ -14,7 +14,7 @@ export interface MandatoryRule {
 }
 
 export type ClassStatus = 'Pending' | 'Attended' | 'Missed' | 'Watch again' | 'Cancelled'
-export type TimeLogActivity = 'ca' | 'aw' | 'rev'
+export type TimeLogActivity = 'ca' | 'aw' | 'rev' | (string & {})
 export type GroupRole = 'admin' | 'member'
 export type PtsTestType =
   | 'PTS test'

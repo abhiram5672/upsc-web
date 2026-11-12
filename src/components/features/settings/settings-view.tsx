@@ -28,7 +28,13 @@ import { translateError, type TranslatedError } from '@/lib/errors/translate-err
 import { ErrorMessage } from '@/components/shared/error-message'
 import { EnableNotifications } from '@/components/features/notifications/enable-notifications'
 import { cn } from '@/lib/utils'
-import { DEFAULT_MANDATORY_RULE_LABELS, type MandatoryRuleLabels } from '@/lib/settings'
+import {
+  DEFAULT_MANDATORY_RULE_LABELS,
+  DEFAULT_STUDY_SECTIONS,
+  type MandatoryRuleLabels,
+  type StudySection,
+  MAX_STUDY_SECTIONS,
+} from '@/lib/settings'
 import { SUPPORT_TELEGRAM_URL } from '@/lib/constants/support'
 import { useRouter } from 'next/navigation'
 import { setTourRunState } from '@/components/tour/tours'
@@ -79,6 +85,8 @@ interface RuleInputRow {
   ca: number | ''
   aw: number | ''
   rev: number | ''
+  allocations?: Record<string, number | ''>
+  [key: string]: unknown
 }
 
 export function SettingsView() {
@@ -102,11 +110,12 @@ export function SettingsView() {
   const [error, setError] = useState<TranslatedError | null>(null)
 
   // Mandatory time rules state
+  const [sections, setSections] = useState<StudySection[]>(DEFAULT_STUDY_SECTIONS)
   const [rules, setRules] = useState<RuleInputRow[]>([
-    { fromHours: 0, ca: 2.5, aw: 1.5, rev: 0.5 },
-    { fromHours: 4, ca: 1.5, aw: 1.0, rev: 0.5 },
-    { fromHours: 6, ca: 1.5, aw: 1.0, rev: 0.5 },
-    { fromHours: 8, ca: 1.0, aw: 0.5, rev: 0.5 },
+    { fromHours: 0, ca: 2.5, aw: 1.5, rev: 0.5, allocations: { ca: 2.5, aw: 1.5, rev: 0.5 } },
+    { fromHours: 4, ca: 1.5, aw: 1.0, rev: 0.5, allocations: { ca: 1.5, aw: 1.0, rev: 0.5 } },
+    { fromHours: 6, ca: 1.5, aw: 1.0, rev: 0.5, allocations: { ca: 1.5, aw: 1.0, rev: 0.5 } },
+    { fromHours: 8, ca: 1.0, aw: 0.5, rev: 0.5, allocations: { ca: 1.0, aw: 0.5, rev: 0.5 } },
   ])
   const [rulesSavedSuccess, setRulesSavedSuccess] = useState(false)
   const [rulesError, setRulesError] = useState<TranslatedError | null>(null)
@@ -147,14 +156,54 @@ export function SettingsView() {
       if (settings.ptsRevisionGaps && settings.ptsRevisionGaps.length > 0) {
         setPtsGaps(settings.ptsRevisionGaps)
       }
+      if (settings.sections && settings.sections.length > 0) {
+        setSections(settings.sections)
+      } else if (settings.mandatory_rule_labels || settings.mandatoryRuleLabels) {
+        const l =
+          settings.mandatory_rule_labels ??
+          settings.mandatoryRuleLabels ??
+          DEFAULT_MANDATORY_RULE_LABELS
+        setSections([
+          { id: 'ca', name: l.ca || DEFAULT_MANDATORY_RULE_LABELS.ca },
+          { id: 'aw', name: l.aw || DEFAULT_MANDATORY_RULE_LABELS.aw },
+          { id: 'rev', name: l.rev || DEFAULT_MANDATORY_RULE_LABELS.rev },
+        ])
+      }
+
+      const activeSecs =
+        settings.sections && settings.sections.length > 0
+          ? settings.sections
+          : DEFAULT_STUDY_SECTIONS
+
       if (settings.rules && settings.rules.length > 0) {
         setRules(
-          settings.rules.map((r) => ({
-            fromHours: r.fromHours,
-            ca: r.ca,
-            aw: r.aw,
-            rev: r.rev,
-          }))
+          settings.rules.map((r) => {
+            const row: RuleInputRow = {
+              fromHours: r.fromHours,
+              ca: r.ca,
+              aw: r.aw,
+              rev: r.rev,
+              allocations: {},
+            }
+            for (const s of activeSecs) {
+              const val =
+                (r as Record<string, unknown>)[s.id] ??
+                (r.allocations && (r.allocations as Record<string, unknown>)[s.id])
+              const num =
+                val !== undefined && val !== null && val !== ''
+                  ? (val as number | '')
+                  : s.id === 'ca'
+                  ? r.ca
+                  : s.id === 'aw'
+                  ? r.aw
+                  : s.id === 'rev'
+                  ? r.rev
+                  : 0
+              row[s.id] = num
+              row.allocations![s.id] = num
+            }
+            return row
+          })
         )
       }
       if (settings.mandatory_rule_labels || settings.mandatoryRuleLabels) {
@@ -324,7 +373,7 @@ export function SettingsView() {
 
   const handleRuleChange = (
     index: number,
-    field: 'fromHours' | 'ca' | 'aw' | 'rev',
+    field: string,
     val: string
   ) => {
     if (index === 0 && field === 'fromHours') {
@@ -335,10 +384,20 @@ export function SettingsView() {
     setRules((prev) => {
       const next = [...prev]
       const parsed = val === '' ? '' : parseFloat(val)
-      next[index] = {
+      const updatedRow = {
         ...next[index],
         [field]: parsed,
       }
+      if (field === 'ca') updatedRow.ca = parsed
+      if (field === 'aw') updatedRow.aw = parsed
+      if (field === 'rev') updatedRow.rev = parsed
+      if (field !== 'fromHours') {
+        updatedRow.allocations = {
+          ...(updatedRow.allocations || {}),
+          [field]: parsed,
+        }
+      }
+      next[index] = updatedRow
       return next
     })
   }
@@ -350,23 +409,90 @@ export function SettingsView() {
     setRules((prev) => prev.filter((_, i) => i !== index))
   }
 
-  const handleLabelChange = (field: keyof MandatoryRuleLabels, value: string) => {
+  const handleAddSection = () => {
+    if (sections.length >= MAX_STUDY_SECTIONS) return
     setRulesError(null)
     setRulesSavedSuccess(false)
-    setRuleLabels((prev) => ({
-      ...prev,
-      [field]: value.slice(0, 30),
-    }))
+    const newId = `sec_${Date.now()}`
+    const newName = `Section ${sections.length + 1}`
+    const newSection: StudySection = { id: newId, name: newName }
+    setSections((prev) => [...prev, newSection])
+    setRules((prev) =>
+      prev.map((r) => ({
+        ...r,
+        [newId]: 0,
+        allocations: {
+          ...(r.allocations || {}),
+          [newId]: 0,
+        },
+      }))
+    )
   }
 
-  const handleLabelBlur = (field: keyof MandatoryRuleLabels) => {
-    setRuleLabels((prev) => {
-      const trimmed = prev[field].trim().slice(0, 30)
-      return {
+  const handleRemoveSection = (sectionId: string) => {
+    if (sections.length <= 1) return
+    setRulesError(null)
+    setRulesSavedSuccess(false)
+    setSections((prev) => prev.filter((s) => s.id !== sectionId))
+    setRules((prev) =>
+      prev.map((r) => {
+        const nextRow = { ...r }
+        delete nextRow[sectionId]
+        if (nextRow.allocations) {
+          const nextAlloc = { ...nextRow.allocations }
+          delete nextAlloc[sectionId]
+          nextRow.allocations = nextAlloc
+        }
+        return nextRow
+      })
+    )
+  }
+
+  const handleSectionNameChange = (sectionId: string, value: string) => {
+    setRulesError(null)
+    setRulesSavedSuccess(false)
+    const truncated = value.slice(0, 30)
+    setSections((prev) =>
+      prev.map((s) => (s.id === sectionId ? { ...s, name: truncated } : s))
+    )
+    if (sectionId === 'ca' || sectionId === 'aw' || sectionId === 'rev') {
+      setRuleLabels((prev) => ({
         ...prev,
-        [field]: trimmed || DEFAULT_MANDATORY_RULE_LABELS[field],
-      }
-    })
+        [sectionId]: truncated,
+      }))
+    }
+  }
+
+  const handleSectionNameBlur = (sectionId: string) => {
+    setSections((prev) =>
+      prev.map((s) => {
+        if (s.id === sectionId) {
+          const trimmed = s.name.trim().slice(0, 30)
+          const fallback =
+            sectionId === 'ca'
+              ? DEFAULT_MANDATORY_RULE_LABELS.ca
+              : sectionId === 'aw'
+              ? DEFAULT_MANDATORY_RULE_LABELS.aw
+              : sectionId === 'rev'
+              ? DEFAULT_MANDATORY_RULE_LABELS.rev
+              : 'Study Section'
+          return {
+            ...s,
+            name: trimmed || fallback,
+          }
+        }
+        return s
+      })
+    )
+    if (sectionId === 'ca' || sectionId === 'aw' || sectionId === 'rev') {
+      setRuleLabels((prev) => {
+        const trimmed = (prev[sectionId] || '').trim().slice(0, 30)
+        return {
+          ...prev,
+          [sectionId]: trimmed || DEFAULT_MANDATORY_RULE_LABELS[sectionId],
+        }
+      })
+    }
   }
 
   const handleAddRule = () => {
@@ -387,15 +513,18 @@ export function SettingsView() {
           nextFrom += 2
         }
       }
-      return [
-        ...prev,
-        {
-          fromHours: nextFrom,
-          ca: 0,
-          aw: 0,
-          rev: 0,
-        },
-      ]
+      const newRow: RuleInputRow = {
+        fromHours: nextFrom,
+        ca: 0,
+        aw: 0,
+        rev: 0,
+        allocations: {},
+      }
+      for (const s of sections) {
+        newRow[s.id] = 0
+        newRow.allocations![s.id] = 0
+      }
+      return [...prev, newRow]
     })
   }
 
@@ -425,9 +554,30 @@ export function SettingsView() {
 
     // Every value must be a number of 0 or more
     for (const r of rules) {
-      const values = [r.fromHours, r.ca, r.aw, r.rev]
-      for (const v of values) {
-        if (v === '' || v === null || v === undefined) {
+      if (r.fromHours === '' || r.fromHours === null || r.fromHours === undefined) {
+        setRulesError({
+          title: 'Invalid rule value',
+          message: 'Every value must be a number of 0 or more.',
+          action: 'Fill in all fields with numbers 0 or greater.',
+        })
+        return
+      }
+      const numFrom = typeof r.fromHours === 'number' ? r.fromHours : parseFloat(String(r.fromHours))
+      if (isNaN(numFrom) || numFrom < 0) {
+        setRulesError({
+          title: 'Invalid rule value',
+          message: 'Every value must be a number of 0 or more.',
+          action: 'Enter 0 or a positive number.',
+        })
+        return
+      }
+
+      for (const s of sections) {
+        const val =
+          (r as Record<string, unknown>)[s.id] ??
+          (r.allocations && (r.allocations as Record<string, unknown>)[s.id]) ??
+          (s.id === 'ca' ? r.ca : s.id === 'aw' ? r.aw : s.id === 'rev' ? r.rev : 0)
+        if (val === '' || val === null || val === undefined) {
           setRulesError({
             title: 'Invalid rule value',
             message: 'Every value must be a number of 0 or more.',
@@ -435,7 +585,7 @@ export function SettingsView() {
           })
           return
         }
-        const num = typeof v === 'number' ? v : parseFloat(String(v))
+        const num = typeof val === 'number' ? val : parseFloat(String(val))
         if (isNaN(num) || num < 0) {
           setRulesError({
             title: 'Invalid rule value',
@@ -448,14 +598,25 @@ export function SettingsView() {
     }
 
     // Rows must be sorted by From. Sort them on save, and remove duplicate From values.
-    const ruleMap = new Map<number, { fromHours: number; ca: number; aw: number; rev: number }>()
+    const ruleMap = new Map<number, { fromHours: number; ca: number; aw: number; rev: number; allocations: Record<string, number>; [key: string]: unknown }>()
     for (const r of rules) {
       const fromVal = Number(r.fromHours)
+      const allocMap: Record<string, number> = {}
+      for (const s of sections) {
+        const val =
+          (r as Record<string, unknown>)[s.id] ??
+          (r.allocations && (r.allocations as Record<string, unknown>)[s.id]) ??
+          (s.id === 'ca' ? r.ca : s.id === 'aw' ? r.aw : s.id === 'rev' ? r.rev : 0)
+        allocMap[s.id] = Number(val ?? 0)
+      }
       ruleMap.set(fromVal, {
+        ...r,
         fromHours: fromVal,
-        ca: Number(r.ca),
-        aw: Number(r.aw),
-        rev: Number(r.rev),
+        ca: Number(allocMap.ca ?? r.ca ?? 0),
+        aw: Number(allocMap.aw ?? r.aw ?? 0),
+        rev: Number(allocMap.rev ?? r.rev ?? 0),
+        ...allocMap,
+        allocations: allocMap,
       })
     }
 
@@ -476,26 +637,59 @@ export function SettingsView() {
     sortedRules[0].fromHours = 0
 
     const finalLabels: MandatoryRuleLabels = {
-      ca: ruleLabels.ca.trim().slice(0, 30) || DEFAULT_MANDATORY_RULE_LABELS.ca,
-      aw: ruleLabels.aw.trim().slice(0, 30) || DEFAULT_MANDATORY_RULE_LABELS.aw,
-      rev: ruleLabels.rev.trim().slice(0, 30) || DEFAULT_MANDATORY_RULE_LABELS.rev,
+      ca: (sections.find((s) => s.id === 'ca')?.name || ruleLabels.ca).trim().slice(0, 30) || DEFAULT_MANDATORY_RULE_LABELS.ca,
+      aw: (sections.find((s) => s.id === 'aw')?.name || ruleLabels.aw).trim().slice(0, 30) || DEFAULT_MANDATORY_RULE_LABELS.aw,
+      rev: (sections.find((s) => s.id === 'rev')?.name || ruleLabels.rev).trim().slice(0, 30) || DEFAULT_MANDATORY_RULE_LABELS.rev,
+    }
+    for (const s of sections) {
+      finalLabels[s.id] = s.name.trim().slice(0, 30)
     }
     setRuleLabels(finalLabels)
 
+    const finalSections = sections.map((s) => ({
+      id: s.id,
+      name: s.name.trim().slice(0, 30) || (s.id === 'ca' ? 'Current Affairs' : s.id === 'aw' ? 'Answer Writing' : s.id === 'rev' ? 'Revision' : 'Study Section'),
+    }))
+    setSections(finalSections)
+
     try {
-      await saveMandatoryRules({ rules: sortedRules, labels: finalLabels })
+      await saveMandatoryRules({ rules: sortedRules, labels: finalLabels, sections: finalSections })
       const refetched = await refetch()
       if (refetched.data?.settings?.rules) {
         setRules(
-          refetched.data.settings.rules.map((r) => ({
-            fromHours: r.fromHours,
-            ca: r.ca,
-            aw: r.aw,
-            rev: r.rev,
-          }))
+          refetched.data.settings.rules.map((r) => {
+            const row: RuleInputRow = {
+              fromHours: r.fromHours,
+              ca: r.ca,
+              aw: r.aw,
+              rev: r.rev,
+              allocations: {},
+            }
+            for (const s of finalSections) {
+              const val =
+                (r as Record<string, unknown>)[s.id] ??
+                (r.allocations && (r.allocations as Record<string, unknown>)[s.id])
+              const num =
+                val !== undefined && val !== null && val !== ''
+                  ? (val as number | '')
+                  : s.id === 'ca'
+                  ? r.ca
+                  : s.id === 'aw'
+                  ? r.aw
+                  : s.id === 'rev'
+                  ? r.rev
+                  : 0
+              row[s.id] = num
+              row.allocations![s.id] = num
+            }
+            return row
+          })
         )
       } else {
-        setRules(sortedRules)
+        setRules(sortedRules as unknown as RuleInputRow[])
+      }
+      if (refetched.data?.settings?.sections) {
+        setSections(refetched.data.settings.sections)
       }
       if (refetched.data?.settings?.mandatory_rule_labels || refetched.data?.settings?.mandatoryRuleLabels) {
         setRuleLabels(
@@ -753,239 +947,308 @@ export function SettingsView() {
                 id="tour-settings-labels"
                 className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 mb-6 scroll-mt-24"
               >
-                <div className="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-black/5 dark:border-white/10">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 pb-2.5 border-b border-black/5 dark:border-white/10">
                   <div className="flex items-center gap-2">
                     <Tag className="size-4" style={{ color: currentAccentColor }} />
                     <span className="text-sm font-semibold text-slate-900 dark:text-white">
                       Study section labels
                     </span>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 font-medium text-slate-600 dark:text-slate-400">
+                      {sections.length} of {MAX_STUDY_SECTIONS}
+                    </span>
                   </div>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">
-                    Rename CA, AW and Rev to match your routine
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Customize names and add up to 10 study sections (min 3)
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-                      Section 1 (CA)
-                    </label>
-                    <Input
-                      type="text"
-                      maxLength={30}
-                      value={ruleLabels.ca}
-                      onChange={(e) => handleLabelChange('ca', e.target.value)}
-                      onBlur={() => handleLabelBlur('ca')}
-                      placeholder="Current Affairs"
-                      aria-label="Current Affairs column title"
-                      title="Click to edit column title (max 30 chars)"
-                      className="h-9 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 bg-white/70 dark:bg-slate-800/70"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-                      Section 2 (AW)
-                    </label>
-                    <Input
-                      type="text"
-                      maxLength={30}
-                      value={ruleLabels.aw}
-                      onChange={(e) => handleLabelChange('aw', e.target.value)}
-                      onBlur={() => handleLabelBlur('aw')}
-                      placeholder="Answer Writing"
-                      aria-label="Answer Writing column title"
-                      title="Click to edit column title (max 30 chars)"
-                      className="h-9 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 bg-white/70 dark:bg-slate-800/70"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-                      Section 3 (Rev)
-                    </label>
-                    <Input
-                      type="text"
-                      maxLength={30}
-                      value={ruleLabels.rev}
-                      onChange={(e) => handleLabelChange('rev', e.target.value)}
-                      onBlur={() => handleLabelBlur('rev')}
-                      placeholder="Revision"
-                      aria-label="Revision column title"
-                      title="Click to edit column title (max 30 chars)"
-                      className="h-9 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 bg-white/70 dark:bg-slate-800/70"
-                    />
-                  </div>
+                {/* Section inputs: stacked on 390px mobile, grid on larger screens */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                  {sections.map((section, idx) => (
+                    <div
+                      key={section.id}
+                      className="p-3 rounded-xl bg-white/50 dark:bg-slate-900/40 border border-black/5 dark:border-white/10 flex flex-col gap-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                          Section {idx + 1}
+                        </label>
+                        {sections.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSection(section.id)}
+                            aria-label={`Remove section ${section.name}`}
+                            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2 py-1 inline-flex items-center justify-center text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-colors cursor-pointer"
+                          >
+                            <X className="size-3.5 mr-1" />
+                            <span>Remove</span>
+                          </button>
+                        )}
+                      </div>
+                      <Input
+                        type="text"
+                        maxLength={30}
+                        value={section.name}
+                        onChange={(e) => handleSectionNameChange(section.id, e.target.value)}
+                        onBlur={() => handleSectionNameBlur(section.id)}
+                        placeholder={`Section ${idx + 1}`}
+                        aria-label={`${section.name} column title`}
+                        title="Click to edit section title (max 30 chars)"
+                        className="w-full min-h-[44px] sm:min-h-0 h-[44px] sm:h-9 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 bg-white/70 dark:bg-slate-800/70"
+                      />
+                    </div>
+                  ))}
                 </div>
-              </div>
 
-              {/* Table Column Labels */}
-              <div className="grid grid-cols-[1fr_1fr_1fr_1fr_32px] gap-2 sm:gap-3 items-center mb-2 px-1">
-                <div
-                  className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate px-1"
-                  title="Attended class hours"
-                >
-                  Attended class hours
-                </div>
-                <div
-                  className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate px-1"
-                  title={ruleLabels.ca}
-                >
-                  {ruleLabels.ca || 'CA'} (hrs)
-                </div>
-                <div
-                  className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate px-1"
-                  title={ruleLabels.aw}
-                >
-                  {ruleLabels.aw || 'AW'} (hrs)
-                </div>
-                <div
-                  className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate px-1"
-                  title={ruleLabels.rev}
-                >
-                  {ruleLabels.rev || 'Rev'} (hrs)
-                </div>
-                <div className="w-8 shrink-0" aria-hidden="true" />
-              </div>
-
-            {/* List of rules */}
-            <div className="flex flex-col gap-[12px]">
-              {rules.map((rule, index) => (
-                <div
-                  key={index}
-                  className="grid grid-cols-[1fr_1fr_1fr_1fr_32px] gap-2 sm:gap-3 items-center"
-                >
-                  <div>
-                    <Input
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={index === 0 ? 0 : rule.fromHours}
-                      disabled={index === 0}
-                      readOnly={index === 0}
-                      onChange={(e) => handleRuleChange(index, 'fromHours', e.target.value)}
-                      placeholder="0"
-                      className={`h-10 text-xs sm:text-sm text-center font-normal tabular-nums ${
-                        index === 0
-                          ? 'bg-black/[0.03] dark:bg-white/[0.03] cursor-not-allowed text-slate-500 font-medium'
-                          : duplicateIndices.has(index)
-                          ? 'border-red-500 dark:border-red-500 focus:border-red-500 ring-1 ring-red-500/20'
-                          : ''
-                      }`}
-                    />
-                  </div>
-                  <div>
-                    <Input
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={rule.ca}
-                      onChange={(e) => handleRuleChange(index, 'ca', e.target.value)}
-                      placeholder="0"
-                      className="h-10 text-xs sm:text-sm text-center font-normal tabular-nums"
-                    />
-                  </div>
-                  <div>
-                    <Input
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={rule.aw}
-                      onChange={(e) => handleRuleChange(index, 'aw', e.target.value)}
-                      placeholder="0"
-                      className="h-10 text-xs sm:text-sm text-center font-normal tabular-nums"
-                    />
-                  </div>
-                  <div>
-                    <Input
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={rule.rev}
-                      onChange={(e) => handleRuleChange(index, 'rev', e.target.value)}
-                      placeholder="0"
-                      className="h-10 text-xs sm:text-sm text-center font-normal tabular-nums"
-                    />
-                  </div>
-                  {index === 0 ? (
-                    <div className="size-8 shrink-0" aria-hidden="true" />
-                  ) : (
+                {/* + Add section button: hidden at 10 */}
+                {sections.length < MAX_STUDY_SECTIONS && (
+                  <div className="pt-3">
                     <button
                       type="button"
-                      onClick={() => handleRemoveRule(index)}
-                      aria-label={`Remove rule ${index + 1}`}
-                      title="Remove rule"
-                      className="size-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer shrink-0"
+                      onClick={handleAddSection}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[44px] h-[44px] px-4 rounded-xl border border-dashed border-black/20 dark:border-white/20 hover:border-black/40 dark:hover:border-white/40 bg-black/[0.02] dark:bg-white/[0.02] text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
                     >
-                      <X className="size-4" />
+                      <Plus className="size-4" />
+                      <span>+ Add section</span>
                     </button>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {/* Inline duplicate error near table */}
-            {hasDuplicateFromHours && (
-              <div
-                className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400"
-                role="alert"
-              >
-                <AlertCircle className="size-3.5 shrink-0" />
-                <span>Each row needs a different number of class hours.</span>
+                  </div>
+                )}
               </div>
-            )}
 
-            {/* + Add rule button */}
-            <div className="pt-3">
-              <button
-                type="button"
-                onClick={handleAddRule}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
-              >
-                <Plus className="size-3.5" />
-                <span>+ Add rule</span>
-              </button>
-            </div>
+              {/* Mobile Tier Cards (390px phone): Stacked fields, full-width inputs, 44px buttons */}
+              <div className="block sm:hidden space-y-4">
+                {rules.map((rule, index) => (
+                  <div
+                    key={index}
+                    className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 space-y-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-black/5 dark:border-white/10">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                            Tier {index + 1}: Attended Class Hours
+                          </span>
+                          {index === 0 && (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                              Locked 0h
+                            </span>
+                          )}
+                        </div>
+                        <Input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={index === 0 ? 0 : rule.fromHours}
+                          disabled={index === 0}
+                          readOnly={index === 0}
+                          onChange={(e) => handleRuleChange(index, 'fromHours', e.target.value)}
+                          placeholder="0"
+                          aria-label={`Tier ${index + 1} class hours`}
+                          className={`w-full min-h-[44px] h-[44px] text-base font-normal tabular-nums ${
+                            index === 0
+                              ? 'bg-black/[0.03] dark:bg-white/[0.03] cursor-not-allowed text-slate-500 font-medium'
+                              : duplicateIndices.has(index)
+                              ? 'border-red-500 dark:border-red-500 focus:border-red-500 ring-1 ring-red-500/20'
+                              : ''
+                          }`}
+                        />
+                      </div>
+                      {index > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveRule(index)}
+                          aria-label={`Remove rule ${index + 1}`}
+                          className="min-h-[44px] min-w-[44px] mt-5 rounded-xl inline-flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer shrink-0"
+                        >
+                          <X className="size-5" />
+                        </button>
+                      )}
+                    </div>
 
-            {/* Save Button at the bottom right of the card */}
-            <div className="pt-4 flex flex-col gap-3 border-t border-black/5 dark:border-white/10 mt-[24px]">
-              {rulesError && (
-                <ErrorMessage
-                  title={rulesError.title}
-                  message={rulesError.message}
-                  action={rulesError.action}
-                />
+                    <div className="space-y-3">
+                      {sections.map((section) => {
+                        const val =
+                          (rule as Record<string, unknown>)[section.id] ??
+                          (rule.allocations && (rule.allocations as Record<string, unknown>)[section.id]) ??
+                          (section.id === 'ca' ? rule.ca : section.id === 'aw' ? rule.aw : section.id === 'rev' ? rule.rev : 0)
+                        return (
+                          <div key={section.id} className="flex flex-col gap-1">
+                            <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                              {section.name} (hrs)
+                            </label>
+                            <Input
+                              type="number"
+                              min={0}
+                              step="any"
+                              value={val as number | ''}
+                              onChange={(e) => handleRuleChange(index, section.id, e.target.value)}
+                              placeholder="0"
+                              aria-label={`${section.name} hours for tier ${index + 1}`}
+                              className="w-full min-h-[44px] h-[44px] text-base font-normal tabular-nums"
+                            />
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop / Tablet Tier Table: Horizontally scrollable, columns for each section */}
+              <div className="hidden sm:block overflow-x-auto pb-2">
+                <div className="min-w-fit">
+                  {/* Table Column Labels */}
+                  <div
+                    className="grid gap-2 sm:gap-3 items-center mb-2 px-1"
+                    style={{
+                      gridTemplateColumns: `140px repeat(${sections.length}, minmax(110px, 1fr)) 32px`,
+                    }}
+                  >
+                    <div
+                      className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate px-1"
+                      title="Attended class hours"
+                    >
+                      Attended class hours
+                    </div>
+                    {sections.map((section) => (
+                      <div
+                        key={section.id}
+                        className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate px-1"
+                        title={section.name}
+                      >
+                        {section.name || 'Section'} (hrs)
+                      </div>
+                    ))}
+                    <div className="w-8 shrink-0" aria-hidden="true" />
+                  </div>
+
+                  {/* List of rules */}
+                  <div className="flex flex-col gap-[12px]">
+                    {rules.map((rule, index) => (
+                      <div
+                        key={index}
+                        className="grid gap-2 sm:gap-3 items-center"
+                        style={{
+                          gridTemplateColumns: `140px repeat(${sections.length}, minmax(110px, 1fr)) 32px`,
+                        }}
+                      >
+                        <div>
+                          <Input
+                            type="number"
+                            min={0}
+                            step="any"
+                            value={index === 0 ? 0 : rule.fromHours}
+                            disabled={index === 0}
+                            readOnly={index === 0}
+                            onChange={(e) => handleRuleChange(index, 'fromHours', e.target.value)}
+                            placeholder="0"
+                            className={`h-10 text-xs sm:text-sm text-center font-normal tabular-nums ${
+                              index === 0
+                                ? 'bg-black/[0.03] dark:bg-white/[0.03] cursor-not-allowed text-slate-500 font-medium'
+                                : duplicateIndices.has(index)
+                                ? 'border-red-500 dark:border-red-500 focus:border-red-500 ring-1 ring-red-500/20'
+                                : ''
+                            }`}
+                          />
+                        </div>
+                        {sections.map((section) => {
+                          const val =
+                            (rule as Record<string, unknown>)[section.id] ??
+                            (rule.allocations && (rule.allocations as Record<string, unknown>)[section.id]) ??
+                            (section.id === 'ca' ? rule.ca : section.id === 'aw' ? rule.aw : section.id === 'rev' ? rule.rev : 0)
+                          return (
+                            <div key={section.id}>
+                              <Input
+                                type="number"
+                                min={0}
+                                step="any"
+                                value={val as number | ''}
+                                onChange={(e) => handleRuleChange(index, section.id, e.target.value)}
+                                placeholder="0"
+                                className="h-10 text-xs sm:text-sm text-center font-normal tabular-nums"
+                              />
+                            </div>
+                          )
+                        })}
+                        {index === 0 ? (
+                          <div className="size-8 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveRule(index)}
+                            aria-label={`Remove rule ${index + 1}`}
+                            title="Remove rule"
+                            className="size-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer shrink-0"
+                          >
+                            <X className="size-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Inline duplicate error near table */}
+              {hasDuplicateFromHours && (
+                <div
+                  className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400"
+                  role="alert"
+                >
+                  <AlertCircle className="size-3.5 shrink-0" />
+                  <span>Each row needs a different number of class hours.</span>
+                </div>
               )}
-              {rulesSavedSuccess && (
-                <p className="text-xs font-medium text-green-600 dark:text-green-400 flex items-center gap-1.5">
-                  <CheckCircle2 className="size-3.5 shrink-0" />
-                  <span>Mandatory time rules saved</span>
-                </p>
-              )}
-              <div className="flex items-center justify-end">
+
+              {/* + Add rule button */}
+              <div className="pt-3">
                 <button
                   type="button"
-                  onClick={handleSaveRules}
-                  disabled={isSavingRules || isLoading || hasDuplicateFromHours}
-                  className="h-[38px] px-5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm hover:opacity-95 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
-                  style={{
-                    backgroundColor: currentAccentColor,
-                    color: currentAccentForeground,
-                  }}
+                  onClick={handleAddRule}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] h-[44px] text-xs font-semibold px-4 rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
                 >
-                  {isSavingRules ? (
-                    <Loader2 className="size-3.5 animate-spin" />
-                  ) : rulesSavedSuccess ? (
-                    <CheckCircle2 className="size-3.5" />
-                  ) : (
-                    <Save className="size-3.5" />
-                  )}
-                  <span>
-                    {isSavingRules ? 'Saving...' : rulesSavedSuccess ? 'Saved!' : 'Save'}
-                  </span>
+                  <Plus className="size-4" />
+                  <span>+ Add rule</span>
                 </button>
               </div>
+
+              {/* Save Button at the bottom right of the card */}
+              <div className="pt-4 flex flex-col gap-3 border-t border-black/5 dark:border-white/10 mt-[24px]">
+                {rulesError && (
+                  <ErrorMessage
+                    title={rulesError.title}
+                    message={rulesError.message}
+                    action={rulesError.action}
+                  />
+                )}
+                {rulesSavedSuccess && (
+                  <p className="text-xs font-medium text-green-600 dark:text-green-400 flex items-center gap-1.5">
+                    <CheckCircle2 className="size-3.5 shrink-0" />
+                    <span>Mandatory time rules saved</span>
+                  </p>
+                )}
+                <div className="flex items-center justify-end">
+                  <button
+                    type="button"
+                    onClick={handleSaveRules}
+                    disabled={isSavingRules || isLoading || hasDuplicateFromHours}
+                    className="w-full sm:w-auto min-h-[44px] h-[44px] px-6 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm hover:opacity-95 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                    style={{
+                      backgroundColor: currentAccentColor,
+                      color: currentAccentForeground,
+                    }}
+                  >
+                    {isSavingRules ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Save className="size-4" />
+                    )}
+                    <span>Save time rules</span>
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        </GlassCard>
+          </GlassCard>
         </div>
 
         {/* 4. Notifications */}

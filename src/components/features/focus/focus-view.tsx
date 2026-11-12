@@ -25,7 +25,7 @@ import { useAppTheme } from '@/context/theme-context'
 import { useFocusTimer, ACTIVITIES, type TimeSession } from '@/hooks/use-focus-timer'
 import { useDashboardData } from '@/hooks/use-dashboard-data'
 import { allocationFor } from '@/lib/allocation'
-import { getActivityLabels } from '@/lib/settings'
+import { getActivityLabels, getStudySections } from '@/lib/settings'
 import { showError } from '@/components/shared/error-message'
 import { ShowAllList } from '@/components/shared/show-all-list'
 import { cn } from '@/lib/utils'
@@ -125,14 +125,14 @@ function formatTime(isoString: string): string {
 
 interface ActivityCardProps {
   buttonId?: string
-  activity: 'ca' | 'aw' | 'rev'
+  activity: string
   title: string
   desc?: string
   icon: React.ReactNode
   loggedMinutes: number
   loggedSeconds?: number
   targetHours: number
-  onStart: (activity: 'ca' | 'aw' | 'rev') => void
+  onStart: (activity: string) => void
   isStarting: boolean
   startingActivity: string | null
   currentAccentColor: string
@@ -553,8 +553,15 @@ export function FocusView() {
     [dashboardData?.settings]
   )
 
+  const sections = useMemo(
+    () => getStudySections(dashboardData?.settings),
+    [dashboardData?.settings]
+  )
+
   const currentActivityLabel = running
-    ? activityLabels[running.activity] || ACTIVITIES[running.activity]?.label || running.subject
+    ? activityLabels[running.activity] ||
+      (ACTIVITIES as Record<string, { label: string }>)[running.activity]?.label ||
+      running.subject
     : undefined
 
   // Persistent Android & phone notification synchronization
@@ -574,12 +581,12 @@ export function FocusView() {
   const hasRules = rules.length > 0
 
   const allocation = useMemo(() => {
-    return allocationFor(classHours, rules)
-  }, [classHours, rules])
+    return allocationFor(classHours, dashboardData?.settings ?? rules)
+  }, [classHours, dashboardData?.settings, rules])
 
   const totalHoursStudied = totalMinutesToday / 60
 
-  const handleStart = async (activity: 'ca' | 'aw' | 'rev') => {
+  const handleStart = async (activity: string) => {
     // Prompt for notification permission on first timer start without blocking
     if (
       typeof window !== 'undefined' &&
@@ -704,7 +711,7 @@ export function FocusView() {
                 <div className="space-y-1">
                   <h2 className="text-xl sm:text-[22px] font-semibold tracking-[-0.01em] text-slate-900 dark:text-white">
                     {activityLabels[running.activity] ||
-                      ACTIVITIES[running.activity]?.fullLabel ||
+                      (ACTIVITIES as Record<string, { fullLabel: string }>)[running.activity]?.fullLabel ||
                       running.subject}
                   </h2>
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2 tabular-nums">
@@ -807,52 +814,34 @@ export function FocusView() {
               )}
             </div>
 
-            <div id="tour-focus-activity" className="grid grid-cols-1 md:grid-cols-3 gap-[12px] md:gap-[16px] lg:gap-[20px]">
-              {/* Current Affairs Card */}
-              <ActivityCard
-                buttonId="tour-focus-timer"
-                activity="ca"
-                title={activityLabels.ca}
-                icon={<BookOpen className="size-5" />}
-                loggedMinutes={todayMinutesByActivity.ca}
-                loggedSeconds={todaySecondsByActivity.ca}
-                targetHours={allocation.ca}
-                onStart={handleStart}
-                isStarting={isStarting}
-                startingActivity={startingActivity}
-                currentAccentColor={currentAccentColor}
-                currentAccentForeground={currentAccentForeground}
-              />
-
-              {/* Answer Writing Card */}
-              <ActivityCard
-                activity="aw"
-                title={activityLabels.aw}
-                icon={<PenTool className="size-5" />}
-                loggedMinutes={todayMinutesByActivity.aw}
-                loggedSeconds={todaySecondsByActivity.aw}
-                targetHours={allocation.aw}
-                onStart={handleStart}
-                isStarting={isStarting}
-                startingActivity={startingActivity}
-                currentAccentColor={currentAccentColor}
-                currentAccentForeground={currentAccentForeground}
-              />
-
-              {/* Revision Card */}
-              <ActivityCard
-                activity="rev"
-                title={activityLabels.rev}
-                icon={<RotateCcw className="size-5" />}
-                loggedMinutes={todayMinutesByActivity.rev}
-                loggedSeconds={todaySecondsByActivity.rev}
-                targetHours={allocation.rev}
-                onStart={handleStart}
-                isStarting={isStarting}
-                startingActivity={startingActivity}
-                currentAccentColor={currentAccentColor}
-                currentAccentForeground={currentAccentForeground}
-              />
+            <div id="tour-focus-activity" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[12px] md:gap-[16px] lg:gap-[20px]">
+              {sections.map((section) => (
+                <ActivityCard
+                  key={section.id}
+                  buttonId={section.id === 'ca' ? 'tour-focus-timer' : undefined}
+                  activity={section.id}
+                  title={section.name}
+                  icon={
+                    section.id === 'ca' ? (
+                      <BookOpen className="size-5" />
+                    ) : section.id === 'aw' ? (
+                      <PenTool className="size-5" />
+                    ) : section.id === 'rev' ? (
+                      <RotateCcw className="size-5" />
+                    ) : (
+                      <Clock className="size-5" />
+                    )
+                  }
+                  loggedMinutes={todayMinutesByActivity[section.id] || 0}
+                  loggedSeconds={todaySecondsByActivity[section.id] || 0}
+                  targetHours={allocation.get(section.id)}
+                  onStart={handleStart}
+                  isStarting={isStarting}
+                  startingActivity={startingActivity}
+                  currentAccentColor={currentAccentColor}
+                  currentAccentForeground={currentAccentForeground}
+                />
+              ))}
             </div>
           </div>
         )}
@@ -896,7 +885,9 @@ export function FocusView() {
                   allSessions={sessions}
                   currentAccentColor={currentAccentColor}
                   activityLabel={
-                    activityLabels[s.activity] || ACTIVITIES[s.activity]?.label || s.subject
+                    activityLabels[s.activity] ||
+                    (ACTIVITIES as Record<string, { label: string }>)[s.activity]?.label ||
+                    s.subject
                   }
                   onDelete={handleDeleteSession}
                   onUpdate={updateSession}

@@ -6,9 +6,11 @@ import {
   parseAppSettings,
   DEFAULT_APP_SETTINGS,
   DEFAULT_MANDATORY_RULE_LABELS,
+  DEFAULT_STUDY_SECTIONS,
   type AppSettings,
   type MandatoryRule,
   type MandatoryRuleLabels,
+  type StudySection,
 } from '@/lib/settings'
 import { fetchUserSettings, updateUserSettings, updateMandatoryRules } from '@/lib/rpc/settings'
 
@@ -17,6 +19,7 @@ export type SaveMandatoryRulesInput =
   | {
       rules: MandatoryRule[]
       labels?: MandatoryRuleLabels
+      sections?: StudySection[]
     }
 
 export function useSettingsData() {
@@ -36,6 +39,7 @@ export function useSettingsData() {
       if (!user) {
         let fallbackRules = DEFAULT_APP_SETTINGS.rules
         let fallbackLabels = DEFAULT_MANDATORY_RULE_LABELS
+        let fallbackSections = DEFAULT_STUDY_SECTIONS
         if (typeof window !== 'undefined') {
           const stored = localStorage.getItem('upsc_mandatory_rules_local')
           if (stored) {
@@ -49,11 +53,18 @@ export function useSettingsData() {
               fallbackLabels = JSON.parse(storedLabels)
             } catch {}
           }
+          const storedSections = localStorage.getItem('upsc_study_sections_local')
+          if (storedSections) {
+            try {
+              fallbackSections = JSON.parse(storedSections)
+            } catch {}
+          }
         }
         return {
           settings: {
             ...DEFAULT_APP_SETTINGS,
             rules: fallbackRules,
+            sections: fallbackSections,
             mandatory_rule_labels: fallbackLabels,
             mandatoryRuleLabels: fallbackLabels,
           },
@@ -119,6 +130,7 @@ export function useSettingsData() {
     mutationFn: async (input) => {
       const rules = Array.isArray(input) ? input : input.rules
       const labels = Array.isArray(input) ? undefined : input.labels
+      const sections = Array.isArray(input) ? undefined : input.sections
 
       const {
         data: { user },
@@ -129,19 +141,24 @@ export function useSettingsData() {
           if (labels) {
             localStorage.setItem('upsc_mandatory_rule_labels_local', JSON.stringify(labels))
           }
+          if (sections) {
+            localStorage.setItem('upsc_study_sections_local', JSON.stringify(sections))
+          }
         }
         return
       }
 
       const dbRules = rules.map((r, i) => ({
+        ...r,
         from_hours: r.fromHours,
         ca: r.ca,
         aw: r.aw,
         rev: r.rev,
         ...(i === 0 && labels ? { labels } : {}),
+        ...(i === 0 && sections ? { sections } : {}),
       }))
 
-      await updateMandatoryRules(supabase, user.id, dbRules, labels)
+      await updateMandatoryRules(supabase, user.id, dbRules, labels, sections)
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['settings'] })
