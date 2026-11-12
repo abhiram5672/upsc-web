@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
+import { useSearchParams } from 'next/navigation'
 import {
   Timer,
   Play,
@@ -36,6 +37,8 @@ import {
   updateDateWithTimeString,
 } from '@/lib/focus/time-log-edit'
 import { calculateElapsedSeconds } from '@/lib/focus/timer-logic'
+import { requestTimerNotificationPermission } from '@/lib/focus/timer-notification'
+import { useTimerNotificationSync } from '@/hooks/use-timer-notification'
 
 function formatSeconds(totalSeconds: number): string {
   const h = Math.floor(totalSeconds / 3600)
@@ -525,18 +528,19 @@ export function FocusView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const {
     running,
+    isLoading,
     sessions,
     todayMinutesByActivity,
     totalMinutesToday,
     todaySecondsByActivity,
     startTimer,
     isStarting,
-    stopTimer,
-    isStopping,
     pauseTimer,
     isPausing,
     resumeTimer,
     isResuming,
+    stopTimer,
+    isStopping,
     deleteSession,
     updateSession,
     isUpdatingSession,
@@ -548,6 +552,16 @@ export function FocusView() {
     () => getActivityLabels(dashboardData?.settings),
     [dashboardData?.settings]
   )
+
+  const currentActivityLabel = running
+    ? activityLabels[running.activity] || ACTIVITIES[running.activity]?.label || running.subject
+    : undefined
+
+  // Persistent Android & phone notification synchronization
+  useTimerNotificationSync({
+    running,
+    activityLabel: currentActivityLabel,
+  })
 
   const [startingActivity, setStartingActivity] = useState<string | null>(null)
 
@@ -566,6 +580,19 @@ export function FocusView() {
   const totalHoursStudied = totalMinutesToday / 60
 
   const handleStart = async (activity: 'ca' | 'aw' | 'rev') => {
+    // Prompt for notification permission on first timer start without blocking
+    if (
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      Notification.permission === 'default'
+    ) {
+      try {
+        await requestTimerNotificationPermission()
+      } catch {
+        // Never block timer on notification permission
+      }
+    }
+
     setStartingActivity(activity)
     try {
       await startTimer({ activity })
@@ -573,14 +600,6 @@ export function FocusView() {
       showError(err, 'Start focus timer')
     } finally {
       setStartingActivity(null)
-    }
-  }
-
-  const handleStop = async () => {
-    try {
-      await stopTimer()
-    } catch (err) {
-      showError(err, 'Stop focus timer')
     }
   }
 
@@ -599,6 +618,41 @@ export function FocusView() {
       showError(err, 'Resume focus timer')
     }
   }
+
+  const handleStop = async () => {
+    try {
+      await stopTimer()
+    } catch (err) {
+      showError(err, 'Stop focus timer')
+    }
+  }
+
+  // Handle URL action parameters (?timer=pause, ?timer=stop, ?timer=resume) from notifications
+  const searchParams = useSearchParams()
+  const timerQueryAction = searchParams.get('timer')
+  const handledActionRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!timerQueryAction || isLoading) return
+
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('timer')
+      window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''))
+    }
+
+    if (handledActionRef.current === timerQueryAction) return
+    handledActionRef.current = timerQueryAction
+
+    if (timerQueryAction === 'pause' && running && !running.isPaused) {
+      handlePause()
+    } else if (timerQueryAction === 'stop' && running) {
+      handleStop()
+    } else if (timerQueryAction === 'resume' && running && running.isPaused) {
+      handleResume()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timerQueryAction, running, isLoading])
 
   const handleDeleteSession = async (id: string) => {
     try {
@@ -656,11 +710,15 @@ export function FocusView() {
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2 tabular-nums">
                     <Clock className="size-3.5" />
                     <span>
-                      Started at{' '}
-                      {running.start.toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
+                      {running.isPaused && running.pausedAt
+                        ? `Paused at ${running.pausedAt.toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}`
+                        : `Started at ${running.start.toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}`}
                     </span>
                   </p>
                 </div>

@@ -33,8 +33,21 @@ self.addEventListener('push', function (event) {
 })
 
 self.addEventListener('notificationclick', function (event) {
-  event.notification.close()
-  const targetUrl = event.notification?.data?.url || '/'
+  const isTimerTag = event.notification && event.notification.tag === 'revizora-timer'
+  let targetUrl = (event.notification && event.notification.data && event.notification.data.url) || (isTimerTag ? '/focus' : '/')
+
+  if (isTimerTag) {
+    if (event.action === 'pause') {
+      targetUrl = '/focus?timer=pause'
+    } else if (event.action === 'stop') {
+      targetUrl = '/focus?timer=stop'
+      event.notification.close()
+    } else if (event.action === 'resume') {
+      targetUrl = '/focus?timer=resume'
+    }
+  } else {
+    event.notification.close()
+  }
 
   event.waitUntil(
     clients
@@ -42,7 +55,7 @@ self.addEventListener('notificationclick', function (event) {
       .then(function (clientList) {
         for (let i = 0; i < clientList.length; i++) {
           const client = clientList[i]
-          if (client.url && 'focus' in client) {
+          if (client && 'focus' in client) {
             if ('navigate' in client) {
               client.navigate(targetUrl)
             }

@@ -19,6 +19,7 @@ import {
   logDailyUserActivity,
 } from '@/app/actions/notificationActions'
 import type { RunningTimer } from '@/hooks/use-focus-timer'
+import { closeTimerNotification } from '@/lib/focus/timer-notification'
 
 interface ToastNotification {
   id: string
@@ -116,6 +117,35 @@ export function RealtimeNotificationListener() {
       supabase.removeChannel(channel)
     }
   }, [userId, showToast])
+
+  // 3b. Supabase Realtime subscription on `active_timer` to sync queries and close notifications on remote stop
+  useEffect(() => {
+    if (!userId) return
+
+    const supabase = createClient()
+    const channel = supabase
+      .channel(`active-timer-user-${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'active_timer',
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => {
+          queryClient.invalidateQueries({ queryKey: ['active_timer'] })
+          if (payload.eventType === 'DELETE') {
+            closeTimerNotification()
+          }
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [userId, queryClient])
 
   // 4. Check Missed Notifications on Login / App Open
   useEffect(() => {

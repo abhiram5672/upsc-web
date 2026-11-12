@@ -70,13 +70,29 @@ self.addEventListener('push', (event) => {
 });
 
 self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const targetUrl = event.notification?.data?.url || '/revise';
+  const isTimerTag = event.notification?.tag === 'revizora-timer';
+  let targetUrl = event.notification?.data?.url || (isTimerTag ? '/focus' : '/revise');
+
+  if (isTimerTag) {
+    if (event.action === 'pause') {
+      targetUrl = '/focus?timer=pause';
+    } else if (event.action === 'stop') {
+      targetUrl = '/focus?timer=stop';
+      event.notification.close();
+    } else if (event.action === 'resume') {
+      targetUrl = '/focus?timer=resume';
+    }
+  } else {
+    event.notification.close();
+  }
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if (client.url && client.url.includes(targetUrl) && 'focus' in client) {
+        if ('focus' in client) {
+          if ('navigate' in client) {
+            client.navigate(targetUrl);
+          }
           return client.focus();
         }
       }
