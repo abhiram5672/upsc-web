@@ -8,7 +8,6 @@ import { allocationFor, type Allocation } from '@/lib/allocation'
 import {
   bucketRevisions,
   calculateRevisionNextDue,
-  daysOverdue,
   type TopicItem,
 } from '@/lib/revisions'
 import { isMissingVenueError } from '@/lib/rpc/classes'

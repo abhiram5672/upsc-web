@@ -7,7 +7,6 @@ import {
   ArrowRight,
   RotateCcw,
   GraduationCap,
-  AlertCircle,
   RefreshCw,
   ChevronRight,
   ChevronDown,

@@ -4,7 +4,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   parseAppSettings,
-  DEFAULT_APP_SETTINGS,
   DEFAULT_STUDY_SECTIONS,
   MIN_STUDY_SECTIONS,
   MAX_STUDY_SECTIONS,

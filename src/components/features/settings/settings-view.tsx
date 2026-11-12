@@ -409,40 +409,6 @@ export function SettingsView() {
     setRules((prev) => prev.filter((_, i) => i !== index))
   }
 
-  const handleLabelChange = (field: keyof MandatoryRuleLabels, value: string) => {
-    setRulesError(null)
-    setRulesSavedSuccess(false)
-    setRuleLabels((prev) => ({
-      ...prev,
-      [field]: value.slice(0, 30),
-    }))
-    setSections((prev) =>
-      prev.map((s) => (s.id === field ? { ...s, name: value.slice(0, 30) } : s))
-    )
-  }
-
-  const handleLabelBlur = (field: keyof MandatoryRuleLabels) => {
-    setRuleLabels((prev) => {
-      const trimmed = (prev[field] || '').trim().slice(0, 30)
-      return {
-        ...prev,
-        [field]: trimmed || DEFAULT_MANDATORY_RULE_LABELS[field] || 'Study Section',
-      }
-    })
-    setSections((prev) =>
-      prev.map((s) => {
-        if (s.id === field) {
-          const trimmed = s.name.trim().slice(0, 30)
-          return {
-            ...s,
-            name: trimmed || DEFAULT_MANDATORY_RULE_LABELS[field] || 'Study Section',
-          }
-        }
-        return s
-      })
-    )
-  }
-
   const handleAddSection = () => {
     if (sections.length >= MAX_STUDY_SECTIONS) return
     setRulesError(null)
