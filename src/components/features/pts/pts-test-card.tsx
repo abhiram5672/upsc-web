@@ -4,11 +4,8 @@ import React, { useState } from 'react'
 import {
   Calendar,
   CheckCircle2,
-  Clock,
   Edit2,
   MoreVertical,
-  Plus,
-  RotateCcw,
   Trash2,
   Undo2,
   ChevronDown,
@@ -24,14 +21,18 @@ import { cn } from '@/lib/utils'
 import { showError } from '@/components/shared/error-message'
 import { scheduleRevisionNotification } from '@/lib/firebase/notifications'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
+import { useIsTourRunning } from '@/components/tour/tours'
 
 interface PtsTestCardProps {
   card: PtsCard
   onEdit: (card: PtsCard) => void
+  isFirstCard?: boolean
 }
 
-export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
+export function PtsTestCard({ card, onEdit, isFirstCard = false }: PtsTestCardProps) {
+  const isTourRunning = useIsTourRunning()
   const [expanded, setExpanded] = useState(false)
+  const isExpanded = expanded || (isFirstCard && isTourRunning)
   const [newTopicLabel, setNewTopicLabel] = useState('')
   const [addingTopic, setAddingTopic] = useState(false)
   const [editingTopicId, setEditingTopicId] = useState<string | null>(null)
@@ -182,6 +183,7 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
 
   return (
     <div
+      id={isFirstCard ? 'tour-exams-list' : undefined}
       className={cn(
         'relative flex flex-col rounded-3xl transition-all duration-200',
         'bg-white/80 dark:bg-slate-900/80 backdrop-blur-md',
@@ -292,10 +294,29 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
           </div>
 
           {card.score != null && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[13px] font-semibold bg-[#FFD93B] text-[#1B1A4B] tabular-nums">
+            <span
+              id={isFirstCard ? 'tour-exams-score' : undefined}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[13px] font-semibold bg-[#FFD93B] text-[#1B1A4B] tabular-nums"
+            >
               <Award className="size-3.5" />
               Score: {card.score}
             </span>
+          )}
+
+          {card.score == null && isFirstCard && isTourRunning && (
+            <div
+              id="tour-exams-score"
+              className="inline-flex items-center"
+            >
+              <button
+                type="button"
+                onClick={() => onEdit(card)}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[13px] font-semibold tabular-nums transition-all cursor-pointer bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-300 hover:bg-black/10 dark:hover:bg-white/15"
+              >
+                <Award className="size-3.5" />
+                <span>Record score</span>
+              </button>
+            </div>
           )}
 
           {isArt && card.covers.length > 0 && (
@@ -334,19 +355,22 @@ export function PtsTestCard({ card, onEdit }: PtsTestCardProps) {
         {/* Toggle Topics Button */}
         <button
           type="button"
-          onClick={() => setExpanded(!expanded)}
+          onClick={() => setExpanded(!isExpanded)}
           className="w-full mt-3 h-[38px] rounded-xl flex items-center justify-center gap-1.5 text-[14px] font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
         >
-          <span>{expanded ? 'Hide Topics' : `Show Topics (${card.topics.length})`}</span>
-          {expanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+          <span>{isExpanded ? 'Hide Topics' : `Show Topics (${card.topics.length})`}</span>
+          {isExpanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
         </button>
       </div>
 
       {/* ========================================================= */}
       {/* 4. Expanded Topics Section                               */}
       {/* ========================================================= */}
-      {expanded && (
-        <div className="px-5 pb-5 pt-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 space-y-2">
+      {isExpanded && (
+        <div
+          id={isFirstCard ? 'tour-exams-topics' : undefined}
+          className="px-5 pb-5 pt-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 space-y-2"
+        >
           {isMockOrComp ? (
             <p className="text-center py-3 text-xs text-slate-500 font-medium">
               Whole UPSC Syllabus Coverage

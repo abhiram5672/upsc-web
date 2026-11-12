@@ -41,22 +41,7 @@ export interface LeaderboardEntry {
   is_me: boolean
 }
 
-export const DEMO_GROUPS: StudyGroup[] = [
-  {
-    id: 'grp-1',
-    name: 'UPSC CSE 2027 Aspirants Circle',
-    invite_code: 'A9B8C7D6',
-    role: 'admin',
-    member_count: 3,
-  },
-  {
-    id: 'grp-2',
-    name: 'Daily Answer Writing Club',
-    invite_code: 'E5F4G3H2',
-    role: 'member',
-    member_count: 8,
-  },
-]
+export const DEMO_GROUPS: StudyGroup[] = []
 
 export const DEMO_MEMBERS: LiveMemberStatus[] = [
   {
@@ -176,7 +161,7 @@ export function useGroupsData() {
       const {
         data: { session },
       } = await supabase.auth.getSession()
-      if (!session?.user) return DEMO_GROUPS
+      if (!session?.user) return []
 
       const { data, error } = await myGroupsRpc(supabase)
       if (error) throw error

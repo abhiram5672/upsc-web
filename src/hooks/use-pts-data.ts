@@ -23,218 +23,20 @@ import {
   type PtsTopic,
   type PtsRevisionItem,
   type PtsDashboardSummary,
-  DEFAULT_PTS_DASHBOARD,
   DEFAULT_PTS_REVISION_GAPS,
   calculateRevisionNextDue,
   calculateTopicFields,
   generateNextTestNo,
   computePtsDashboardSummary,
   computePtsRevisionsDueList,
-  formatDueShort,
 } from '@/lib/pts'
 import { importPtsSchedule } from '@/lib/pts/import-exams'
 import type { PtsUploadItem } from '@/lib/pts/upload-schema'
 
 const LOCAL_STORAGE_KEY = 'upsc_pts_cards_v1'
-const SEEDED_KEY = 'upsc_pts_seeded_v1'
-
-const INITIAL_DEMO_PTS_CARDS: PtsCard[] = [
-  {
-    id: 'pts-01',
-    testNo: 'PTS 01',
-    title: 'Polity & Constitution: Preamble, FR, DPSP & Parliament',
-    type: 'PTS test',
-    testDate: '2026-11-04',
-    startTime: '2026-11-04T09:30:00Z',
-    endTime: '2026-11-04T11:30:00Z',
-    covers: [],
-    notes: 'Focus on recent Supreme Court verdicts and emergency provisions.',
-    score: null,
-    completed: false,
-    cardState: 'upcoming',
-    topicsTotal: 4,
-    topicsDone: 2,
-    progress: 0.5,
-    topics: [
-      {
-        id: 'tp-1',
-        label: 'Historical Underpinnings & Preamble',
-        done: true,
-        doneOn: '2026-10-30',
-        revisionLog: ['2026-10-31'],
-        revisionStage: 1,
-        totalRevisions: 4,
-        nextDue: '2026-11-02',
-        statusText: 'Rev 2 of 4, due 02 Nov',
-        isOverdue: false,
-        isDueToday: false,
-      },
-      {
-        id: 'tp-2',
-        label: 'Fundamental Rights (Art 14 - 32)',
-        done: true,
-        doneOn: '2026-10-28',
-        revisionLog: [],
-        revisionStage: 0,
-        totalRevisions: 4,
-        nextDue: '2026-10-29',
-        statusText: 'Rev 1 of 4, due 29 Oct',
-        isOverdue: true,
-        isDueToday: false,
-      },
-      {
-        id: 'tp-3',
-        label: 'Directive Principles & Fundamental Duties',
-        done: false,
-        doneOn: null,
-        revisionLog: [],
-        revisionStage: 0,
-        totalRevisions: 4,
-        nextDue: null,
-        statusText: 'Not studied',
-        isOverdue: false,
-        isDueToday: false,
-      },
-      {
-        id: 'tp-4',
-        label: 'Parliament & State Legislatures',
-        done: false,
-        doneOn: null,
-        revisionLog: [],
-        revisionStage: 0,
-        totalRevisions: 4,
-        nextDue: null,
-        statusText: 'Not studied',
-        isOverdue: false,
-        isDueToday: false,
-      },
-    ],
-  },
-  {
-    id: 'pts-02',
-    testNo: 'PTS 02',
-    title: 'Modern Indian History & National Movement (1857-1947)',
-    type: 'PTS test',
-    testDate: '2026-11-12',
-    startTime: '2026-11-12T14:00:00Z',
-    endTime: '2026-11-12T16:00:00Z',
-    covers: [],
-    notes: 'Cover socio-religious movements, tribal uprisings, and INC sessions.',
-    score: null,
-    completed: false,
-    cardState: 'pending',
-    topicsTotal: 3,
-    topicsDone: 1,
-    progress: 0.33,
-    topics: [
-      {
-        id: 'tp-5',
-        label: 'Revolt of 1857 and Tribal/Peasant Movements',
-        done: true,
-        doneOn: '2026-11-01',
-        revisionLog: [],
-        revisionStage: 0,
-        totalRevisions: 4,
-        nextDue: '2026-11-02',
-        statusText: 'Rev 1 of 4, due 02 Nov',
-        isOverdue: false,
-        isDueToday: false,
-      },
-      {
-        id: 'tp-6',
-        label: 'Early Congress & Partition of Bengal (1905)',
-        done: false,
-        doneOn: null,
-        revisionLog: [],
-        revisionStage: 0,
-        totalRevisions: 4,
-        nextDue: null,
-        statusText: 'Not studied',
-        isOverdue: false,
-        isDueToday: false,
-      },
-      {
-        id: 'tp-7',
-        label: 'Gandhian Era & Mass Movements',
-        done: false,
-        doneOn: null,
-        revisionLog: [],
-        revisionStage: 0,
-        totalRevisions: 4,
-        nextDue: null,
-        statusText: 'Not studied',
-        isOverdue: false,
-        isDueToday: false,
-      },
-    ],
-  },
-  {
-    id: 'pts-03',
-    testNo: 'ART 01',
-    title: 'Revision Test 01 (Polity & History)',
-    type: 'Revision (ART)',
-    testDate: '2026-11-20',
-    startTime: null,
-    endTime: null,
-    covers: ['PTS 01', 'PTS 02'],
-    notes: 'Comprehensive revision of first two sectional tests.',
-    score: null,
-    completed: false,
-    cardState: 'pending',
-    topicsTotal: 0,
-    topicsDone: 0,
-    progress: 0,
-    topics: [],
-  },
-  {
-    id: 'pts-04',
-    testNo: 'PTS 00',
-    title: 'Diagnostic Baseline Prelims Assessment',
-    type: 'PTS test',
-    testDate: '2026-10-15',
-    startTime: '2026-10-15T09:30:00Z',
-    endTime: '2026-10-15T11:30:00Z',
-    covers: [],
-    notes: 'Initial benchmark test to measure readiness.',
-    score: 112.5,
-    completed: true,
-    cardState: 'completed',
-    topicsTotal: 2,
-    topicsDone: 2,
-    progress: 1.0,
-    topics: [
-      {
-        id: 'tp-8',
-        label: 'General Science & Environment Basics',
-        done: true,
-        doneOn: '2026-10-14',
-        revisionLog: ['2026-10-15', '2026-10-17', '2026-10-21', '2026-10-28'],
-        revisionStage: 4,
-        totalRevisions: 4,
-        nextDue: null,
-        statusText: 'Paused, exam completed',
-        isOverdue: false,
-        isDueToday: false,
-      },
-      {
-        id: 'tp-9',
-        label: 'Indian Geography Mapping & Resources',
-        done: true,
-        doneOn: '2026-10-14',
-        revisionLog: ['2026-10-15'],
-        revisionStage: 1,
-        totalRevisions: 4,
-        nextDue: null,
-        statusText: 'Paused, exam completed',
-        isOverdue: false,
-        isDueToday: false,
-      },
-    ],
-  },
-]
 
 function getStoredLocalCards(): PtsCard[] {
-  if (typeof window === 'undefined') return INITIAL_DEMO_PTS_CARDS
+  if (typeof window === 'undefined') return []
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_KEY)
     if (raw !== null) {
@@ -242,14 +44,6 @@ function getStoredLocalCards(): PtsCard[] {
       if (Array.isArray(parsed)) {
         return parsed as PtsCard[]
       }
-    }
-
-    // Only create defaults once if never opened/seeded before
-    const isSeeded = localStorage.getItem(SEEDED_KEY)
-    if (!isSeeded) {
-      localStorage.setItem(SEEDED_KEY, 'true')
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(INITIAL_DEMO_PTS_CARDS))
-      return INITIAL_DEMO_PTS_CARDS
     }
   } catch {
     // ignore json error
@@ -316,8 +110,6 @@ function refreshCardStates(cards: PtsCard[]): PtsCard[] {
  * Maps raw RPC returned JSON (in snake_case) to standard camelCase PtsCard[]
  */
 function mapRawRpcCards(rawCards: Record<string, unknown>[]): PtsCard[] {
-  const today = getKolkataTodayString()
-
   return rawCards.map((t) => {
     const rawTopics = (t.topics || []) as Record<string, unknown>[]
     let doneCount = 0

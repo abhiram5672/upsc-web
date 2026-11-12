@@ -15,6 +15,7 @@ import {
   Clock,
   Send,
   AlertCircle,
+  Tag,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard } from '@/components/ui/glass-card'
@@ -29,6 +30,8 @@ import { EnableNotifications } from '@/components/features/notifications/enable-
 import { cn } from '@/lib/utils'
 import { DEFAULT_MANDATORY_RULE_LABELS, type MandatoryRuleLabels } from '@/lib/settings'
 import { SUPPORT_TELEGRAM_URL } from '@/lib/constants/support'
+import { useRouter } from 'next/navigation'
+import { setTourRunState } from '@/components/tour/tours'
 
 export function hasDuplicateClassHours(
   rows: Array<{ fromHours: number | string | '' }>
@@ -79,6 +82,7 @@ interface RuleInputRow {
 }
 
 export function SettingsView() {
+  const router = useRouter()
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const {
     settings,
@@ -132,32 +136,36 @@ export function SettingsView() {
   }, [])
 
   useEffect(() => {
-    if (settings?.notifications_enabled !== undefined) {
-      setNotificationsEnabled(settings.notifications_enabled)
-    }
-    if (settings?.revisionGaps && settings.revisionGaps.length > 0) {
-      setSyllabusGaps(settings.revisionGaps)
-    }
-    if (settings?.ptsRevisionGaps && settings.ptsRevisionGaps.length > 0) {
-      setPtsGaps(settings.ptsRevisionGaps)
-    }
-    if (settings?.rules && settings.rules.length > 0) {
-      setRules(
-        settings.rules.map((r) => ({
-          fromHours: r.fromHours,
-          ca: r.ca,
-          aw: r.aw,
-          rev: r.rev,
-        }))
-      )
-    }
-    if (settings?.mandatory_rule_labels || settings?.mandatoryRuleLabels) {
-      setRuleLabels(
-        settings.mandatory_rule_labels ??
-          settings.mandatoryRuleLabels ??
-          DEFAULT_MANDATORY_RULE_LABELS
-      )
-    }
+    if (!settings) return
+    const timer = requestAnimationFrame(() => {
+      if (settings.notifications_enabled !== undefined) {
+        setNotificationsEnabled(settings.notifications_enabled)
+      }
+      if (settings.revisionGaps && settings.revisionGaps.length > 0) {
+        setSyllabusGaps(settings.revisionGaps)
+      }
+      if (settings.ptsRevisionGaps && settings.ptsRevisionGaps.length > 0) {
+        setPtsGaps(settings.ptsRevisionGaps)
+      }
+      if (settings.rules && settings.rules.length > 0) {
+        setRules(
+          settings.rules.map((r) => ({
+            fromHours: r.fromHours,
+            ca: r.ca,
+            aw: r.aw,
+            rev: r.rev,
+          }))
+        )
+      }
+      if (settings.mandatory_rule_labels || settings.mandatoryRuleLabels) {
+        setRuleLabels(
+          settings.mandatory_rule_labels ??
+            settings.mandatoryRuleLabels ??
+            DEFAULT_MANDATORY_RULE_LABELS
+        )
+      }
+    })
+    return () => cancelAnimationFrame(timer)
   }, [settings])
 
   const handleSyllabusGapChange = (index: number, val: string) => {
@@ -561,8 +569,9 @@ export function SettingsView() {
         </GlassCard>
 
         {/* 2. Revision gaps */}
-        <GlassCard id="revision-gaps" className="p-[24px] scroll-mt-20">
-          <div className="flex items-center gap-2 mb-2 pb-3 border-b border-black/5 dark:border-white/10">
+        <div id="revision-gaps" className="scroll-mt-24">
+          <GlassCard id="tour-settings-gaps" className="p-[24px] scroll-mt-24">
+            <div className="flex items-center gap-2 mb-2 pb-3 border-b border-black/5 dark:border-white/10">
             <RotateCcw className="size-5" style={{ color: currentAccentColor }} />
             <h3 className="font-semibold text-[20px] text-slate-900 dark:text-white">
               Revision gaps
@@ -721,71 +730,121 @@ export function SettingsView() {
             </div>
           </div>
         </GlassCard>
+        </div>
 
         {/* 3. Mandatory time rules */}
-        <GlassCard id="mandatory-time-rules" className="p-[24px] scroll-mt-20">
-          <div className="flex items-center gap-2 mb-2 pb-3 border-b border-black/5 dark:border-white/10">
-            <Clock className="size-5" style={{ color: currentAccentColor }} />
-            <div>
-              <h3 className="font-semibold text-[20px] text-slate-900 dark:text-white">
-                Mandatory time rules
-              </h3>
+        <div id="tour-settings-rules" className="scroll-mt-24">
+          <GlassCard id="mandatory-time-rules" className="p-[24px] scroll-mt-24">
+            <div className="flex items-center gap-2 mb-2 pb-3 border-b border-black/5 dark:border-white/10">
+              <Clock className="size-5" style={{ color: currentAccentColor }} />
+              <div>
+                <h3 className="font-semibold text-[20px] text-slate-900 dark:text-white">
+                  Mandatory time rules
+                </h3>
+              </div>
             </div>
-          </div>
-          <p className="text-[13px] font-normal text-slate-600 dark:text-slate-400 mb-6">
-            You can change the class hours, the study time for each section, and the names of the sections to suit your schedule. The first row (0) is for days with no class and stays fixed. Your study time for the day is picked automatically: the app adds up the class time you attend in the Classes section, and uses the last row whose class hours are at or below that total. Use a different number for each row.
-          </p>
+            <p className="text-[13px] font-normal text-slate-600 dark:text-slate-400 mb-6">
+              You can change the class hours, the study time for each section, and the names of the sections to suit your schedule. The first row (0) is for days with no class and stays fixed. Your study time for the day is picked automatically: the app adds up the class time you attend in the Classes section, and uses the last row whose class hours are at or below that total. Use a different number for each row.
+            </p>
 
-          <div>
-            {/* Table Column Labels */}
-            <div className="grid grid-cols-[1fr_1fr_1fr_1fr_32px] gap-2 sm:gap-3 items-center mb-2 px-1">
+            <div>
+              {/* Study section labels card (tour target for step 18) */}
               <div
-                className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate px-1"
-                title="Attended class hours"
+                id="tour-settings-labels"
+                className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 mb-6 scroll-mt-24"
               >
-                Attended class hours
+                <div className="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-black/5 dark:border-white/10">
+                  <div className="flex items-center gap-2">
+                    <Tag className="size-4" style={{ color: currentAccentColor }} />
+                    <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                      Study section labels
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">
+                    Rename CA, AW and Rev to match your routine
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                      Section 1 (CA)
+                    </label>
+                    <Input
+                      type="text"
+                      maxLength={30}
+                      value={ruleLabels.ca}
+                      onChange={(e) => handleLabelChange('ca', e.target.value)}
+                      onBlur={() => handleLabelBlur('ca')}
+                      placeholder="Current Affairs"
+                      aria-label="Current Affairs column title"
+                      title="Click to edit column title (max 30 chars)"
+                      className="h-9 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 bg-white/70 dark:bg-slate-800/70"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                      Section 2 (AW)
+                    </label>
+                    <Input
+                      type="text"
+                      maxLength={30}
+                      value={ruleLabels.aw}
+                      onChange={(e) => handleLabelChange('aw', e.target.value)}
+                      onBlur={() => handleLabelBlur('aw')}
+                      placeholder="Answer Writing"
+                      aria-label="Answer Writing column title"
+                      title="Click to edit column title (max 30 chars)"
+                      className="h-9 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 bg-white/70 dark:bg-slate-800/70"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                      Section 3 (Rev)
+                    </label>
+                    <Input
+                      type="text"
+                      maxLength={30}
+                      value={ruleLabels.rev}
+                      onChange={(e) => handleLabelChange('rev', e.target.value)}
+                      onBlur={() => handleLabelBlur('rev')}
+                      placeholder="Revision"
+                      aria-label="Revision column title"
+                      title="Click to edit column title (max 30 chars)"
+                      className="h-9 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 bg-white/70 dark:bg-slate-800/70"
+                    />
+                  </div>
+                </div>
               </div>
-              <div>
-                <Input
-                  type="text"
-                  maxLength={30}
-                  value={ruleLabels.ca}
-                  onChange={(e) => handleLabelChange('ca', e.target.value)}
-                  onBlur={() => handleLabelBlur('ca')}
-                  placeholder="Current Affairs"
-                  aria-label="Current Affairs column title"
-                  title="Click to edit column title (max 30 chars)"
-                  className="h-7 sm:h-8 text-[11px] sm:text-xs font-semibold tracking-wider text-center text-slate-700 dark:text-slate-200 bg-black/[0.02] dark:bg-white/[0.02] border-dashed hover:border-solid focus:border-solid px-1.5"
-                />
+
+              {/* Table Column Labels */}
+              <div className="grid grid-cols-[1fr_1fr_1fr_1fr_32px] gap-2 sm:gap-3 items-center mb-2 px-1">
+                <div
+                  className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate px-1"
+                  title="Attended class hours"
+                >
+                  Attended class hours
+                </div>
+                <div
+                  className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate px-1"
+                  title={ruleLabels.ca}
+                >
+                  {ruleLabels.ca || 'CA'} (hrs)
+                </div>
+                <div
+                  className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate px-1"
+                  title={ruleLabels.aw}
+                >
+                  {ruleLabels.aw || 'AW'} (hrs)
+                </div>
+                <div
+                  className="text-[11px] sm:text-xs font-semibold tracking-wider text-slate-600 dark:text-slate-400 uppercase text-center truncate px-1"
+                  title={ruleLabels.rev}
+                >
+                  {ruleLabels.rev || 'Rev'} (hrs)
+                </div>
+                <div className="w-8 shrink-0" aria-hidden="true" />
               </div>
-              <div>
-                <Input
-                  type="text"
-                  maxLength={30}
-                  value={ruleLabels.aw}
-                  onChange={(e) => handleLabelChange('aw', e.target.value)}
-                  onBlur={() => handleLabelBlur('aw')}
-                  placeholder="Answer Writing"
-                  aria-label="Answer Writing column title"
-                  title="Click to edit column title (max 30 chars)"
-                  className="h-7 sm:h-8 text-[11px] sm:text-xs font-semibold tracking-wider text-center text-slate-700 dark:text-slate-200 bg-black/[0.02] dark:bg-white/[0.02] border-dashed hover:border-solid focus:border-solid px-1.5"
-                />
-              </div>
-              <div>
-                <Input
-                  type="text"
-                  maxLength={30}
-                  value={ruleLabels.rev}
-                  onChange={(e) => handleLabelChange('rev', e.target.value)}
-                  onBlur={() => handleLabelBlur('rev')}
-                  placeholder="Revision"
-                  aria-label="Revision column title"
-                  title="Click to edit column title (max 30 chars)"
-                  className="h-7 sm:h-8 text-[11px] sm:text-xs font-semibold tracking-wider text-center text-slate-700 dark:text-slate-200 bg-black/[0.02] dark:bg-white/[0.02] border-dashed hover:border-solid focus:border-solid px-1.5"
-                />
-              </div>
-              <div className="w-8 shrink-0" aria-hidden="true" />
-            </div>
 
             {/* List of rules */}
             <div className="flex flex-col gap-[12px]">
@@ -927,6 +986,7 @@ export function SettingsView() {
             </div>
           </div>
         </GlassCard>
+        </div>
 
         {/* 4. Notifications */}
         <GlassCard className="p-[24px]">
@@ -1030,6 +1090,55 @@ export function SettingsView() {
           </div>
         </GlassCard>
 
+        {/* 7. Guided Tour */}
+        <GlassCard className="p-[24px]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div
+                className="size-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
+                style={{
+                  backgroundColor: `${currentAccentColor}1A`,
+                  color: currentAccentColor,
+                }}
+              >
+                <Sparkles className="size-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Welcome walkthrough
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Replay the full interactive guided tour from Today through to Settings.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTourRunState({ status: 'running', step: 0 })
+                if (typeof localStorage !== 'undefined') {
+                  try {
+                    const keysToRemove: string[] = []
+                    for (let i = 0; i < localStorage.length; i++) {
+                      const k = localStorage.key(i)
+                      if (k && k.startsWith('revizora_tour_status_')) {
+                        keysToRemove.push(k)
+                      }
+                    }
+                    keysToRemove.forEach((k) => localStorage.removeItem(k))
+                  } catch {}
+                }
+                router.push('/today')
+              }}
+              className="h-[40px] px-5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 border border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 active:scale-95 transition-all cursor-pointer shrink-0 text-slate-800 dark:text-slate-200"
+            >
+              <Sparkles className="size-4" />
+              <span>Replay tour</span>
+            </button>
+          </div>
+        </GlassCard>
+
         {/* 4. Account Information */}
         <GlassCard className="p-[24px]">
           <div className="flex items-center justify-between">
@@ -1049,7 +1158,7 @@ export function SettingsView() {
               type="button"
               onClick={async () => {
                 await signOut()
-                window.location.href = '/login'
+                router.push('/login')
               }}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 border border-red-200/50 dark:border-red-900/30 bg-red-50/40 hover:bg-red-100/50 transition-colors cursor-pointer"
             >

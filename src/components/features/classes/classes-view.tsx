@@ -533,7 +533,7 @@ export function ClassesView() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div id="tour-classes-add" className="flex items-center gap-2 self-start sm:self-auto">
             <button
               type="button"
               onClick={() => setIsUploadModalOpen(true)}
@@ -800,7 +800,7 @@ export function ClassesView() {
             </div>
 
             {filteredClasses.length === 0 ? (
-              <div className="py-12 text-center space-y-2">
+              <div id="tour-classes-upcoming" className="py-12 text-center space-y-2">
                 <div className="size-12 rounded-2xl bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-400 mx-auto">
                   <GraduationCap className="size-6" />
                 </div>
@@ -815,70 +815,71 @@ export function ClassesView() {
             ) : (
               <div className="space-y-6">
                 {/* Upcoming Classes */}
-                {upcomingClasses.length > 0 && (
-                  <div>
-                    <h4 className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-2">
-                      <Clock className="size-3.5 text-blue-500" />
-                      <span>Upcoming Classes ({upcomingClasses.length})</span>
-                    </h4>
-                    <ShowAllList
-                      items={upcomingClasses}
-                      initialLimit={5}
-                      listClassName="space-y-[12px]"
-                      keyExtractor={(c) => c.id}
-                      renderItem={(c) => (
-                  <GlassCardInner
-                    key={c.id}
-                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div className="space-y-1.5 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
-                          {c.subject}
-                        </h4>
-                        <span className="text-[14px] font-medium text-slate-400 tabular-nums">
-                          ({c.hours.toFixed(1)} h)
-                        </span>
-
-                        {/* 8. Small calendar icon on classes that have a calendar event */}
-                        {Boolean(c.calendar_event_id) && (
-                          <span
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"
-                            title="Synced to Google Calendar"
-                          >
-                            <Calendar className="size-3" />
-                            <span>Calendar</span>
+                <div id="tour-classes-upcoming">
+                  {upcomingClasses.length > 0 ? (
+                    <div>
+                      <h4 className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-2">
+                        <Clock className="size-3.5 text-blue-500" />
+                        <span>Upcoming Classes ({upcomingClasses.length})</span>
+                      </h4>
+                      <ShowAllList
+                        items={upcomingClasses}
+                        initialLimit={5}
+                        listClassName="space-y-[12px]"
+                        keyExtractor={(c) => c.id}
+                        renderItem={(c, index) => (
+                    <GlassCardInner
+                      key={c.id}
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="text-[16px] font-semibold text-slate-900 dark:text-white truncate">
+                            {c.subject}
+                          </h4>
+                          <span className="text-[14px] font-medium text-slate-400 tabular-nums">
+                            ({c.hours.toFixed(1)} h)
                           </span>
-                        )}
+
+                          {/* 8. Small calendar icon on classes that have a calendar event */}
+                          {Boolean(c.calendar_event_id) && (
+                            <span
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"
+                              title="Synced to Google Calendar"
+                            >
+                              <Calendar className="size-3" />
+                              <span>Calendar</span>
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-3 text-[14px] text-slate-500 dark:text-slate-400 flex-wrap">
+                          <span className="flex items-center gap-1">
+                            <Calendar className="size-3.5" />
+                            <span className="tabular-nums">{c.class_date}</span>
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="size-3.5" />
+                            <span className="tabular-nums">
+                              {c.start_time} - {c.end_time}
+                            </span>
+                          </span>
+                          {c.teacher && (
+                            <span className="flex items-center gap-1">
+                              <User className="size-3.5" />
+                              <span>{c.teacher}</span>
+                            </span>
+                          )}
+                          {c.venue && (
+                            <span className="flex items-center gap-1">
+                              <MapPin className="size-3.5" />
+                              <span>{c.venue}</span>
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-3 text-[14px] text-slate-500 dark:text-slate-400 flex-wrap">
-                        <span className="flex items-center gap-1">
-                          <Calendar className="size-3.5" />
-                          <span className="tabular-nums">{c.class_date}</span>
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Clock className="size-3.5" />
-                          <span className="tabular-nums">
-                            {c.start_time} - {c.end_time}
-                          </span>
-                        </span>
-                        {c.teacher && (
-                          <span className="flex items-center gap-1">
-                            <User className="size-3.5" />
-                            <span>{c.teacher}</span>
-                          </span>
-                        )}
-                        {c.venue && (
-                          <span className="flex items-center gap-1">
-                            <MapPin className="size-3.5" />
-                            <span>{c.venue}</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
+                      <div id={index === 0 ? "tour-classes-status" : undefined} className="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
                       <CustomSelect
                         size="sm"
                         align="right"
@@ -915,10 +916,15 @@ export function ClassesView() {
                       </button>
                     </div>
                   </GlassCardInner>
-)}
-                    />
-                  </div>
                 )}
+              />
+            </div>
+          ) : (
+            <div className="p-6 text-center text-slate-400 text-sm rounded-2xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02]">
+              No upcoming classes scheduled. Past classes are listed below.
+            </div>
+          )}
+        </div>
 
                 {/* Past Classes */}
                 {pastClasses.length > 0 && (

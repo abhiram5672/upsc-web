@@ -127,7 +127,7 @@ export function TodayView() {
         {/* ========================================================= */}
         {/* Page Header                                               */}
         {/* ========================================================= */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-[16px]">
+        <div id="tour-banner" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-[16px]">
           <div>
             <p className="text-[13px] sm:text-[14px] font-normal text-slate-500 dark:text-slate-400 mb-1">
               {formattedToday}
@@ -158,13 +158,13 @@ export function TodayView() {
         {/* ========================================================= */}
         {isLoading && (
           <div className="space-y-6 animate-pulse">
-            <GlassCard className="p-8">
+            <GlassCard id="tour-targets" className="p-8">
               <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/4 mb-4" />
               <div className="h-12 bg-slate-200 dark:bg-slate-800 rounded w-1/3 mb-6" />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="h-24 bg-slate-200 dark:bg-slate-800 rounded-2xl" />
                 <div className="h-24 bg-slate-200 dark:bg-slate-800 rounded-2xl" />
-                <div className="h-24 bg-slate-200 dark:bg-slate-800 rounded-2xl" />
+                <div id="tour-summary" className="h-24 bg-slate-200 dark:bg-slate-800 rounded-2xl" />
               </div>
             </GlassCard>
 
@@ -177,7 +177,7 @@ export function TodayView() {
                 </div>
               </GlassCard>
 
-              <GlassCard className="p-6">
+              <GlassCard id="tour-todos" className="p-6">
                 <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/3 mb-4" />
                 <div className="space-y-3">
                   <div className="h-16 bg-slate-200 dark:bg-slate-800 rounded-xl" />
@@ -209,7 +209,7 @@ export function TodayView() {
             {/* ------------------------------------------------------- */}
             {/* CARD 1: TODAY'S ALLOCATION                              */}
             {/* ------------------------------------------------------- */}
-            <GlassCard data-testid="today-top-card" className="p-[24px] sm:p-8">
+            <GlassCard id="tour-targets" data-testid="today-top-card" className="p-[24px] sm:p-8">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-6 border-b border-black/5 dark:border-white/10">
                 <div className="flex items-center gap-2.5">
                   <div
@@ -236,6 +236,7 @@ export function TodayView() {
 
                 <div className="flex flex-wrap items-center gap-3">
                   <Link
+                    id="tour-allocation"
                     href="/settings#mandatory-time-rules"
                     prefetch={false}
                     className="inline-flex items-center gap-1.5 text-[13px] sm:text-[14px] font-semibold hover:underline transition-opacity group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] rounded"
@@ -354,6 +355,7 @@ export function TodayView() {
 
                   {/* Revision */}
                   <Link
+                    id="tour-summary"
                     href="/revise"
                     prefetch={false}
                     aria-label={`${activityLabels.rev} revisions`}
@@ -403,7 +405,7 @@ export function TodayView() {
               {/* ----------------------------------------------------- */}
               {/* CARD 2: CLASSES TODAY                                 */}
               {/* ----------------------------------------------------- */}
-              <GlassCard className="p-[24px] flex flex-col relative z-20">
+              <GlassCard id="tour-classes" className="p-[24px] flex flex-col relative z-20">
                 <Link
                   href="/classes"
                   prefetch={false}
@@ -511,7 +513,7 @@ export function TodayView() {
               {/* ----------------------------------------------------- */}
               {/* CARD 3: TO-DO TOPICS                                  */}
               {/* ----------------------------------------------------- */}
-              <TodoCard />
+              <TodoCard id="tour-todos" />
             </div>
 
             {/* ------------------------------------------------------- */}

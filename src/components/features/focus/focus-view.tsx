@@ -97,6 +97,7 @@ function formatTime(isoString: string): string {
 }
 
 interface ActivityCardProps {
+  buttonId?: string
   activity: 'ca' | 'aw' | 'rev'
   title: string
   desc?: string
@@ -112,6 +113,7 @@ interface ActivityCardProps {
 }
 
 function ActivityCard({
+  buttonId,
   activity,
   title,
   icon,
@@ -180,6 +182,7 @@ function ActivityCard({
       {/* Button */}
       <div className="mt-auto">
         <button
+          id={buttonId}
           type="button"
           onClick={() => onStart(activity)}
           disabled={isStarting}
@@ -312,6 +315,7 @@ export function FocusView() {
                 </div>
 
                 <button
+                  id="tour-focus-timer"
                   type="button"
                   onClick={handleStop}
                   disabled={isStopping}
@@ -347,9 +351,10 @@ export function FocusView() {
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-[12px] md:gap-[16px] lg:gap-[20px]">
+            <div id="tour-focus-activity" className="grid grid-cols-1 md:grid-cols-3 gap-[12px] md:gap-[16px] lg:gap-[20px]">
               {/* Current Affairs Card */}
               <ActivityCard
+                buttonId="tour-focus-timer"
                 activity="ca"
                 title={activityLabels.ca}
                 icon={<BookOpen className="size-5" />}
@@ -397,7 +402,7 @@ export function FocusView() {
         )}
 
         {/* 3. TODAY'S LOGGED FOCUS SESSIONS PANEL */}
-        <GlassCard className="p-[24px] sm:p-8">
+        <GlassCard id="tour-focus-sessions" className="p-[24px] sm:p-8">
           <div className="flex items-center justify-between pb-4 mb-[16px] border-b border-black/5 dark:border-white/10">
             <div className="flex items-center gap-2.5">
               <Clock className="size-5" style={{ color: currentAccentColor }} />

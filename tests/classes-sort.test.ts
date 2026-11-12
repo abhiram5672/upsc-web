@@ -40,7 +40,7 @@ describe('Classes Sorting & Partitioning Logic', () => {
     const input: MockClass[] = [
       { id: '1', subject: 'Far Future', class_date: '2026-11-20', start_time: '10:00' },
       { id: '2', subject: 'Near Future', class_date: '2026-11-12', start_time: '10:00' },
-      { id: '3', subject: 'Today', class_date: todayKolkata, start_time: '10:00' },
+      { id: '3', subject: 'Today', class_date: '2026-11-09', start_time: '10:00' },
     ]
 
     const sorted = sortUpcomingClasses(input)

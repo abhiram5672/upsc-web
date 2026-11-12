@@ -236,6 +236,7 @@ export function CoffeeButton() {
 
         {/* Coffee Cup Link Button */}
         <a
+          id="tour-coffee"
           href={SUPPORT_COFFEE_URL}
           target="_blank"
           rel="noopener noreferrer"

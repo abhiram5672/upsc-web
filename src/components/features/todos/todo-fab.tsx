@@ -13,6 +13,7 @@ export function TodoFab() {
   return (
     <>
       <button
+        id="tour-todo-button"
         type="button"
         onClick={() => setIsOpen(true)}
         aria-label="Add To-do"
