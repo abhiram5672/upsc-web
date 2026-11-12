@@ -12,6 +12,15 @@ export interface SyncCalendarResult {
   error?: string
 }
 
+export interface SyncAllClassesResult {
+  success?: boolean
+  syncedCount?: number
+  message?: string
+  reconnectRequired?: boolean
+  notConnected?: boolean
+  error?: string
+}
+
 /**
  * Fetch Google Calendar connection status for the signed-in user.
  */
@@ -30,19 +39,87 @@ export async function getCalendarStatus(
 }
 
 /**
- * Save Google Calendar refresh token and email into calendar_connections.
+ * Sync all classes to user's Google Calendar via server route.
+ */
+export async function syncAllClassesToCalendar(
+  supabase: SupabaseClient
+): Promise<SyncAllClassesResult> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  }
+  if (session?.access_token) {
+    headers['Authorization'] = `Bearer ${session.access_token}`
+  }
+
+  const res = await fetch('/api/calendar/sync', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      providerToken: session?.provider_token || null,
+    }),
+  })
+
+  const data = await res.json().catch(() => ({}))
+
+  if (res.status === 409 || data.reconnectRequired) {
+    return { reconnectRequired: true, error: data.error || 'Reconnect required' }
+  }
+
+  if (res.status === 400 && data.notConnected) {
+    return { notConnected: true, error: data.error || 'Google Calendar not connected' }
+  }
+
+  if (!res.ok) {
+    return { error: data.error || `Sync failed with status ${res.status}` }
+  }
+
+  return {
+    success: true,
+    syncedCount: data.syncedCount ?? 0,
+    message: data.message || `${data.syncedCount ?? 0} classes synced`,
+  }
+}
+
+/**
+ * Save Google Calendar refresh token and email into calendar_connections via server route.
  */
 export async function saveCalendarConnection(
   supabase: SupabaseClient,
   refreshToken: string,
   email: string
 ) {
-  const { data, error } = await supabase.rpc('save_calendar_connection', {
-    p_refresh_token: refreshToken,
-    p_email: email,
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  }
+  if (session?.access_token) {
+    headers['Authorization'] = `Bearer ${session.access_token}`
+  }
+
+  const response = await fetch('/api/calendar/connect', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      refreshToken,
+      email,
+    }),
   })
-  if (error) throw error
-  return data
+
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => ({}))
+    throw new Error(
+      errorBody.error || `Failed to save calendar connection (${response.status})`
+    )
+  }
+
+  return response.json()
 }
 
 /**
@@ -60,10 +137,10 @@ export async function linkGoogleCalendar(
   const targetRedirect =
     redirectTo ||
     (typeof window !== 'undefined'
-      ? `${window.location.origin}${window.location.pathname}`
+      ? `${window.location.origin}/api/calendar/callback`
       : undefined)
 
-  let result = await supabase.auth.linkIdentity({
+  const result = await supabase.auth.linkIdentity({
     provider: 'google',
     options: {
       scopes: 'https://www.googleapis.com/auth/calendar.events',

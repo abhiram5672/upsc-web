@@ -17,8 +17,12 @@ export async function updateSession(request: NextRequest) {
     pathname === '/favicon.ico' ||
     /\.(?:json|js|webmanifest|txt|xml|ico|png|jpg|jpeg|svg|webp|gif)$/i.test(pathname)
 
-  // Early return for public files, static assets, and background cron route to skip session checks and redirects
-  if (isPublicStatic || pathname === '/api/notifications/cron') {
+  // Early return for public files, static assets, background cron, and calendar API routes
+  if (
+    isPublicStatic ||
+    pathname === '/api/notifications/cron' ||
+    pathname.startsWith('/api/calendar/')
+  ) {
     return supabaseResponse
   }
 
@@ -56,8 +60,13 @@ export async function updateSession(request: NextRequest) {
     pathname === '/signup' ||
     pathname === '/forgot-password' ||
     pathname === '/reset-password'
-  // Route protection: protect every page except auth pages and the cron route
-  if (!user && !isAuthPage && pathname !== '/api/notifications/cron') {
+  // Route protection: protect every page except auth pages, cron route, and calendar API routes
+  if (
+    !user &&
+    !isAuthPage &&
+    pathname !== '/api/notifications/cron' &&
+    !pathname.startsWith('/api/calendar/')
+  ) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)
