@@ -42,6 +42,21 @@ export const ACTIVITIES = {
   rev: { label: 'Revision', fullLabel: 'Spaced Syllabus Revision', desc: 'Micro-topic recall, NCERT review, Flashcards' },
 } as const
 
+const SESSIONS_CACHE_PREFIX = 'revizora_cached_time_sessions_'
+
+function getCachedSessions(todayStr: string): TimeSession[] | undefined {
+  if (typeof window === 'undefined') return undefined
+  try {
+    const raw = localStorage.getItem(SESSIONS_CACHE_PREFIX + todayStr)
+    if (!raw) return undefined
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed)) return parsed
+  } catch {
+    // Ignore storage parse error
+  }
+  return undefined
+}
+
 export function useFocusTimer() {
   const supabase = createClient()
   const queryClient = useQueryClient()
@@ -78,7 +93,7 @@ export function useFocusTimer() {
     refetchInterval: 5000,
   })
 
-  // 2. Fetch logged study sessions for today from time_log
+  // 2. Fetch logged study sessions for today from time_log (cache-first straight away, refresh in background)
   const sessionsQuery = useQuery<TimeSession[]>({
     queryKey: ['time_sessions', todayStr],
     queryFn: async () => {
@@ -95,7 +110,7 @@ export function useFocusTimer() {
       if (error) throw error
       if (!data) return []
 
-      return data.map((row) => {
+      const mapped: TimeSession[] = data.map((row) => {
         const start = new Date(row.start_time).getTime()
         const end = new Date(row.end_time).getTime()
         const durationSeconds = Math.max(0, Math.round((end - start) / 1000))
@@ -113,7 +128,26 @@ export function useFocusTimer() {
           durationSeconds,
         }
       })
+
+      // Store in localStorage cache straight away for subsequent instant loads
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem(SESSIONS_CACHE_PREFIX + todayStr, JSON.stringify(mapped))
+          localStorage.setItem(SESSIONS_CACHE_PREFIX + todayStr + '_ts', String(Date.now()))
+        } catch {
+          // Ignore storage errors
+        }
+      }
+
+      return mapped
     },
+    initialData: () => getCachedSessions(todayStr),
+    initialDataUpdatedAt: () => {
+      if (typeof window === 'undefined') return 0
+      const ts = localStorage.getItem(SESSIONS_CACHE_PREFIX + todayStr + '_ts')
+      return ts ? Number(ts) : 0
+    },
+    staleTime: 1000 * 15, // 15s stale window allows instant cache reuse while background refreshing
   })
 
   const running = runningQuery.data
@@ -125,11 +159,12 @@ export function useFocusTimer() {
       })
     : 0
 
-  // 4. Mutation: Start timer
+  // 4. Mutation: Start timer (optimistic UI update first, background DB sync)
   const startTimerMutation = useMutation<
     void,
     Error,
-    { activity: 'ca' | 'aw' | 'rev'; subject?: string; topic?: string }
+    { activity: 'ca' | 'aw' | 'rev'; subject?: string; topic?: string },
+    { previousActive: RunningTimer | null | undefined }
   >({
     mutationFn: async ({ activity, subject, topic }) => {
       const startTime = new Date()
@@ -147,6 +182,8 @@ export function useFocusTimer() {
     },
     onMutate: async ({ activity, subject, topic }) => {
       await queryClient.cancelQueries({ queryKey: ['active_timer'] })
+      const previousActive = queryClient.getQueryData<RunningTimer | null>(['active_timer'])
+
       queryClient.setQueryData<RunningTimer | null>(['active_timer'], () => ({
         activity,
         subject: subject || ACTIVITIES[activity].fullLabel,
@@ -155,6 +192,13 @@ export function useFocusTimer() {
         isPaused: false,
         pausedAt: null,
       }))
+
+      return { previousActive }
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousActive !== undefined) {
+        queryClient.setQueryData(['active_timer'], context.previousActive)
+      }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['active_timer'] })
@@ -162,15 +206,21 @@ export function useFocusTimer() {
     },
   })
 
-  // 5. Mutation: Pause timer
-  const pauseTimerMutation = useMutation<void, Error, void>({
+  // 5. Mutation: Pause timer (optimistic UI update first, background DB sync)
+  const pauseTimerMutation = useMutation<
+    void,
+    Error,
+    void,
+    { previousActive: RunningTimer | null | undefined }
+  >({
     mutationFn: async () => {
-      if (!running || running.isPaused) return
       const { error } = await pauseTimerRpc(supabase)
       if (error) throw error
     },
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: ['active_timer'] })
+      const previousActive = queryClient.getQueryData<RunningTimer | null>(['active_timer'])
+
       queryClient.setQueryData<RunningTimer | null>(['active_timer'], (prev) =>
         prev
           ? {
@@ -180,6 +230,13 @@ export function useFocusTimer() {
             }
           : null
       )
+
+      return { previousActive }
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousActive !== undefined) {
+        queryClient.setQueryData(['active_timer'], context.previousActive)
+      }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['active_timer'] })
@@ -187,18 +244,30 @@ export function useFocusTimer() {
     },
   })
 
-  // 6. Mutation: Resume timer
-  const resumeTimerMutation = useMutation<void, Error, void>({
+  // 6. Mutation: Resume timer (optimistic UI update first, background DB sync)
+  const resumeTimerMutation = useMutation<
+    void,
+    Error,
+    void,
+    { previousActive: RunningTimer | null | undefined }
+  >({
     mutationFn: async () => {
-      if (!running || !running.isPaused) return
-      const { error } = await resumeTimerRpc(supabase, {
-        start: running.start,
-        pausedAt: running.pausedAt || running.start,
-      })
+      const active = queryClient.getQueryData<RunningTimer | null>(['active_timer'])
+      const { error } = await resumeTimerRpc(
+        supabase,
+        active?.pausedAt
+          ? {
+              start: active.start,
+              pausedAt: active.pausedAt,
+            }
+          : undefined
+      )
       if (error) throw error
     },
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: ['active_timer'] })
+      const previousActive = queryClient.getQueryData<RunningTimer | null>(['active_timer'])
+
       queryClient.setQueryData<RunningTimer | null>(['active_timer'], (prev) => {
         if (!prev) return null
         const newStart = prev.pausedAt
@@ -215,6 +284,13 @@ export function useFocusTimer() {
           pausedAt: null,
         }
       })
+
+      return { previousActive }
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousActive !== undefined) {
+        queryClient.setQueryData(['active_timer'], context.previousActive)
+      }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['active_timer'] })
@@ -222,8 +298,16 @@ export function useFocusTimer() {
     },
   })
 
-  // 7. Mutation: Stop timer
-  const stopTimerMutation = useMutation<void, Error, void>({
+  // 7. Mutation: Stop timer (optimistic UI update & session log update first, background DB sync)
+  const stopTimerMutation = useMutation<
+    void,
+    Error,
+    void,
+    {
+      previousActive: RunningTimer | null | undefined
+      previousSessions: TimeSession[] | undefined
+    }
+  >({
     mutationFn: async () => {
       if (!running) return
       const bounds = calculateEffectiveSessionBounds({
@@ -243,7 +327,59 @@ export function useFocusTimer() {
     },
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: ['active_timer'] })
+      await queryClient.cancelQueries({ queryKey: ['time_sessions', todayStr] })
+
+      const previousActive = queryClient.getQueryData<RunningTimer | null>(['active_timer'])
+      const previousSessions = queryClient.getQueryData<TimeSession[]>(['time_sessions', todayStr])
+
+      // Optimistically add the new completed session to the session log straight away
+      if (previousActive) {
+        const bounds = calculateEffectiveSessionBounds({
+          start: previousActive.start,
+          isPaused: previousActive.isPaused,
+          pausedAt: previousActive.pausedAt,
+          stopTime: new Date(),
+        })
+
+        const optimisticSession: TimeSession = {
+          id: `opt-${Date.now()}`,
+          log_date: todayStr,
+          subject: previousActive.subject,
+          topic: previousActive.topic || '',
+          activity: previousActive.activity,
+          start_time: bounds.startTime.toISOString(),
+          end_time: bounds.endTime.toISOString(),
+          durationMinutes: bounds.durationMinutes,
+          durationSeconds: bounds.durationSeconds,
+        }
+
+        const updatedSessions = [optimisticSession, ...(previousSessions || [])]
+        queryClient.setQueryData<TimeSession[]>(['time_sessions', todayStr], updatedSessions)
+
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem(
+              SESSIONS_CACHE_PREFIX + todayStr,
+              JSON.stringify(updatedSessions)
+            )
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      }
+
+      // Immediately clear active timer
       queryClient.setQueryData<RunningTimer | null>(['active_timer'], null)
+
+      return { previousActive, previousSessions }
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousActive !== undefined) {
+        queryClient.setQueryData(['active_timer'], context.previousActive)
+      }
+      if (context?.previousSessions !== undefined) {
+        queryClient.setQueryData(['time_sessions', todayStr], context.previousSessions)
+      }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['active_timer'] })
@@ -293,13 +429,21 @@ export function useFocusTimer() {
     totalMinutesToday,
     todaySecondsByActivity,
     totalSecondsToday,
-    startTimer: startTimerMutation.mutateAsync,
+    startTimer: async (args: { activity: 'ca' | 'aw' | 'rev'; subject?: string; topic?: string }) => {
+      startTimerMutation.mutate(args)
+    },
     isStarting: startTimerMutation.isPending,
-    pauseTimer: pauseTimerMutation.mutateAsync,
+    pauseTimer: async () => {
+      pauseTimerMutation.mutate()
+    },
     isPausing: pauseTimerMutation.isPending,
-    resumeTimer: resumeTimerMutation.mutateAsync,
+    resumeTimer: async () => {
+      resumeTimerMutation.mutate()
+    },
     isResuming: resumeTimerMutation.isPending,
-    stopTimer: stopTimerMutation.mutateAsync,
+    stopTimer: async () => {
+      stopTimerMutation.mutate()
+    },
     isStopping: stopTimerMutation.isPending,
     deleteSession: deleteSessionMutation.mutateAsync,
     refetch: () => {

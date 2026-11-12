@@ -302,13 +302,10 @@ export function FocusView() {
       }
     }
 
-    setStartingActivity(activity)
     try {
       await startTimer({ activity })
     } catch (err) {
       showError(err, 'Start focus timer')
-    } finally {
-      setStartingActivity(null)
     }
   }
 
