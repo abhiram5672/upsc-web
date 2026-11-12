@@ -37,6 +37,7 @@ import {
   saveCalendarConnection,
   linkGoogleCalendar,
   syncCalendarEvent,
+  syncAllClassesToCalendar,
   type CalendarStatus,
 } from '@/lib/rpc/calendar'
 import { updateClassCalendarEventId } from '@/lib/rpc/classes'
@@ -86,6 +87,7 @@ export function ClassesView() {
     google_email: null,
   })
   const [connectingCalendar, setConnectingCalendar] = useState(false)
+  const [syncingCalendar, setSyncingCalendar] = useState(false)
   const [calendarNotice, setCalendarNotice] = useState<string | null>(null)
   const [oAuthError, setOAuthError] = useState<string | null>(null)
 
@@ -134,6 +136,15 @@ export function ClassesView() {
       const searchParams = new URLSearchParams(window.location.search)
       const code = searchParams.get('code')
       const searchError = searchParams.get('error_description') || searchParams.get('error')
+      const calendarConnected = searchParams.get('calendar_connected')
+      const calendarError = searchParams.get('calendar_error')
+
+      if (calendarConnected) {
+        setCalendarNotice('Google Calendar connected successfully.')
+      }
+      if (calendarError) {
+        setOAuthError(decodeURIComponent(calendarError))
+      }
 
       const authError = searchError || hashError
       if (authError) {
@@ -145,12 +156,13 @@ export function ClassesView() {
         Boolean(code) ||
         Boolean(hashRefreshToken) ||
         Boolean(hashProviderToken) ||
+        Boolean(calendarConnected) ||
         window.location.hash.includes('access_token')
 
-      // Fetch existing status first
+      // Fetch existing status
       try {
         const current = await getCalendarStatus(supabase)
-        if (isMounted && current.connected) {
+        if (isMounted) {
           setCalendarStatus(current)
         }
       } catch {
@@ -170,8 +182,7 @@ export function ClassesView() {
 
       const refreshToken =
         session?.provider_refresh_token ||
-        hashRefreshToken ||
-        sessionStorage.getItem('pending_provider_refresh_token')
+        hashRefreshToken
 
       const email =
         session?.user?.email ||
@@ -179,6 +190,7 @@ export function ClassesView() {
 
       if (isReturningFromOAuth) {
         sessionStorage.removeItem('google_calendar_linking')
+        sessionStorage.removeItem('pending_provider_refresh_token')
 
         if (refreshToken && email) {
           try {
@@ -258,7 +270,6 @@ export function ClassesView() {
       }
 
       if (session?.provider_refresh_token && session.user?.email) {
-        sessionStorage.setItem('pending_provider_refresh_token', session.provider_refresh_token)
         try {
           await saveCalendarConnection(
             supabase,
@@ -294,7 +305,8 @@ export function ClassesView() {
     setConnectingCalendar(true)
     setOAuthError(null)
     try {
-      const result = await linkGoogleCalendar(supabase)
+      const callbackUrl = `${window.location.origin}/api/calendar/callback`
+      const result = await linkGoogleCalendar(supabase, callbackUrl)
       if (result.error) {
         // Fallback to signInWithOAuth directly
         const oauthRes = await supabase.auth.signInWithOAuth({
@@ -305,7 +317,7 @@ export function ClassesView() {
               access_type: 'offline',
               prompt: 'consent',
             },
-            redirectTo: window.location.href,
+            redirectTo: callbackUrl,
           },
         })
         if (oauthRes.error) throw oauthRes.error
@@ -318,6 +330,34 @@ export function ClassesView() {
     } catch (err: unknown) {
       setConnectingCalendar(false)
       showError(err, 'Connect Google Calendar')
+    }
+  }
+
+  const handleSyncAllClasses = async () => {
+    setSyncingCalendar(true)
+    setOAuthError(null)
+    setCalendarNotice(null)
+    try {
+      const res = await syncAllClassesToCalendar(supabase)
+      if (res.reconnectRequired) {
+        setCalendarStatus((prev) => ({ ...prev, status: 'needs_reconnect' }))
+        setOAuthError('Google Calendar connection expired. Please reconnect.')
+      } else if (res.notConnected) {
+        setCalendarStatus((prev) => ({ ...prev, connected: false }))
+        setOAuthError('Google Calendar is not connected. Connect Google Calendar first.')
+      } else if (res.error) {
+        setOAuthError(res.error)
+      } else {
+        setCalendarNotice(
+          res.message ||
+            `${res.syncedCount ?? 0} classes synced. Deleted classes in Revizora were kept on Google Calendar.`
+        )
+        refetch()
+      }
+    } catch (err: unknown) {
+      showError(err, 'Sync to Google Calendar')
+    } finally {
+      setSyncingCalendar(false)
     }
   }
 
@@ -496,17 +536,9 @@ export function ClassesView() {
 
   const handleDeleteClass = async (c: ClassItem) => {
     try {
-      // Deleting a class with an event calls delete first, then deletes class
-      if (c.calendar_event_id) {
-        const syncRes = await syncCalendarEvent(supabase, c.id, 'delete')
-        if (syncRes.reconnectRequired) {
-          setCalendarStatus((prev) => ({
-            ...prev,
-            status: 'needs_reconnect',
-          }))
-        }
-      }
+      // If a class was deleted in Revizora, leave its Google event alone and say so in the result
       await deleteClass({ id: c.id })
+      setCalendarNotice('Class deleted in Revizora. Its Google Calendar event was left untouched.')
     } catch (err) {
       showError(err, 'Delete class')
     }
@@ -533,7 +565,30 @@ export function ClassesView() {
             </h1>
           </div>
 
-          <div id="tour-classes-add" className="flex items-center gap-2 self-start sm:self-auto">
+          <div id="tour-classes-add" className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+            {calendarStatus.connected && calendarStatus.status !== 'needs_reconnect' && (
+              <button
+                type="button"
+                onClick={handleSyncAllClasses}
+                disabled={syncingCalendar}
+                title="Sync all classes to Google Calendar"
+                className="inline-flex items-center gap-2 h-[40px] px-3.5 sm:px-4 rounded-xl text-[14px] font-semibold border border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/5 text-slate-800 dark:text-slate-200 hover:bg-white/95 dark:hover:bg-white/10 transition-all shadow-xs cursor-pointer"
+              >
+                {syncingCalendar ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin text-blue-500" />
+                    <span>Syncing...</span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="size-4 text-blue-500" />
+                    <span className="hidden sm:inline">Sync to Google Calendar</span>
+                    <span className="sm:hidden">Sync</span>
+                  </>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setIsUploadModalOpen(true)}
@@ -560,8 +615,8 @@ export function ClassesView() {
           </div>
         </div>
 
-        {/* Google Calendar Connection Status Card (Hidden for now) */}
-        <div className="hidden">
+        {/* Google Calendar Connection Status Card */}
+        <div>
           {calendarStatus.status === 'needs_reconnect' ? (
             <div
               role="alert"
@@ -620,6 +675,24 @@ export function ClassesView() {
                     </p>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={handleSyncAllClasses}
+                  disabled={syncingCalendar}
+                  className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-xl text-[13px] font-semibold bg-blue-600 hover:bg-blue-700 active:scale-95 text-white shadow-xs transition-all cursor-pointer shrink-0 self-start sm:self-auto"
+                >
+                  {syncingCalendar ? (
+                    <>
+                      <Loader2 className="size-3.5 animate-spin" />
+                      <span>Syncing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="size-3.5" />
+                      <span>Sync to Google Calendar</span>
+                    </>
+                  )}
+                </button>
               </div>
             </GlassCard>
           ) : (
