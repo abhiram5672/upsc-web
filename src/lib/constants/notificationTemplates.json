@@ -3,31 +3,101 @@
     "MORNING_REVISION": [
       {
         "id": "morn_01",
-        "title": "☀️ Eda Monee, Gudu Morning!",
-        "body": "Padikkandee Nammalkku! You have {{count}} revisions lined up today. Vallom nadakkuoo? Don't let those topics fade—start your Daily Focus now! Exam engu ethi!!",
+        "title": "☀️ Good Morning! Ready to Revise?",
+        "body": "You have {{count}} revisions scheduled for today. Start your Daily Focus now to stay on track.",
         "action_route": "/revise",
         "priority": "normal"
       },
       {
         "id": "morn_02",
-        "title": "🎯 Deyy Thambii!",
-        "body": "New day, fresh targets! Your {{count}} scheduled revisions are waiting. Chumma irikkathe poo erunnu padikkadee!",
+        "title": "🎯 Daily Targets Ready",
+        "body": "New day, fresh goals! Your {{count}} scheduled revisions are waiting. Let's get started.",
         "action_route": "/focus",
+        "priority": "normal"
+      },
+      {
+        "id": "morn_03",
+        "title": "🌅 Rise and Grind",
+        "body": "You have {{count}} topics due for revision today. Knock them out early for a productive day.",
+        "action_route": "/revise",
+        "priority": "normal"
+      },
+      {
+        "id": "morn_04",
+        "title": "🧠 Active Recall Time",
+        "body": "{{count}} topics are ready for review. Strengthen your memory with a quick morning session.",
+        "action_route": "/focus",
+        "priority": "normal"
+      },
+      {
+        "id": "morn_05",
+        "title": "⏰ Morning Study Reminder",
+        "body": "Clear your {{count}} morning revisions now and build strong momentum for the rest of the day.",
+        "action_route": "/revise",
+        "priority": "normal"
+      },
+      {
+        "id": "morn_06",
+        "title": "🚀 Kickstart Your Preparation",
+        "body": "Your {{count}} scheduled revisions are lined up. Open Daily Focus and check them off.",
+        "action_route": "/focus",
+        "priority": "normal"
+      },
+      {
+        "id": "morn_07",
+        "title": "☕ Morning Focus Session",
+        "body": "Start while your mind is fresh! Complete your {{count}} pending revisions right now.",
+        "action_route": "/revise",
         "priority": "normal"
       }
     ],
     "INACTIVITY_6PM": [
       {
         "id": "inact_01",
-        "title": "🕵️‍♂️ Enthokke bahalam aayirunnu!",
-        "body": "Time table idal, morning study, topper vibes... Ellaam poyo? It's 6 PM and you haven't logged in yet! Kuttahh.., open the app and hit at least one target!",
+        "title": "⏳ Evening Check-In",
+        "body": "It's 6 PM and you haven't logged in today. Open the app and complete at least one study target.",
         "action_route": "/today",
         "priority": "high"
       },
       {
         "id": "inact_02",
-        "title": "📞 Dey!",
-        "body": "Evidaade? The syllabus won't finish itself! Sense venam, sensibility venam, sensitivity venam—pinne kurachu consistency-um! Log in now.",
+        "title": "📌 Consistency Matters",
+        "body": "The syllabus won't finish itself! Log in now and make progress on today's study plan.",
+        "action_route": "/today",
+        "priority": "high"
+      },
+      {
+        "id": "inact_03",
+        "title": "🎯 Don't Miss Today's Goals",
+        "body": "No activity logged yet today. Open the app and finish at least one module this evening.",
+        "action_route": "/today",
+        "priority": "high"
+      },
+      {
+        "id": "inact_04",
+        "title": "🌇 Protect Your Study Streak",
+        "body": "It's 6 PM! Log in and complete a session now to keep your daily streak alive.",
+        "action_route": "/today",
+        "priority": "high"
+      },
+      {
+        "id": "inact_05",
+        "title": "📖 Time to Focus",
+        "body": "Zero progress logged so far today. Jump in now for a quick evening study session.",
+        "action_route": "/today",
+        "priority": "high"
+      },
+      {
+        "id": "inact_06",
+        "title": "🏃‍♂️ Make Today Count",
+        "body": "There's still time left today! Open your daily plan and check off at least two targets.",
+        "action_route": "/today",
+        "priority": "high"
+      },
+      {
+        "id": "inact_07",
+        "title": "🔔 6 PM Study Alert",
+        "body": "Your exam is getting closer. Start your evening study session now to stay on schedule.",
         "action_route": "/today",
         "priority": "high"
       }
@@ -35,15 +105,50 @@
     "PENDING_8PM": [
       {
         "id": "pend_01",
-        "title": "🔥 Rest edukkuvanooda!",
-        "body": "8 PM aai,{{task_name}} is still pending! Naale naale ennu parayathe theerkku revision/exam before dinner.",
+        "title": "🔥 Pending Task Reminder",
+        "body": "It's 8 PM and {{task_name}} is still pending. Finish it before wrapping up for the night.",
         "action_route": "/pts",
         "priority": "urgent"
       },
       {
         "id": "pend_02",
-        "title": "⚡ Echiri neram Padichaaloo?",
-        "body": "{{task_name}} pending anu? Jump in and clear your backlog right now! Otta Mind!",
+        "title": "⚡ Clear Your Backlog",
+        "body": "{{task_name}} is still incomplete. Jump in and finish this task right now.",
+        "action_route": "/revise",
+        "priority": "urgent"
+      },
+      {
+        "id": "pend_03",
+        "title": "⏳ Almost Done for Today",
+        "body": "{{task_name}} is waiting for you. Spend 30 minutes now to clear it off your list.",
+        "action_route": "/revise",
+        "priority": "urgent"
+      },
+      {
+        "id": "pend_04",
+        "title": "🚨 8 PM Backlog Alert",
+        "body": "Don't push {{task_name}} to tomorrow. Complete this pending task before you sleep.",
+        "action_route": "/pts",
+        "priority": "urgent"
+      },
+      {
+        "id": "pend_05",
+        "title": "💪 Final Push Tonight",
+        "body": "You still have {{task_name}} left on today's list. Power through and finish it now.",
+        "action_route": "/revise",
+        "priority": "urgent"
+      },
+      {
+        "id": "pend_06",
+        "title": "📋 Task Still Pending",
+        "body": "{{task_name}} is still on your to-do list. Prevent backlog buildup by completing it tonight.",
+        "action_route": "/pts",
+        "priority": "urgent"
+      },
+      {
+        "id": "pend_07",
+        "title": "🎯 One Last Target: {{task_name}}",
+        "body": "Check off {{task_name}} before bed so you can start tomorrow with a clean slate.",
         "action_route": "/revise",
         "priority": "urgent"
       }
@@ -51,31 +156,101 @@
     "STUDY_BREAK_3HR": [
       {
         "id": "brk_01",
-        "title": "☕ Onnu vaai nookiyattokke vaade!",
-        "body": "3 hours of non-stop grinding! Ente ponno, nee oru sambhavam thanne. Ennum kandaa mathiyarunnu!",
+        "title": "☕ Time for a Quick Break",
+        "body": "Great job on 3 hours of non-stop study! Step away for a few minutes to recharge.",
         "action_route": "/analytics",
         "priority": "normal"
       },
       {
         "id": "brk_02",
-        "title": "🧠 Ennu formil aanalloo!",
-        "body": "Your brain just ran a 3-hour marathon. Close the screen for 15 minutes so that active recall actually sticks! Vallom manasilaayo - onnu break edukkan",
+        "title": "🧠 Recharge Your Brain",
+        "body": "You've studied for 3 hours straight. Take a 15-minute screen break to boost memory retention.",
         "action_route": "/today",
+        "priority": "normal"
+      },
+      {
+        "id": "brk_03",
+        "title": "🛑 3-Hour Milestone Reached",
+        "body": "Impressive focus! Hydrate and stretch for 10 minutes so what you studied sticks.",
+        "action_route": "/analytics",
+        "priority": "normal"
+      },
+      {
+        "id": "brk_04",
+        "title": "👏 Incredible Focus Session",
+        "body": "3 hours of solid preparation completed. Take a short 15-minute breather before your next session.",
+        "action_route": "/today",
+        "priority": "normal"
+      },
+      {
+        "id": "brk_05",
+        "title": "🔋 Rest Your Eyes",
+        "body": "You've been grinding for 3 hours. Step away from the screen briefly and return refreshed.",
+        "action_route": "/analytics",
+        "priority": "normal"
+      },
+      {
+        "id": "brk_06",
+        "title": "🌟 3 Hours of Consistency",
+        "body": "Even top performers need rest. Take a well-deserved 15-minute break right now.",
+        "action_route": "/today",
+        "priority": "normal"
+      },
+      {
+        "id": "brk_07",
+        "title": "🌿 Take a Short Breather",
+        "body": "3 hours locked in! Prevent burnout with a quick break to let the concepts settle in.",
+        "action_route": "/analytics",
         "priority": "normal"
       }
     ],
     "GROUP_WAKEUP_POKE": [
       {
         "id": "poke_01",
-        "title": "🔔 Urakkamanooda?! {{sender_name}} is calling!",
-        "body": "Ezhunnelkku! Njan padichu joli vaangum, nee tholkkum, enne onnum parayallu",
+        "title": "🔔 {{sender_name}} Sent a Study Nudge",
+        "body": "Your study partner is already working hard. Join the Focus room now to stay on track!",
         "action_route": "/focus",
         "priority": "urgent"
       },
       {
         "id": "poke_02",
-        "title": "📢 Dey {{sender_name}} is calling!, erunnu padikkade!",
-        "body": "Ennu kandillalloo, Aavesham kazhinjo",
+        "title": "📢 {{sender_name}} is Calling You",
+        "body": "We haven't seen you in the study room yet today. Jump in and start your focus session!",
+        "action_route": "/focus",
+        "priority": "urgent"
+      },
+      {
+        "id": "poke_03",
+        "title": "👊 Study Poke from {{sender_name}}",
+        "body": "{{sender_name}} is grinding right now. Join the Focus room and study together!",
+        "action_route": "/focus",
+        "priority": "urgent"
+      },
+      {
+        "id": "poke_04",
+        "title": "🚨 Your Study Group is Waiting",
+        "body": "{{sender_name}} is asking for you! Open the Focus room and join your study squad now.",
+        "action_route": "/focus",
+        "priority": "urgent"
+      },
+      {
+        "id": "poke_05",
+        "title": "⏰ Wake-Up Call from {{sender_name}}",
+        "body": "Your study buddy is already making progress. Don't fall behind—open Focus right now.",
+        "action_route": "/focus",
+        "priority": "urgent"
+      },
+      {
+        "id": "poke_06",
+        "title": "⚡ High-Priority Study Nudge",
+        "body": "{{sender_name}} invited you to the study table. Show up now and hit your daily targets!",
+        "action_route": "/focus",
+        "priority": "urgent"
+      },
+      {
+        "id": "poke_07",
+        "title": "🕵️ {{sender_name}} is Looking for You",
+        "body": "Consistency builds top ranks! Join {{sender_name}} in Focus mode and start clearing topics.",
         "action_route": "/focus",
         "priority": "urgent"
       }
@@ -83,15 +258,50 @@
     "DAILY_FOCUS_COMPLETE": [
       {
         "id": "df_01",
-        "title": "🔥 Athu pwolichu! Daily Targets Cleared!",
-        "body": "Mone, happy alle? You crushed 100% of your Daily Focus today. Nee oru sambavama —see you tomorrow! Nale ennichu vanna mathiyaarunnu",
+        "title": "🔥 Daily Targets Cleared!",
+        "body": "You crushed 100% of your Daily Focus today. Great job—see you again tomorrow!",
         "action_route": "/analytics",
         "priority": "normal"
       },
       {
         "id": "df_02",
-        "title": "🕶️ Nee oru kochu midukkan thanne!",
-        "body": "Every single Daily Focus item is done. Oru sugam thoonunille-athre ollu",
+        "title": "✅ All Daily Tasks Completed",
+        "body": "Every single Daily Focus item is done for the day. Enjoy your well-earned rest!",
+        "action_route": "/focus",
+        "priority": "normal"
+      },
+      {
+        "id": "df_03",
+        "title": "🎉 100% Daily Focus Achieved",
+        "body": "You've completed today's entire schedule. Rest up tonight and keep this momentum tomorrow.",
+        "action_route": "/analytics",
+        "priority": "normal"
+      },
+      {
+        "id": "df_04",
+        "title": "👑 Checklist Complete!",
+        "body": "You cleared your entire task list today. Check out your updated progress graph in Analytics.",
+        "action_route": "/analytics",
+        "priority": "normal"
+      },
+      {
+        "id": "df_05",
+        "title": "💥 Today's Quota Finished",
+        "body": "Zero tasks left behind today. Keep stacking consistent days like this to reach your goal!",
+        "action_route": "/focus",
+        "priority": "normal"
+      },
+      {
+        "id": "df_06",
+        "title": "🌟 Daily Goal Accomplished",
+        "body": "Daily Focus is 100% cleared! Unwind guilt-free tonight and come back fresh tomorrow.",
+        "action_route": "/analytics",
+        "priority": "normal"
+      },
+      {
+        "id": "df_07",
+        "title": "🚀 Mission Accomplished!",
+        "body": "You hit every target on your list today. Outstanding discipline—keep it going!",
         "action_route": "/focus",
         "priority": "normal"
       }
@@ -99,31 +309,101 @@
     "SYLLABUS_MILESTONE": [
       {
         "id": "syl_01",
-        "title": "🏆 Ambada Jinjinakdi! Subject Completed!",
-        "body": "You just finished {{subject_name}}! Padichu valliya aalu avanam-ente kochu? Keep this momentum going for the next subject!",
+        "title": "🏆 Subject Completed: {{subject_name}}!",
+        "body": "You just finished {{subject_name}}! Keep this momentum going as you tackle the next subject.",
         "action_route": "/syllabus",
         "priority": "high"
       },
       {
         "id": "syl_02",
-        "title": "🕸️ Angane Pavanayi Shavamayi...!",
-        "body": "Your {{subject_name}} syllabus is gathering dust-podi pidichennu! Plan maathram pora, execution venam. Tick off at least 2 sub-topics today!-njan strict aane",
+        "title": "📌 Resume {{subject_name}}",
+        "body": "Your {{subject_name}} syllabus hasn't been updated lately. Complete at least 2 sub-topics today.",
         "action_route": "/syllabus",
         "priority": "normal"
+      },
+      {
+        "id": "syl_03",
+        "title": "🎉 {{subject_name}} Wrapped Up!",
+        "body": "You've checked off the entire {{subject_name}} syllabus. Great pace—review your progress now!",
+        "action_route": "/syllabus",
+        "priority": "high"
+      },
+      {
+        "id": "syl_04",
+        "title": "📖 Time to Revisit {{subject_name}}",
+        "body": "Keep your syllabus moving forward! Open {{subject_name}} and finish at least one topic today.",
+        "action_route": "/syllabus",
+        "priority": "normal"
+      },
+      {
+        "id": "syl_05",
+        "title": "🚩 Milestone Unlocked: {{subject_name}}",
+        "body": "{{subject_name}} is officially complete! Schedule regular revisions to keep the concepts fresh.",
+        "action_route": "/syllabus",
+        "priority": "high"
+      },
+      {
+        "id": "syl_06",
+        "title": "⚡ Speed Up on {{subject_name}}",
+        "body": "Progress on {{subject_name}} has slowed down. Aim to complete 3 sub-topics before tonight.",
+        "action_route": "/syllabus",
+        "priority": "normal"
+      },
+      {
+        "id": "syl_07",
+        "title": "🔥 {{subject_name}} Completed!",
+        "body": "Another major subject finished! Tap to view your updated overall syllabus completion rate.",
+        "action_route": "/syllabus",
+        "priority": "high"
       }
     ],
     "NCERT_PROGRESS": [
       {
         "id": "ncert_01",
-        "title": "📚 Foundation Strong Aayi Mone!",
-        "body": "{{chapter_name}} NCERT module completed! Appam namalkku aduthathu thudangaam- lets goo!!",
+        "title": "📚 NCERT Chapter Completed!",
+        "body": "You've finished the {{chapter_name}} module. Great foundation work—ready for the next chapter?",
         "action_route": "/ncert",
         "priority": "normal"
       },
       {
         "id": "ncert_02",
-        "title": "⏳ Ethangu theerkkade!",
-        "body": "You left {{chapter_name}} halfway! Ethangu theertharunnel adutha pani tharaarunnu. Take 20 minutes now and wrap up that NCERT chapter!",
+        "title": "⏳ Finish {{chapter_name}}",
+        "body": "You left {{chapter_name}} halfway through. Spend 20 minutes now to wrap up this NCERT chapter.",
+        "action_route": "/ncert",
+        "priority": "normal"
+      },
+      {
+        "id": "ncert_03",
+        "title": "🧱 Strong Basics: {{chapter_name}} Done",
+        "body": "{{chapter_name}} is complete! Mastering NCERT line-by-line sets you up for success.",
+        "action_route": "/ncert",
+        "priority": "normal"
+      },
+      {
+        "id": "ncert_04",
+        "title": "🚧 {{chapter_name}} is In Progress",
+        "body": "Pick up where you left off! Open NCERT and finish the remaining pages of {{chapter_name}} today.",
+        "action_route": "/ncert",
+        "priority": "normal"
+      },
+      {
+        "id": "ncert_05",
+        "title": "✅ NCERT Progress: {{chapter_name}}",
+        "body": "Great job finishing {{chapter_name}}! Keep building your core concepts one chapter at a time.",
+        "action_route": "/ncert",
+        "priority": "normal"
+      },
+      {
+        "id": "ncert_06",
+        "title": "📖 Almost Done with {{chapter_name}}",
+        "body": "You're close to finishing {{chapter_name}}. Take 15 minutes now to complete the chapter.",
+        "action_route": "/ncert",
+        "priority": "normal"
+      },
+      {
+        "id": "ncert_07",
+        "title": "🎯 NCERT Milestone: {{chapter_name}}",
+        "body": "You've locked in {{chapter_name}} from NCERT. Keep this steady momentum going!",
         "action_route": "/ncert",
         "priority": "normal"
       }
@@ -131,8 +411,43 @@
     "TEST_RESULT_HIGH": [
       {
         "id": "test_hi_01",
-        "title": "👑 Topping is Mass!",
-        "body": "You scored {{score}} in {{test_name}}! Ithu ninte kaalamaanu mone. Check your detailed accuracy breakdown in Analytics now!",
+        "title": "👑 Outstanding Test Score!",
+        "body": "You scored {{score}} in {{test_name}}! Check your detailed accuracy breakdown in Analytics.",
+        "action_route": "/pts",
+        "priority": "high"
+      },
+      {
+        "id": "test_hi_02",
+        "title": "🔥 Top-Tier Performance!",
+        "body": "Impressive score of {{score}} in {{test_name}}! View your leaderboard rank and analytics now.",
+        "action_route": "/pts",
+        "priority": "high"
+      },
+      {
+        "id": "test_hi_03",
+        "title": "🚀 Great Result in {{test_name}}",
+        "body": "You achieved {{score}} in {{test_name}}! Your preparation is paying off—review your stats now.",
+        "action_route": "/pts",
+        "priority": "high"
+      },
+      {
+        "id": "test_hi_04",
+        "title": "🌟 {{score}} Scored in {{test_name}}!",
+        "body": "Fantastic work on {{test_name}}! Open your question-wise breakdown to see your strengths.",
+        "action_route": "/pts",
+        "priority": "high"
+      },
+      {
+        "id": "test_hi_05",
+        "title": "🏆 High Accuracy in {{test_name}}",
+        "body": "You scored {{score}}! Open PTS to review your performance metrics and time management.",
+        "action_route": "/pts",
+        "priority": "high"
+      },
+      {
+        "id": "test_hi_06",
+        "title": "💥 Crushed It: {{score}} Marks!",
+        "body": "Excellent job on {{test_name}}! Keep up this standard—check your full report in Analytics.",
         "action_route": "/pts",
         "priority": "high"
       }
@@ -140,8 +455,43 @@
     "TEST_RESULT_LOW": [
       {
         "id": "test_lo_01",
-        "title": "💪 Tholvikal Ettuvangaan Chankootam Venam!",
-        "body": "Tough test on {{test_name}} ({{score}})? Saaramilla mone, idonnum oru vishayame alla! Analyze your mistakes and bounce back stronger.",
+        "title": "💪 Learn and Bounce Back",
+        "body": "Scored {{score}} in {{test_name}}? Analyze your mistakes now and come back stronger next time.",
+        "action_route": "/revise",
+        "priority": "normal"
+      },
+      {
+        "id": "test_lo_02",
+        "title": "🔍 Time to Review {{test_name}}",
+        "body": "You scored {{score}}. Mock tests help find weak spots early—review your incorrect answers now.",
+        "action_route": "/revise",
+        "priority": "normal"
+      },
+      {
+        "id": "test_lo_03",
+        "title": "📈 Turn Mistakes into Progress",
+        "body": "Tough test on {{test_name}} ({{score}}). Add missed topics to your revision queue and keep going.",
+        "action_route": "/revise",
+        "priority": "normal"
+      },
+      {
+        "id": "test_lo_04",
+        "title": "🛠️ Fix Your Weak Areas",
+        "body": "Got {{score}} in {{test_name}}. Reviewing wrong answers today guarantees better scores tomorrow.",
+        "action_route": "/revise",
+        "priority": "normal"
+      },
+      {
+        "id": "test_lo_05",
+        "title": "🎯 Focus on Improvement",
+        "body": "{{score}} in {{test_name}} is a stepping stone. Open Revise to strengthen the topics you missed.",
+        "action_route": "/revise",
+        "priority": "normal"
+      },
+      {
+        "id": "test_lo_06",
+        "title": "🌱 Every Test is a Lesson",
+        "body": "Scored {{score}} in {{test_name}}. Check the solutions now while the questions are still fresh.",
         "action_route": "/revise",
         "priority": "normal"
       }
@@ -149,8 +499,43 @@
     "STREAK_MILESTONE": [
       {
         "id": "strk_01",
-        "title": "🚀 Chumma Theeppori! {{count}}-Day Streak!",
-        "body": "{{count}} days of non-stop consistency! Ethu nee thanne aano- eniku angottu vishwasikkan pattunilla. Check your growth graph in Analytics!",
+        "title": "🚀 {{count}}-Day Study Streak!",
+        "body": "{{count}} days of non-stop consistency! Check out your growth graph in Analytics.",
+        "action_route": "/analytics",
+        "priority": "high"
+      },
+      {
+        "id": "strk_02",
+        "title": "🔥 {{count}} Days Strong!",
+        "body": "You've studied for {{count}} consecutive days. View your streak statistics in Analytics.",
+        "action_route": "/analytics",
+        "priority": "high"
+      },
+      {
+        "id": "strk_03",
+        "title": "⚡ Unstoppable {{count}}-Day Streak",
+        "body": "Your daily discipline is paying off! {{count}} days in a row—keep the momentum alive.",
+        "action_route": "/analytics",
+        "priority": "high"
+      },
+      {
+        "id": "strk_04",
+        "title": "💎 Consistency Milestone: {{count}} Days",
+        "body": "Showing up every day makes all the difference. Congrats on hitting a {{count}}-day streak!",
+        "action_route": "/analytics",
+        "priority": "high"
+      },
+      {
+        "id": "strk_05",
+        "title": "📈 {{count}}-Day Streak Achieved",
+        "body": "Great discipline over the last {{count}} days! See how much ground you've covered in Analytics.",
+        "action_route": "/analytics",
+        "priority": "high"
+      },
+      {
+        "id": "strk_06",
+        "title": "👑 Top Habit: {{count}}-Day Streak!",
+        "body": "{{count}} days of focused preparation. Keep the chain unbroken tomorrow!",
         "action_route": "/analytics",
         "priority": "high"
       }
@@ -158,8 +543,43 @@
     "WEEKLY_ANALYTICS_AUDIT": [
       {
         "id": "wk_01",
-        "title": "📊 Enganaaneel!",
-        "body": "We tracked what you studied this week! Open Analytics to see your {{count}} hours breakdown.- With great power comes great responsibilities",
+        "title": "📊 Your Weekly Study Summary",
+        "body": "You logged {{count}} study hours this week. Open Analytics to view your full performance breakdown.",
+        "action_route": "/analytics",
+        "priority": "normal"
+      },
+      {
+        "id": "wk_02",
+        "title": "🧾 Weekly Progress Audit",
+        "body": "You studied for {{count}} hours this week! Review your strengths and focus areas in Analytics.",
+        "action_route": "/analytics",
+        "priority": "normal"
+      },
+      {
+        "id": "wk_03",
+        "title": "📈 Weekly Report Card Ready",
+        "body": "{{count}} hours clocked this week. Check your progress trends and plan for the week ahead.",
+        "action_route": "/analytics",
+        "priority": "normal"
+      },
+      {
+        "id": "wk_04",
+        "title": "🕵️‍♂️ Weekly Performance Review",
+        "body": "Total of {{count}} hours logged! Check your subject-wise distribution before starting the new week.",
+        "action_route": "/analytics",
+        "priority": "normal"
+      },
+      {
+        "id": "wk_05",
+        "title": "⚖️ Your {{count}}-Hour Weekly Breakdown",
+        "body": "See where your study time went this week and set sharper targets for next week.",
+        "action_route": "/analytics",
+        "priority": "normal"
+      },
+      {
+        "id": "wk_06",
+        "title": "🎯 {{count}} Hours Logged This Week",
+        "body": "Your weekly audit is ready! Tap to view your subject split and beat your record next week.",
         "action_route": "/analytics",
         "priority": "normal"
       }
@@ -171,6 +591,41 @@
         "body": "You have {{count}} revisions lined up for tomorrow. Plan ahead to stay on track!",
         "action_route": "/revise",
         "priority": "normal"
+      },
+      {
+        "id": "rev_tom_02",
+        "title": "📅 Tomorrow's Revision Queue",
+        "body": "{{count}} topics are scheduled for review tomorrow. Preview your list tonight for a smooth start.",
+        "action_route": "/revise",
+        "priority": "normal"
+      },
+      {
+        "id": "rev_tom_03",
+        "title": "🔔 Upcoming: {{count}} Revisions Tomorrow",
+        "body": "Check your revision queue now so you can hit the ground running tomorrow morning.",
+        "action_route": "/revise",
+        "priority": "normal"
+      },
+      {
+        "id": "rev_tom_04",
+        "title": "🧠 Spaced Repetition Reminder",
+        "body": "Tomorrow's revision list has {{count}} items. Set your morning schedule now to stay consistent.",
+        "action_route": "/revise",
+        "priority": "normal"
+      },
+      {
+        "id": "rev_tom_05",
+        "title": "⚡ {{count}} Topics Ready for Tomorrow",
+        "body": "Heads up! You have {{count}} revisions due tomorrow. Take a quick look at your Revise tab.",
+        "action_route": "/revise",
+        "priority": "normal"
+      },
+      {
+        "id": "rev_tom_06",
+        "title": "📋 Plan Tomorrow's Revisions",
+        "body": "You have {{count}} revisions lined up for tomorrow. Rest well tonight and start early!",
+        "action_route": "/revise",
+        "priority": "normal"
       }
     ],
     "TEST_REMINDER_1DAY": [
@@ -178,6 +633,41 @@
         "id": "test_rem_01",
         "title": "📝 Upcoming Test Tomorrow!",
         "body": "{{test_name}} is scheduled for tomorrow. Give it a final review today!",
+        "action_route": "/pts",
+        "priority": "high"
+      },
+      {
+        "id": "test_rem_02",
+        "title": "⏰ {{test_name}} is Tomorrow",
+        "body": "Your test is tomorrow! Brush up on key formulas and revision notes today.",
+        "action_route": "/pts",
+        "priority": "high"
+      },
+      {
+        "id": "test_rem_03",
+        "title": "🚨 24 Hours Until {{test_name}}",
+        "body": "Review your weak areas today so you can perform your best in {{test_name}} tomorrow.",
+        "action_route": "/pts",
+        "priority": "high"
+      },
+      {
+        "id": "test_rem_04",
+        "title": "🎯 Final Review for {{test_name}}",
+        "body": "{{test_name}} goes live tomorrow. Focus on revising what you've already studied today.",
+        "action_route": "/pts",
+        "priority": "high"
+      },
+      {
+        "id": "test_rem_05",
+        "title": "🔥 Ready for {{test_name}}?",
+        "body": "Open PTS to check the test syllabus and complete one final revision before tomorrow.",
+        "action_route": "/pts",
+        "priority": "high"
+      },
+      {
+        "id": "test_rem_06",
+        "title": "⏳ Countdown: {{test_name}} Tomorrow",
+        "body": "Review your short notes today and step into {{test_name}} tomorrow with confidence.",
         "action_route": "/pts",
         "priority": "high"
       }
