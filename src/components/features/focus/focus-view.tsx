@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
+import { useSearchParams } from 'next/navigation'
 import {
   Timer,
   Play,
@@ -25,6 +26,8 @@ import { showError } from '@/components/shared/error-message'
 import { ShowAllList } from '@/components/shared/show-all-list'
 import { cn } from '@/lib/utils'
 import { calculateElapsedSeconds } from '@/lib/focus/timer-logic'
+import { requestTimerNotificationPermission } from '@/lib/focus/timer-notification'
+import { useTimerNotificationSync } from '@/hooks/use-timer-notification'
 
 function formatSeconds(totalSeconds: number): string {
   const h = Math.floor(totalSeconds / 3600)
@@ -236,6 +239,7 @@ export function FocusView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const {
     running,
+    isLoading,
     sessions,
     todayMinutesByActivity,
     totalMinutesToday,
@@ -258,6 +262,16 @@ export function FocusView() {
     [dashboardData?.settings]
   )
 
+  const currentActivityLabel = running
+    ? activityLabels[running.activity] || ACTIVITIES[running.activity]?.label || running.subject
+    : undefined
+
+  // Persistent Android & phone notification synchronization
+  useTimerNotificationSync({
+    running,
+    activityLabel: currentActivityLabel,
+  })
+
   const [startingActivity, setStartingActivity] = useState<string | null>(null)
 
   // Allocation & Class Hours logic matching Flutter allocation_logic.dart
@@ -275,6 +289,19 @@ export function FocusView() {
   const totalHoursStudied = totalMinutesToday / 60
 
   const handleStart = async (activity: 'ca' | 'aw' | 'rev') => {
+    // Prompt for notification permission on first timer start without blocking
+    if (
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      Notification.permission === 'default'
+    ) {
+      try {
+        await requestTimerNotificationPermission()
+      } catch {
+        // Never block timer on notification permission
+      }
+    }
+
     setStartingActivity(activity)
     try {
       await startTimer({ activity })
@@ -308,6 +335,32 @@ export function FocusView() {
       showError(err, 'Stop focus timer')
     }
   }
+
+  // Handle URL action parameters (?timer=pause, ?timer=stop, ?timer=resume) from notifications
+  const searchParams = useSearchParams()
+  const timerQueryAction = searchParams.get('timer')
+  const handledActionRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!timerQueryAction || isLoading) return
+
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('timer')
+      window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''))
+    }
+
+    if (handledActionRef.current === timerQueryAction) return
+    handledActionRef.current = timerQueryAction
+
+    if (timerQueryAction === 'pause' && running && !running.isPaused) {
+      handlePause()
+    } else if (timerQueryAction === 'stop' && running) {
+      handleStop()
+    } else if (timerQueryAction === 'resume' && running && running.isPaused) {
+      handleResume()
+    }
+  }, [timerQueryAction, running, isLoading])
 
   const handleDeleteSession = async (id: string) => {
     try {
