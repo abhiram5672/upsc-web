@@ -1,4 +1,4 @@
-import { describe, it, beforeEach, afterEach } from 'node:test'
+import { describe, it, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   TIMER_NOTIFICATION_TAG,
@@ -7,9 +7,15 @@ import {
   showTimerNotification,
   closeTimerNotification,
   formatNotificationTime,
+  NotificationPayloadOptions,
 } from '../src/lib/focus/timer-notification'
 import fs from 'node:fs'
 import path from 'node:path'
+
+interface MockNotificationApi {
+  permission: NotificationPermission
+  prototype: Record<string, unknown>
+}
 
 describe('Focus Timer Phone Notifications Suite', () => {
   const fixedStart = new Date('2026-11-12T14:30:00.000Z')
@@ -139,11 +145,11 @@ describe('Focus Timer Phone Notifications Suite', () => {
 
   describe('5. Permission refused & stopped state handling', () => {
     const originalWindow = global.window
-    const originalNotification = (global as any).Notification
+    const originalNotification = (global as unknown as { Notification?: unknown }).Notification
 
     afterEach(() => {
       global.window = originalWindow
-      ;(global as any).Notification = originalNotification
+      ;(global as unknown as { Notification?: unknown }).Notification = originalNotification
     })
 
     it('shows no notification when permission is refused (denied)', async () => {
@@ -158,7 +164,7 @@ describe('Focus Timer Phone Notifications Suite', () => {
 
       // Mock window and Notification with 'denied' permission
       global.window = {} as unknown as Window & typeof globalThis
-      ;(global as any).Notification = {
+      ;(global as unknown as { Notification?: MockNotificationApi }).Notification = {
         permission: 'denied',
         prototype: {},
       }
@@ -187,7 +193,7 @@ describe('Focus Timer Phone Notifications Suite', () => {
       } as unknown as ServiceWorkerRegistration
 
       global.window = {} as unknown as Window & typeof globalThis
-      ;(global as any).Notification = {
+      ;(global as unknown as { Notification?: MockNotificationApi }).Notification = {
         permission: 'default',
         prototype: {},
       }
@@ -207,10 +213,10 @@ describe('Focus Timer Phone Notifications Suite', () => {
 
     it('shows notification when permission is granted', async () => {
       let shownTitle = ''
-      let shownOptions: any = null
+      let shownOptions: NotificationPayloadOptions | null = null
 
       const mockRegistration = {
-        showNotification: async (title: string, options: any) => {
+        showNotification: async (title: string, options: NotificationPayloadOptions) => {
           shownTitle = title
           shownOptions = options
         },
@@ -218,7 +224,7 @@ describe('Focus Timer Phone Notifications Suite', () => {
       } as unknown as ServiceWorkerRegistration
 
       global.window = {} as unknown as Window & typeof globalThis
-      ;(global as any).Notification = {
+      ;(global as unknown as { Notification?: MockNotificationApi }).Notification = {
         permission: 'granted',
         prototype: { actions: true },
       }
@@ -234,8 +240,8 @@ describe('Focus Timer Phone Notifications Suite', () => {
 
       assert.equal(result, true)
       assert.equal(shownTitle, 'Studying: Current Affairs')
-      assert.equal(shownOptions.tag, 'revizora-timer')
-      assert.equal(shownOptions.renotify, false)
+      assert.equal(shownOptions?.tag, 'revizora-timer')
+      assert.equal(shownOptions?.renotify, false)
     })
 
     it('closes notification on stopped state (state=null)', async () => {
@@ -258,7 +264,7 @@ describe('Focus Timer Phone Notifications Suite', () => {
       } as unknown as ServiceWorkerRegistration
 
       global.window = {} as unknown as Window & typeof globalThis
-      ;(global as any).Notification = {
+      ;(global as unknown as { Notification?: MockNotificationApi }).Notification = {
         permission: 'granted',
         prototype: {},
       }
