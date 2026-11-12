@@ -22,10 +22,12 @@ import {
 } from '@/hooks/use-groups-data'
 import { translateError, type TranslatedError } from '@/lib/errors/translate-error'
 import { ErrorMessage, showError } from '@/components/shared/error-message'
+import { useIsTourRunning } from '@/components/tour/tours'
 import { DeleteGroupModal } from './delete-group-modal'
 import { GroupDetailView } from './group-detail-view'
 
 export function GroupsView() {
+  const isTourRunning = useIsTourRunning()
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const {
     groups,
@@ -252,67 +254,69 @@ export function GroupsView() {
               </div>
             )}
 
-            {/* Real-time Group Activity & Leaderboard */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pt-2">
-              {/* Who's studying now */}
-              <div className="lg:col-span-5 w-full">
-                <GlassCard id="tour-groups-studying" className="p-5 sm:p-6 overflow-hidden">
-                  <div className="flex items-center justify-between pb-3 mb-2 border-b border-black/5 dark:border-white/10">
-                    <div className="flex items-center gap-2">
-                      <Users className="size-4" style={{ color: currentAccentColor }} />
-                      <h2 className="font-bold text-xs tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300">
-                        Who&apos;s studying now
-                      </h2>
-                    </div>
-                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 tabular-nums">
-                      <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none" />
-                      <span>Active members</span>
-                    </span>
-                  </div>
-                  <p className="text-[13px] text-slate-600 dark:text-slate-400 mb-3">
-                    {groups.length > 0
-                      ? `Live study activity across ${groups[0].name}. Click into the group to study together and send wake-up pokes.`
-                      : 'See which members are studying right now. Join or create a group to start studying together.'}
-                  </p>
-                  <div className="p-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 flex items-center justify-between text-xs">
-                    <span className="text-slate-500">Study presence</span>
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">
-                      {groups.length > 0 ? `${groups[0].member_count} members connected` : '0 members'}
-                    </span>
-                  </div>
-                </GlassCard>
-              </div>
-
-              {/* Leaderboard */}
-              <div className="lg:col-span-7 w-full">
-                <GlassCard id="tour-groups-leaderboard" className="p-5 sm:p-6 overflow-hidden">
-                  <div className="flex items-center justify-between pb-3 mb-2 border-b border-black/5 dark:border-white/10">
-                    <div className="flex items-center gap-2">
-                      <Trophy className="size-4" style={{ color: currentAccentColor }} />
-                      <h2 className="font-bold text-xs tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300">
-                        Leaderboard
-                      </h2>
-                    </div>
-                    <div className="flex items-center gap-1 p-0.5 rounded-lg bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10 text-[11px] font-semibold">
-                      <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs">
-                        Today
+            {/* Real-time Group Activity & Leaderboard (rendered during tour only) */}
+            {isTourRunning && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pt-2">
+                {/* Who's studying now */}
+                <div className="lg:col-span-5 w-full">
+                  <GlassCard id="tour-groups-studying" className="p-5 sm:p-6 overflow-hidden">
+                    <div className="flex items-center justify-between pb-3 mb-2 border-b border-black/5 dark:border-white/10">
+                      <div className="flex items-center gap-2">
+                        <Users className="size-4" style={{ color: currentAccentColor }} />
+                        <h2 className="font-bold text-xs tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300">
+                          Who&apos;s studying now
+                        </h2>
+                      </div>
+                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 tabular-nums">
+                        <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none" />
+                        <span>Active members</span>
                       </span>
-                      <span className="px-2 py-0.5 text-slate-500">Week</span>
-                      <span className="px-2 py-0.5 text-slate-500">Month</span>
                     </div>
-                  </div>
-                  <p className="text-[13px] text-slate-600 dark:text-slate-400 mb-3">
-                    Compare study hours with your group for today, this week or this month.
-                  </p>
-                  <div className="p-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 flex items-center justify-between text-xs">
-                    <span className="text-slate-500">Rankings</span>
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">
-                      {groups.length > 0 ? `Ranks update daily in ${groups[0].name}` : 'Join a group to compete'}
-                    </span>
-                  </div>
-                </GlassCard>
+                    <p className="text-[13px] text-slate-600 dark:text-slate-400 mb-3">
+                      {groups.length > 0
+                        ? `Live study activity across ${groups[0].name}. Click into the group to study together and send wake-up pokes.`
+                        : 'See which members are studying right now. Join or create a group to start studying together.'}
+                    </p>
+                    <div className="p-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 flex items-center justify-between text-xs">
+                      <span className="text-slate-500">Study presence</span>
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">
+                        {groups.length > 0 ? `${groups[0].member_count} members connected` : '0 members'}
+                      </span>
+                    </div>
+                  </GlassCard>
+                </div>
+
+                {/* Leaderboard */}
+                <div className="lg:col-span-7 w-full">
+                  <GlassCard id="tour-groups-leaderboard" className="p-5 sm:p-6 overflow-hidden">
+                    <div className="flex items-center justify-between pb-3 mb-2 border-b border-black/5 dark:border-white/10">
+                      <div className="flex items-center gap-2">
+                        <Trophy className="size-4" style={{ color: currentAccentColor }} />
+                        <h2 className="font-bold text-xs tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300">
+                          Leaderboard
+                        </h2>
+                      </div>
+                      <div className="flex items-center gap-1 p-0.5 rounded-lg bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10 text-[11px] font-semibold">
+                        <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs">
+                          Today
+                        </span>
+                        <span className="px-2 py-0.5 text-slate-500">Week</span>
+                        <span className="px-2 py-0.5 text-slate-500">Month</span>
+                      </div>
+                    </div>
+                    <p className="text-[13px] text-slate-600 dark:text-slate-400 mb-3">
+                      Compare study hours with your group for today, this week or this month.
+                    </p>
+                    <div className="p-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 flex items-center justify-between text-xs">
+                      <span className="text-slate-500">Rankings</span>
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">
+                        {groups.length > 0 ? `Ranks update daily in ${groups[0].name}` : 'Join a group to compete'}
+                      </span>
+                    </div>
+                  </GlassCard>
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
         {/* Create Group Modal */}

@@ -28,7 +28,7 @@ function isMatchingTourRoute(stepRoute: string, currentPath: string): boolean {
   if (stepRoute === currentPath) return true
   if (stepRoute === '/today' && currentPath === '/') return true
   if (stepRoute === '/' && currentPath === '/today') return true
-  if (stepRoute === '/pts' && (currentPath === '/exams' || currentPath === '/pts-tests')) return true
+  if (stepRoute === '/pts' && currentPath === '/pts-tests') return true
   return false
 }
 

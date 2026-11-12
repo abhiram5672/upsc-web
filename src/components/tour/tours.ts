@@ -1,3 +1,5 @@
+import { useState, useEffect } from 'react'
+
 export interface TourStep {
   id: string
   route: string
@@ -281,6 +283,38 @@ export function isTourCompletedOrSkipped(userId?: string): boolean {
   return false
 }
 
+export function isTourRunning(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('tour') === '1' || params.get('tour') === 'true') return true
+
+    const raw = localStorage.getItem(TOUR_STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as TourRunState
+      if (parsed?.status === 'running') return true
+    }
+  } catch {
+    // Restricted environment
+  }
+  return false
+}
+
+export function useIsTourRunning(): boolean {
+  const [running, setRunning] = useState(false)
+  useEffect(() => {
+    const check = () => setRunning(isTourRunning())
+    check()
+    window.addEventListener('storage', check)
+    window.addEventListener('revizora_tour_change', check)
+    return () => {
+      window.removeEventListener('storage', check)
+      window.removeEventListener('revizora_tour_change', check)
+    }
+  }, [])
+  return running
+}
+
 export function setTourRunState(state: TourRunState, userId?: string): void {
   try {
     if (typeof localStorage !== 'undefined') {
@@ -294,6 +328,9 @@ export function setTourRunState(state: TourRunState, userId?: string): void {
           localStorage.setItem(`revizora_tour_status_${userId}`, 'skipped')
         }
       }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('revizora_tour_change'))
+      }
     }
   } catch {
     // Restricted environment
@@ -306,6 +343,9 @@ export function clearTourRunState(userId?: string): void {
       localStorage.removeItem(TOUR_STORAGE_KEY)
       if (userId) {
         localStorage.removeItem(`revizora_tour_status_${userId}`)
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('revizora_tour_change'))
       }
     }
   } catch {

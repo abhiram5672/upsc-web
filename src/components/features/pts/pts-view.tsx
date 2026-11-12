@@ -17,10 +17,12 @@ import { PtsTestModal } from '@/components/features/pts/pts-test-modal'
 import { UploadExamsModal } from '@/components/features/pts/upload-exams-modal'
 import { type PtsCard } from '@/lib/pts'
 import { cn } from '@/lib/utils'
+import { useIsTourRunning } from '@/components/tour/tours'
 import { ErrorMessage } from '@/components/shared/error-message'
 import { translateError } from '@/lib/errors/translate-error'
 
 export function PtsView() {
+  const isTourRunning = useIsTourRunning()
   const { data: cards = [], isLoading, isFetching, isError, error, refetch } = usePtsCards()
   const { data: dashboard } = usePtsDashboard()
   const { importSchedule } = usePtsMutations()
@@ -232,7 +234,7 @@ export function PtsView() {
           </div>
         ) : filteredCards.length === 0 ? (
           <div className="space-y-6">
-            <GlassCard className="p-8 sm:p-12 text-center flex flex-col items-center justify-center">
+            <GlassCard className="p-12 text-center flex flex-col items-center justify-center">
               <div className="size-16 rounded-full bg-indigo-50 dark:bg-indigo-950/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 mb-4">
                 <Award className="size-8" />
               </div>
@@ -265,64 +267,66 @@ export function PtsView() {
               </div>
             </GlassCard>
 
-            {/* Empty-state sample exam card for tour & onboarding */}
-            <GlassCard
-              id="tour-exams-list"
-              className="p-6 border border-dashed border-black/15 dark:border-white/15 space-y-4"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-1 rounded-xl text-[13px] font-bold bg-[#1B1A4B] text-white">
-                    Test 1
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-lg text-[13px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                    Sample Exam
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[13px] font-semibold bg-blue-100 text-blue-900 dark:bg-blue-950/60 dark:text-blue-300">
-                    Upcoming
-                  </span>
-                  <div id="tour-exams-score">
-                    <button
-                      type="button"
-                      onClick={handleOpenAdd}
-                      className="px-2.5 py-0.5 rounded-lg text-[13px] font-semibold bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-300 hover:bg-black/10 inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Award className="size-3.5" />
-                      <span>Record score</span>
-                    </button>
+            {/* Empty-state sample exam card for tour & onboarding only */}
+            {isTourRunning && (
+              <GlassCard
+                id="tour-exams-list"
+                className="p-6 border border-dashed border-black/15 dark:border-white/15 space-y-4"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-1 rounded-xl text-[13px] font-bold bg-[#1B1A4B] text-white">
+                      Test 1
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-lg text-[13px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                      Sample Exam
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full text-[13px] font-semibold bg-blue-100 text-blue-900 dark:bg-blue-950/60 dark:text-blue-300">
+                      Upcoming
+                    </span>
+                    <div id="tour-exams-score">
+                      <button
+                        type="button"
+                        onClick={handleOpenAdd}
+                        className="px-2.5 py-0.5 rounded-lg text-[13px] font-semibold bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-300 hover:bg-black/10 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Award className="size-3.5" />
+                        <span>Record score</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div>
-                <h4 className="text-[17px] font-semibold text-slate-900 dark:text-white">
-                  Mock Test 1: General Studies Paper 1
-                </h4>
-                <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-1">
-                  Add an exam to track test dates, syllabus topics and revision intervals.
-                </p>
-              </div>
+                <div>
+                  <h4 className="text-[17px] font-semibold text-slate-900 dark:text-white">
+                    Mock Test 1: General Studies Paper 1
+                  </h4>
+                  <p className="text-[13px] text-slate-500 dark:text-slate-400 mt-1">
+                    Add an exam to track test dates, syllabus topics and revision intervals.
+                  </p>
+                </div>
 
-              <div
-                id="tour-exams-topics"
-                className="p-3.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 space-y-2"
-              >
-                <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-                  <span>Exam Topics &amp; Revisions</span>
-                  <span>1, 2, 4, 7 day gaps</span>
+                <div
+                  id="tour-exams-topics"
+                  className="p-3.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/5 dark:border-white/10 space-y-2"
+                >
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+                    <span>Exam Topics &amp; Revisions</span>
+                    <span>1, 2, 4, 7 day gaps</span>
+                  </div>
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60">
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      Modern Indian History &amp; Freedom Struggle
+                    </span>
+                    <span className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold">
+                      Revision 1 due in 1 day
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60">
-                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    Modern Indian History &amp; Freedom Struggle
-                  </span>
-                  <span className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold">
-                    Revision 1 due in 1 day
-                  </span>
-                </div>
-              </div>
-            </GlassCard>
+              </GlassCard>
+            )}
           </div>
         ) : (
           <ShowAllList
