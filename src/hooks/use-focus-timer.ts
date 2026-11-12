@@ -3,7 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
-import { startTimerRpc, stopTimerRpc } from '@/lib/rpc/timer'
+import { startTimerRpc, stopTimerRpc, updateTimeLogRpc } from '@/lib/rpc/timer'
 
 export interface RunningTimer {
   activity: 'ca' | 'aw' | 'rev'
@@ -176,6 +176,26 @@ export function useFocusTimer() {
     },
   })
 
+  // 7. Mutation: Update logged session
+  const updateSessionMutation = useMutation<
+    void,
+    Error,
+    { id: string; startTime: string; endTime: string }
+  >({
+    mutationFn: async ({ id, startTime, endTime }) => {
+      const { error } = await updateTimeLogRpc(supabase, {
+        p_id: id,
+        p_start: startTime,
+        p_end: endTime,
+      })
+      if (error) throw error
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['time_sessions'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+
   // Calculations for today's accumulated duration per activity
   const sessions = sessionsQuery.data || []
   const todayMinutesByActivity = {
@@ -210,6 +230,8 @@ export function useFocusTimer() {
     stopTimer: stopTimerMutation.mutateAsync,
     isStopping: stopTimerMutation.isPending,
     deleteSession: deleteSessionMutation.mutateAsync,
+    updateSession: updateSessionMutation.mutateAsync,
+    isUpdatingSession: updateSessionMutation.isPending,
     refetch: () => {
       runningQuery.refetch()
       sessionsQuery.refetch()
