@@ -615,6 +615,18 @@ export interface Database {
         Args: StartTimerArgs
         Returns: void
       }
+      pause_timer: {
+        Args: Record<string, never>
+        Returns: void
+      }
+      resume_timer: {
+        Args: Record<string, never>
+        Returns: void
+      }
+      end_paused_timer: {
+        Args: Record<string, never>
+        Returns: void
+      }
       update_running_start: {
         Args: UpdateRunningStartArgs
         Returns: void

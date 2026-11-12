@@ -1,26 +1,25 @@
 /**
- * Core stopwatch calculations for pause, resume, elapsed time, and session bounding.
- * Pure functions: safe for both client and unit test environments.
+ * Pure calculation logic for study focus timer (running, paused, resumed, and session stop bounds).
  */
 
 export interface ElapsedSecondsParams {
-  start: Date
+  start: string | Date
   isPaused?: boolean
-  pausedAt?: Date | null
-  now?: Date
+  pausedAt?: string | Date | null
+  now?: string | Date
 }
 
 export interface ResumedStartTimeParams {
-  start: Date
-  pausedAt: Date
-  resumeTime?: Date
+  start: string | Date
+  pausedAt: string | Date
+  resumeTime?: string | Date
 }
 
 export interface EffectiveSessionBoundsParams {
-  start: Date
+  start: string | Date
   isPaused?: boolean
-  pausedAt?: Date | null
-  stopTime?: Date
+  pausedAt?: string | Date | null
+  stopTime?: string | Date
 }
 
 export interface EffectiveSessionBounds {
@@ -31,9 +30,9 @@ export interface EffectiveSessionBounds {
 }
 
 /**
- * Calculates the current active elapsed seconds for a timer.
- * If paused, the counter is frozen at (pausedAt - start).
- * If running, the counter is (now - start).
+ * Calculates current elapsed seconds.
+ * If paused, the elapsed duration is frozen at the moment of pause (pausedAt - start).
+ * If running, the elapsed duration counts continuously from start to now.
  */
 export function calculateElapsedSeconds({
   start,
@@ -41,35 +40,53 @@ export function calculateElapsedSeconds({
   pausedAt = null,
   now = new Date(),
 }: ElapsedSecondsParams): number {
-  if (!start) return 0
+  const startTime = new Date(start).getTime()
+  if (Number.isNaN(startTime)) return 0
 
   if (isPaused && pausedAt) {
-    const elapsedMs = Math.max(0, pausedAt.getTime() - start.getTime())
-    return Math.floor(elapsedMs / 1000)
+    const pausedTime = new Date(pausedAt).getTime()
+    if (!Number.isNaN(pausedTime) && pausedTime >= startTime) {
+      return Math.max(0, Math.floor((pausedTime - startTime) / 1000))
+    }
   }
 
-  const elapsedMs = Math.max(0, now.getTime() - start.getTime())
-  return Math.floor(elapsedMs / 1000)
+  const currentTime = new Date(now).getTime()
+  if (Number.isNaN(currentTime) || currentTime < startTime) return 0
+
+  return Math.max(0, Math.floor((currentTime - startTime) / 1000))
 }
 
 /**
- * Calculates the new start_time for an active timer upon resume.
- * Shifts start_time forward by the duration the timer was paused.
- * Formula: new_start = start + (resumeTime - pausedAt).
+ * When resuming a paused timer, shifts the start time forward by the exact paused duration.
+ * This guarantees: (resumeTime - newStart) === (pausedAt - originalStart),
+ * allowing the counter to seamlessly continue from where it was paused.
  */
 export function calculateResumedStartTime({
   start,
   pausedAt,
   resumeTime = new Date(),
 }: ResumedStartTimeParams): Date {
-  const pausedDurationMs = Math.max(0, resumeTime.getTime() - pausedAt.getTime())
-  return new Date(start.getTime() + pausedDurationMs)
+  const originalStart = new Date(start).getTime()
+  const pausedTime = new Date(pausedAt).getTime()
+  const resume = new Date(resumeTime).getTime()
+
+  if (
+    Number.isNaN(originalStart) ||
+    Number.isNaN(pausedTime) ||
+    Number.isNaN(resume)
+  ) {
+    return new Date(start)
+  }
+
+  const pausedDurationMs = Math.max(0, resume - pausedTime)
+  return new Date(originalStart + pausedDurationMs)
 }
 
 /**
- * Calculates the final session bounds when stopping a timer.
- * If stopped while paused, the session ends at pausedAt, not stopTime.
- * If stopped while running, the session ends at stopTime.
+ * Calculates the exact session bounds and active duration to record in time_log.
+ * If the timer is stopped while currently paused, the end time is set to pausedAt,
+ * completely excluding the time elapsed while paused.
+ * If stopped while running, end time is set to stopTime (now).
  */
 export function calculateEffectiveSessionBounds({
   start,
@@ -77,13 +94,23 @@ export function calculateEffectiveSessionBounds({
   pausedAt = null,
   stopTime = new Date(),
 }: EffectiveSessionBoundsParams): EffectiveSessionBounds {
-  const endTime = isPaused && pausedAt ? pausedAt : stopTime
-  const durationMs = Math.max(0, endTime.getTime() - start.getTime())
-  const durationSeconds = Math.round(durationMs / 1000)
-  const durationMinutes = Math.round(durationMs / 60000)
+  const startTime = new Date(start)
+  let endTime: Date
+
+  if (isPaused && pausedAt) {
+    endTime = new Date(pausedAt)
+  } else {
+    endTime = new Date(stopTime)
+  }
+
+  const startMs = startTime.getTime()
+  const endMs = endTime.getTime()
+  const durationMs = Math.max(0, endMs - startMs)
+  const durationSeconds = Math.max(0, Math.round(durationMs / 1000))
+  const durationMinutes = Math.max(0, Math.round(durationMs / 60000))
 
   return {
-    startTime: start,
+    startTime,
     endTime,
     durationSeconds,
     durationMinutes,

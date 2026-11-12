@@ -6,44 +6,24 @@ import {
   calculateEffectiveSessionBounds,
 } from '../src/lib/focus/timer-logic'
 
-describe('Focus Timer: Pause, Resume & Elapsed Calculation Suite', () => {
+describe('Focus Timer: Pause, Resume & Stop Totals', () => {
   const baseT0 = new Date('2026-11-12T10:00:00.000Z')
 
-  it('1. running timer: elapsed time increments normally with wall clock', () => {
-    // 0s after start
-    assert.equal(
-      calculateElapsedSeconds({
-        start: baseT0,
-        isPaused: false,
-        now: baseT0,
-      }),
-      0
-    )
+  it('1. running timer: elapsed seconds counts continuously upwards', () => {
+    const tPlus5s = new Date('2026-11-12T10:00:05.000Z')
+    const tPlus10s = new Date('2026-11-12T10:00:10.000Z')
 
-    // 15s after start
-    const now15s = new Date('2026-11-12T10:00:15.000Z')
     assert.equal(
-      calculateElapsedSeconds({
-        start: baseT0,
-        isPaused: false,
-        now: now15s,
-      }),
-      15
+      calculateElapsedSeconds({ start: baseT0, now: tPlus5s }),
+      5
     )
-
-    // 120s (2 minutes) after start
-    const now120s = new Date('2026-11-12T10:02:00.000Z')
     assert.equal(
-      calculateElapsedSeconds({
-        start: baseT0,
-        isPaused: false,
-        now: now120s,
-      }),
-      120
+      calculateElapsedSeconds({ start: baseT0, now: tPlus10s }),
+      10
     )
   })
 
-  it('2. paused timer: counter freezes at pause time, wall clock advancement has 0 effect', () => {
+  it('2. pause: stops the counter and freezes elapsed seconds at pausedAt', () => {
     const pausedAt10s = new Date('2026-11-12T10:00:10.000Z')
     const wallClockLater20s = new Date('2026-11-12T10:00:20.000Z')
     const wallClockLater1Hour = new Date('2026-11-12T11:00:00.000Z')
