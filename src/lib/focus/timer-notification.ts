@@ -160,17 +160,20 @@ export async function showTimerNotification(
   state: TimerNotificationState | null,
   customRegistration?: ServiceWorkerRegistration
 ): Promise<boolean> {
-  if (
-    typeof window === 'undefined' ||
-    !('Notification' in window) ||
-    Notification.permission !== 'granted'
-  ) {
+  const notifObj =
+    typeof Notification !== 'undefined'
+      ? Notification
+      : typeof window !== 'undefined' && 'Notification' in window
+        ? window.Notification
+        : null
+
+  if (!notifObj || notifObj.permission !== 'granted') {
     return false
   }
 
   try {
     let registration = customRegistration
-    if (!registration && 'serviceWorker' in navigator) {
+    if (!registration && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       registration = await navigator.serviceWorker.ready
     }
 
@@ -198,13 +201,16 @@ export async function showTimerNotification(
 export async function closeTimerNotification(
   customRegistration?: ServiceWorkerRegistration
 ): Promise<void> {
-  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
-    return
-  }
-
   try {
     let registration = customRegistration
     if (!registration) {
+      if (
+        typeof window === 'undefined' ||
+        typeof navigator === 'undefined' ||
+        !('serviceWorker' in navigator)
+      ) {
+        return
+      }
       registration = await navigator.serviceWorker.ready
     }
     if (!registration) return
