@@ -12,6 +12,14 @@ const ContinuousTour = dynamic(
   { ssr: false }
 )
 
+const InstallAppPopup = dynamic(
+  () =>
+    import('@/components/features/install/install-app-popup').then(
+      (m) => m.InstallAppPopup
+    ),
+  { ssr: false }
+)
+
 export default function AppLayoutGroup({
   children,
 }: {
@@ -49,6 +57,7 @@ export default function AppLayoutGroup({
       <CoffeeButton />
       <TodoFab />
       <ContinuousTour />
+      <InstallAppPopup />
     </>
   )
 }

@@ -1379,6 +1379,11 @@ export function SettingsView() {
             <button
               type="button"
               onClick={() => {
+                if (typeof sessionStorage !== 'undefined') {
+                  try {
+                    sessionStorage.setItem('revizora_tour_replay', 'true')
+                  } catch {}
+                }
                 setTourRunState({ status: 'running', step: 0 })
                 if (typeof localStorage !== 'undefined') {
                   try {
