@@ -44,6 +44,8 @@ export interface ProfileRow {
   avatar_id?: number | null
   optional_subject?: string | null
   created_at: string
+  has_completed_tour?: boolean | null
+  install_prompt_seen?: boolean | null
 }
 
 export interface SettingsRow {

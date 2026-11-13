@@ -49,3 +49,41 @@ export async function updateUserProfile(
       { onConflict: 'id' }
     )
 }
+
+export async function fetchInstallPromptSeen(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<boolean | null> {
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('install_prompt_seen')
+      .eq('id', userId)
+      .maybeSingle()
+
+    if (error) {
+      return null
+    }
+    return (data as { install_prompt_seen?: boolean | null } | null)?.install_prompt_seen ?? false
+  } catch {
+    return null
+  }
+}
+
+export async function setInstallPromptSeen(
+  supabase: SupabaseClient,
+  userId: string,
+  seen: boolean = true
+): Promise<boolean> {
+  try {
+    const { error } = await supabase
+      .from('profiles')
+      .update({ install_prompt_seen: seen } as Record<string, unknown>)
+      .eq('id', userId)
+
+    return !error
+  } catch {
+    return false
+  }
+}
+
