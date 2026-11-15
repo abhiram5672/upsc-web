@@ -26,11 +26,8 @@ export default function AppLayoutGroup({
   children: React.ReactNode
 }) {
   const router = useRouter()
-  const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
-    setMounted(true)
-
     const supabase = createClient()
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) {

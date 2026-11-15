@@ -111,18 +111,20 @@ export function TodoPopup({
 
   // Initialize or reset form when modal opens
   useEffect(() => {
-    if (isOpen) {
-      setMode(initialMode || 'list')
-      setTodoType('syllabus')
-      setDueDate(initialDate || getKolkataTodayString())
-      setSelectedPaper('')
-      setSelectedTopicId('')
-      setSelectedTestId('')
-      setSelectedSyllabusIds([])
-      setSelectedExamIds([])
-      setFeedbackMessage(null)
-      setError(null)
-    }
+    queueMicrotask(() => {
+      if (isOpen) {
+        setMode(initialMode || 'list')
+        setTodoType('syllabus')
+        setDueDate(initialDate || getKolkataTodayString())
+        setSelectedPaper('')
+        setSelectedTopicId('')
+        setSelectedTestId('')
+        setSelectedSyllabusIds([])
+        setSelectedExamIds([])
+        setFeedbackMessage(null)
+        setError(null)
+      }
+    })
   }, [isOpen, initialDate, initialMode])
 
   // Fetch uncompleted syllabus topics and subtopics for adding a manual to-do

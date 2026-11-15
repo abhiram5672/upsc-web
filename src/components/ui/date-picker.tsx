@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useRef, useEffect, useMemo } from 'react'
+import React, { useState, useRef, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -83,6 +83,8 @@ interface DatePickerCoords {
   openUpwards: boolean
 }
 
+const emptySubscribe = () => () => {}
+
 export function DatePicker({
   id,
   value,
@@ -96,7 +98,7 @@ export function DatePicker({
   align = 'auto',
 }: DatePickerProps) {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
-  const [mounted, setMounted] = useState(false)
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
   const [isOpen, setIsOpen] = useState(false)
   const [openUpwards, setOpenUpwards] = useState(false)
   const [openLeftwards, setOpenLeftwards] = useState(false)
@@ -110,17 +112,15 @@ export function DatePicker({
   const containerRef = useRef<HTMLDivElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    setMounted(true)
-  }, [])
-
   // Sync view when value changes from outside
   useEffect(() => {
     if (value) {
       const parsed = parseDateString(value)
       if (parsed) {
-        setViewYear(parsed.getFullYear())
-        setViewMonth(parsed.getMonth())
+        queueMicrotask(() => {
+          setViewYear(parsed.getFullYear())
+          setViewMonth(parsed.getMonth())
+        })
       }
     }
   }, [value])

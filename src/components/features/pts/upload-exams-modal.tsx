@@ -133,15 +133,17 @@ export function UploadExamsModal({
 
   // Reset state on open/close
   useEffect(() => {
-    if (isOpen) {
-      setFile(null)
-      setParseResult(null)
-      setIsParsing(false)
-      setIsImporting(false)
-      setImportResult(null)
-      setImportError(null)
-      setCopied(false)
-    }
+    queueMicrotask(() => {
+      if (isOpen) {
+        setFile(null)
+        setParseResult(null)
+        setIsParsing(false)
+        setIsImporting(false)
+        setImportResult(null)
+        setImportError(null)
+        setCopied(false)
+      }
+    })
   }, [isOpen])
 
   // Escape key handler

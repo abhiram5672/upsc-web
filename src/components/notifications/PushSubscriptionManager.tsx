@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useSyncExternalStore } from 'react'
 import { usePathname } from 'next/navigation'
 import { Bell, BellRing, Loader2, X, AlertCircle } from 'lucide-react'
 import { useAppTheme } from '@/context/theme-context'
@@ -12,12 +12,14 @@ import {
 } from '@/lib/firebase/notifications'
 import { translateError } from '@/lib/errors/translate-error'
 
+const emptySubscribe = () => () => {}
+
 export function PushSubscriptionManager() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const pathname = usePathname()
   const isDashboard = pathname === '/' || pathname === '/today'
 
-  const [mounted, setMounted] = useState(false)
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
   const [isSubscribed, setIsSubscribed] = useState(false)
   const [loading, setLoading] = useState(false)
   const [dismissed, setDismissed] = useState(false)
@@ -46,22 +48,22 @@ export function PushSubscriptionManager() {
 
   // 2. Check existing device token and session dismissal on mount
   useEffect(() => {
-    setMounted(true)
+    queueMicrotask(() => {
+      // Check if dismissed for this login session
+      const isDismissed = sessionStorage.getItem('upsc_push_prompt_dismissed') === 'true'
+      if (isDismissed) {
+        setDismissed(true)
+        return
+      }
 
-    // Check if dismissed for this login session
-    const isDismissed = sessionStorage.getItem('upsc_push_prompt_dismissed') === 'true'
-    if (isDismissed) {
-      setDismissed(true)
-      return
-    }
+      // Hide if device already has a saved token or is enabled
+      const hasSavedToken = Boolean(localStorage.getItem(DEVICE_TOKEN_KEY))
+      const status = getNotificationPermissionStatus()
 
-    // Hide if device already has a saved token or is enabled
-    const hasSavedToken = Boolean(localStorage.getItem(DEVICE_TOKEN_KEY))
-    const status = getNotificationPermissionStatus()
-
-    if (hasSavedToken || status === 'enabled') {
-      setIsSubscribed(true)
-    }
+      if (hasSavedToken || status === 'enabled') {
+        setIsSubscribed(true)
+      }
+    })
   }, [])
 
   // Call the shared enable function from Settings Notifications toggle

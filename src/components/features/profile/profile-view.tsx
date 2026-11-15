@@ -88,17 +88,19 @@ export function ProfileView() {
 
   // Keep state synced when profile is refreshed from cache/network
   useEffect(() => {
-    if (!isDirty) {
-      if (profile.displayName) {
-        setDisplayName(profile.displayName)
+    queueMicrotask(() => {
+      if (!isDirty) {
+        if (profile.displayName) {
+          setDisplayName(profile.displayName)
+        }
+        if (profile.avatarId) {
+          setSelectedAvatar(profile.avatarId)
+        }
       }
-      if (profile.avatarId) {
-        setSelectedAvatar(profile.avatarId)
+      if (profile.email) {
+        setUserEmail(profile.email)
       }
-    }
-    if (profile.email) {
-      setUserEmail(profile.email)
-    }
+    })
   }, [profile.displayName, profile.avatarId, profile.email, isDirty])
 
   // Change password states

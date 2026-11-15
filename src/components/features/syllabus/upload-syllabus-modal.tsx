@@ -138,15 +138,17 @@ export function UploadSyllabusModal({
 
   // Reset state when modal opens or closes
   useEffect(() => {
-    if (isOpen) {
-      setFile(null)
-      setParseResult(null)
-      setIsParsing(false)
-      setIsImporting(false)
-      setImportResult(null)
-      setImportError(null)
-      setCopied(false)
-    }
+    queueMicrotask(() => {
+      if (isOpen) {
+        setFile(null)
+        setParseResult(null)
+        setIsParsing(false)
+        setIsImporting(false)
+        setImportResult(null)
+        setImportError(null)
+        setCopied(false)
+      }
+    })
   }, [isOpen])
 
   // Escape key handler

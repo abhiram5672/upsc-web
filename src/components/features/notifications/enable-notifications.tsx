@@ -20,7 +20,9 @@ export function EnableNotifications() {
   const [error, setError] = useState<TranslatedError | null>(null)
 
   useEffect(() => {
-    setStatus(getNotificationPermissionStatus())
+    queueMicrotask(() => {
+      setStatus(getNotificationPermissionStatus())
+    })
   }, [])
 
   const handleEnable = async () => {
