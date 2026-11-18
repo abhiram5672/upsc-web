@@ -30,42 +30,44 @@ export function PtsTestModal({ isOpen, onClose, testToEdit }: PtsTestModalProps)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    if (testToEdit) {
-      setTitle(testToEdit.title)
-      setType(testToEdit.type)
-      setTestDate(testToEdit.testDate || '')
-      setCovers(testToEdit.covers?.join(', ') || '')
-      setNotes(testToEdit.notes || '')
-      setScore(testToEdit.score != null ? String(testToEdit.score) : '')
+    queueMicrotask(() => {
+      if (testToEdit) {
+        setTitle(testToEdit.title)
+        setType(testToEdit.type)
+        setTestDate(testToEdit.testDate || '')
+        setCovers(testToEdit.covers?.join(', ') || '')
+        setNotes(testToEdit.notes || '')
+        setScore(testToEdit.score != null ? String(testToEdit.score) : '')
 
-      if (testToEdit.startTime) {
-        const d = new Date(testToEdit.startTime)
-        const hh = String(d.getHours()).padStart(2, '0')
-        const mm = String(d.getMinutes()).padStart(2, '0')
-        setStartTime(`${hh}:${mm}`)
-      } else {
-        setStartTime('')
-      }
+        if (testToEdit.startTime) {
+          const d = new Date(testToEdit.startTime)
+          const hh = String(d.getHours()).padStart(2, '0')
+          const mm = String(d.getMinutes()).padStart(2, '0')
+          setStartTime(`${hh}:${mm}`)
+        } else {
+          setStartTime('')
+        }
 
-      if (testToEdit.endTime) {
-        const d = new Date(testToEdit.endTime)
-        const hh = String(d.getHours()).padStart(2, '0')
-        const mm = String(d.getMinutes()).padStart(2, '0')
-        setEndTime(`${hh}:${mm}`)
+        if (testToEdit.endTime) {
+          const d = new Date(testToEdit.endTime)
+          const hh = String(d.getHours()).padStart(2, '0')
+          const mm = String(d.getMinutes()).padStart(2, '0')
+          setEndTime(`${hh}:${mm}`)
+        } else {
+          setEndTime('')
+        }
       } else {
-        setEndTime('')
+        setTitle('')
+        setType('PTS test')
+        setTestDate(new Date().toISOString().split('T')[0])
+        setStartTime('09:30')
+        setEndTime('11:30')
+        setCovers('')
+        setNotes('')
+        setScore('')
       }
-    } else {
-      setTitle('')
-      setType('PTS test')
-      setTestDate(new Date().toISOString().split('T')[0])
-      setStartTime('09:30')
-      setEndTime('11:30')
-      setCovers('')
-      setNotes('')
-      setScore('')
-    }
-    setError(null)
+      setError(null)
+    })
   }, [testToEdit, isOpen])
 
   if (!isOpen) return null

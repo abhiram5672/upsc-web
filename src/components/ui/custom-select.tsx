@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useRef, useEffect, useMemo } from 'react'
+import React, { useState, useRef, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, Check, Search, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -42,6 +42,8 @@ interface PopoverCoords {
   openUpwards: boolean
 }
 
+const emptySubscribe = () => () => {}
+
 export function CustomSelect({
   id,
   value,
@@ -61,17 +63,13 @@ export function CustomSelect({
   direction = 'auto',
 }: CustomSelectProps) {
   const { currentAccentColor } = useAppTheme()
-  const [mounted, setMounted] = useState(false)
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
   const [isOpen, setIsOpen] = useState(false)
   const [coords, setCoords] = useState<PopoverCoords | null>(null)
   const [search, setSearch] = useState('')
   const containerRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
 
   // Find currently selected option
   const selectedOption = useMemo(

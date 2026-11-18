@@ -206,7 +206,8 @@ export function RealtimeNotificationListener() {
           if (error || !data) return
 
           // Skip check if timer is paused
-          if ((data as any).paused_at) return
+          const activeTimerData = data as Record<string, unknown>
+          if (activeTimerData.paused_at) return
 
           activeTimer = {
             activity: data.activity as 'ca' | 'aw' | 'rev',
@@ -220,7 +221,8 @@ export function RealtimeNotificationListener() {
         if (!activeTimer) return
 
         // Skip if paused (if paused property exists on cached object or data)
-        if ((activeTimer as any).paused_at || (activeTimer as any).is_paused) return
+        const timerObj = activeTimer as unknown as Record<string, unknown>
+        if (activeTimer.isPaused || activeTimer.pausedAt || timerObj.paused_at || timerObj.is_paused) return
 
         const startTimeMs = activeTimer.start.getTime()
         const sessionId = activeTimer.start.toISOString()

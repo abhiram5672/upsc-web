@@ -52,16 +52,18 @@ export function AddTopicModal({
   const [error, setError] = useState<TranslatedError | null>(null)
 
   useEffect(() => {
-    if (topicToEdit) {
-      setPaper(topicToEdit.paper)
-      setSubject(topicToEdit.subject)
-      setTopic(topicToEdit.topic)
-    } else {
-      setPaper('')
-      setSubject('')
-      setTopic('')
-    }
-    setError(null)
+    queueMicrotask(() => {
+      if (topicToEdit) {
+        setPaper(topicToEdit.paper)
+        setSubject(topicToEdit.subject)
+        setTopic(topicToEdit.topic)
+      } else {
+        setPaper('')
+        setSubject('')
+        setTopic('')
+      }
+      setError(null)
+    })
   }, [topicToEdit, isOpen])
 
   if (!isOpen) return null

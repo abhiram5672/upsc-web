@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import React, { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import {
   type ThemeMode,
   type AccentName,
@@ -25,44 +25,47 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined)
 const THEME_MODE_KEY = 'upsc_theme_mode'
 const ACCENT_KEY = 'upsc_theme_accent'
 
+const emptySubscribe = () => () => {}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [themeMode, setThemeModeState] = useState<ThemeMode>(DEFAULT_THEME_MODE)
   const [accent, setAccentState] = useState<AccentName>(DEFAULT_ACCENT)
   const [systemIsDark, setSystemIsDark] = useState<boolean>(false)
-  const [mounted, setMounted] = useState<boolean>(false)
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
 
   // Load from local storage or URL params on mount
   useEffect(() => {
-    setMounted(true)
-    try {
-      const urlParams = new URLSearchParams(window.location.search)
-      const paramMode = urlParams.get('mode') as ThemeMode | null
-      const paramAccent = urlParams.get('accent') as AccentName | null
-
-      if (paramMode && ['system', 'light', 'dark'].includes(paramMode)) {
-        setThemeModeState(paramMode)
-      } else {
-        const storedMode = localStorage.getItem(THEME_MODE_KEY) as ThemeMode | null
-        if (storedMode && ['system', 'light', 'dark'].includes(storedMode)) {
-          setThemeModeState(storedMode)
-        }
-      }
-
-      if (paramAccent && ACCENT_PALETTES[paramAccent]) {
-        setAccentState(paramAccent)
-      } else {
-        const storedAccent = localStorage.getItem(ACCENT_KEY) as AccentName | null
-        if (storedAccent && ACCENT_PALETTES[storedAccent]) {
-          setAccentState(storedAccent)
-        }
-      }
-    } catch {
-      // LocalStorage might be restricted
-    }
-
-    // Media query for system theme
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-    setSystemIsDark(mediaQuery.matches)
+
+    queueMicrotask(() => {
+      try {
+        const urlParams = new URLSearchParams(window.location.search)
+        const paramMode = urlParams.get('mode') as ThemeMode | null
+        const paramAccent = urlParams.get('accent') as AccentName | null
+
+        if (paramMode && ['system', 'light', 'dark'].includes(paramMode)) {
+          setThemeModeState(paramMode)
+        } else {
+          const storedMode = localStorage.getItem(THEME_MODE_KEY) as ThemeMode | null
+          if (storedMode && ['system', 'light', 'dark'].includes(storedMode)) {
+            setThemeModeState(storedMode)
+          }
+        }
+
+        if (paramAccent && ACCENT_PALETTES[paramAccent]) {
+          setAccentState(paramAccent)
+        } else {
+          const storedAccent = localStorage.getItem(ACCENT_KEY) as AccentName | null
+          if (storedAccent && ACCENT_PALETTES[storedAccent]) {
+            setAccentState(storedAccent)
+          }
+        }
+      } catch {
+        // LocalStorage might be restricted
+      }
+
+      setSystemIsDark(mediaQuery.matches)
+    })
 
     const handler = (e: MediaQueryListEvent) => {
       setSystemIsDark(e.matches)

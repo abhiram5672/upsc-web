@@ -243,24 +243,51 @@ export function useSyllabus() {
       if (tErr) throw new Error(tErr.message)
       if (!rawTopics || rawTopics.length === 0) return []
 
-      return rawTopics.map((t: any) => {
+      type RawSubtopic = {
+        id: string
+        topic_id: string
+        name: string
+        done?: boolean | null
+        done_on?: string | null
+        created_at?: string
+        revision_log?: unknown[]
+        next_due?: string | null
+        stage?: number
+      }
+      type RawTopic = {
+        id: string
+        user_id: string
+        paper: string
+        subject: string
+        topic: string
+        archived?: boolean | null
+        completed_on?: string | null
+        revision_log?: unknown[]
+        next_due?: string | null
+        manual_done?: boolean | null
+        created_at: string
+        updated_at: string
+        subtopics?: RawSubtopic[]
+      }
+
+      return (rawTopics as unknown as RawTopic[]).map((t) => {
         const revLog = Array.isArray(t.revision_log) ? t.revision_log.map(String) : []
         const rawSubs = Array.isArray(t.subtopics) ? t.subtopics : []
-        const sortedSubs = [...rawSubs].sort((a: any, b: any) =>
+        const sortedSubs = [...rawSubs].sort((a, b) =>
           String(a.created_at || '').localeCompare(String(b.created_at || ''))
         )
-        const subs: SubtopicItem[] = sortedSubs.map((s: any) => {
-          const revLog = Array.isArray(s.revision_log) ? s.revision_log.map(String) : []
+        const subs: SubtopicItem[] = sortedSubs.map((s) => {
+          const subRevLog = Array.isArray(s.revision_log) ? s.revision_log.map(String) : []
           return {
             id: s.id,
             topic_id: s.topic_id,
             name: s.name,
             done: Boolean(s.done),
-            done_on: s.done_on,
-            created_at: s.created_at,
-            revision_log: revLog,
+            done_on: s.done_on ?? null,
+            created_at: s.created_at || '',
+            revision_log: subRevLog,
             next_due: s.next_due,
-            stage: revLog.length,
+            stage: subRevLog.length,
           }
         })
 
@@ -272,9 +299,9 @@ export function useSyllabus() {
             subject: t.subject,
             topic: t.topic,
             archived: Boolean(t.archived),
-            completed_on: t.completed_on,
+            completed_on: t.completed_on ?? null,
             revision_log: revLog,
-            next_due: t.next_due,
+            next_due: t.next_due ?? null,
             manual_done: Boolean(t.manual_done),
             created_at: t.created_at,
             updated_at: t.updated_at,
@@ -318,19 +345,20 @@ export function useSyllabus() {
         .eq('id', subtopicId)
         .maybeSingle()
 
-      if (subtopicRow && 'topic_id' in (subtopicRow as any)) {
-        const topicId = (subtopicRow as any).topic_id
+      const subtopicObj = subtopicRow as Record<string, unknown> | null
+      if (subtopicObj && 'topic_id' in subtopicObj) {
+        const topicId = String(subtopicObj.topic_id)
 
         if (!rpcSucceeded) {
-          const hasSubRev = 'revision_log' in (subtopicRow as any)
-          const revLog = hasSubRev && Array.isArray((subtopicRow as any).revision_log)
-            ? (subtopicRow as any).revision_log.map(String)
+          const hasSubRev = 'revision_log' in subtopicObj
+          const revLog = hasSubRev && Array.isArray(subtopicObj.revision_log)
+            ? subtopicObj.revision_log.map(String)
             : []
           const nextDue = done
             ? calculateRevisionNextDue(todayStr, revLog, revisionGaps)
             : null
 
-          const updatePayload: Record<string, any> = {
+          const updatePayload: Record<string, unknown> = {
             done,
             done_on: done ? todayStr : null,
           }
@@ -520,9 +548,10 @@ export function useSyllabus() {
           .eq('id', topicId)
 
         if (hasSubtopics) {
-          const hasSubRev = allSubs && allSubs.length > 0 && 'revision_log' in (allSubs[0] as any)
+          const firstSub = allSubs && allSubs.length > 0 ? (allSubs[0] as unknown as Record<string, unknown>) : null
+          const hasSubRev = Boolean(firstSub && 'revision_log' in firstSub)
           const subNextDue = done ? calculateRevisionNextDue(todayStr, [], revisionGaps) : null
-          const subUpdatePayload: Record<string, any> = {
+          const subUpdatePayload: Record<string, unknown> = {
             done,
             done_on: done ? todayStr : null,
           }

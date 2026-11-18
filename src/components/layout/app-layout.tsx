@@ -67,12 +67,14 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
   const { profile } = useUserProfile()
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search)
-      if (params.get('expanded') === 'true') {
-        setIsPinned(true)
+    queueMicrotask(() => {
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search)
+        if (params.get('expanded') === 'true') {
+          setIsPinned(true)
+        }
       }
-    }
+    })
   }, [])
 
   const isExpanded = isPinned || isHovered

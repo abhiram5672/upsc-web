@@ -153,14 +153,19 @@ export function useClassesData() {
         'todayClasses' in previousDashboard &&
         Array.isArray((previousDashboard as { todayClasses: unknown }).todayClasses)
       ) {
-        queryClient.setQueryData(['dashboard'], (old: any) => {
+        type DashboardData = {
+          todayClasses?: ClassItem[]
+          classHoursAttended?: number
+          [key: string]: unknown
+        }
+        queryClient.setQueryData<DashboardData>(['dashboard'], (old) => {
           if (!old?.todayClasses) return old
-          const updatedClasses = old.todayClasses.map((c: any) =>
+          const updatedClasses = old.todayClasses.map((c: ClassItem) =>
             c.id === id ? { ...c, status } : c
           )
           const classHoursAttended = updatedClasses
-            .filter((c: any) => c.status === 'Attended')
-            .reduce((sum: number, c: any) => sum + (c.hours || 0), 0)
+            .filter((c: ClassItem) => c.status === 'Attended')
+            .reduce((sum: number, c: ClassItem) => sum + (c.hours || 0), 0)
 
           return {
             ...old,

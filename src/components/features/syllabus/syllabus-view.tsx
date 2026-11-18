@@ -77,14 +77,16 @@ export function SyllabusView() {
   } | null>(null)
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(START_OWN_TOPICS_STORAGE_KEY)
-      if (stored === 'true') {
-        setDismissedFirstVisit(true)
+    queueMicrotask(() => {
+      try {
+        const stored = localStorage.getItem(START_OWN_TOPICS_STORAGE_KEY)
+        if (stored === 'true') {
+          setDismissedFirstVisit(true)
+        }
+      } catch {
+        // Ignore localStorage restrictions
       }
-    } catch {
-      // Ignore localStorage restrictions
-    }
+    })
   }, [])
 
   const handleLoadSuccess = (result: {
@@ -194,7 +196,9 @@ export function SyllabusView() {
 
   // Reset pagination to 20 when search query or paper tab changes
   useEffect(() => {
-    setVisibleSubjectsCount(20)
+    queueMicrotask(() => {
+      setVisibleSubjectsCount(20)
+    })
   }, [searchQuery, effectivePaper])
 
   // Slice visible subjects to avoid massive DOM trees (show 20 at a time)

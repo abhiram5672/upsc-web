@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useSyncExternalStore } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { fetchUserProfile, updateUserProfile } from '@/lib/rpc/profile'
@@ -54,14 +54,14 @@ export function saveCachedProfile(profile: CachedProfile): void {
   }
 }
 
+const emptySubscribe = () => () => {}
+
 export function useUserProfile() {
   const supabase = createClient()
   const queryClient = useQueryClient()
-  const [mounted, setMounted] = useState(false)
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
 
   useEffect(() => {
-    setMounted(true)
-
     // Check initial session immediately to populate email/user if missing
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) {

@@ -426,6 +426,6 @@ export async function handleCalendarSync(req: Request): Promise<Response> {
 
 // Standalone Deno runtime serving
 if (typeof Deno !== 'undefined' && 'serve' in Deno) {
-  // @ts-ignore Deno.serve is present in Deno runtime
+  // @ts-expect-error Deno.serve is present in Deno runtime
   Deno.serve(handleCalendarSync)
 }
