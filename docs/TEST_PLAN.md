@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-# Revizora Complete Test Plan
-=======
 ﻿# Revizora Complete Test Plan
->>>>>>> test/security
 
 Version 1.0 | Status: Draft for review | Application: Revizora (Next.js 16, Supabase, Web Push, Firebase) | Reference: REVIZORA\_SPEC.md
 
