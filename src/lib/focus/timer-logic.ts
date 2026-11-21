@@ -116,3 +116,89 @@ export function calculateEffectiveSessionBounds({
     durationMinutes,
   }
 }
+
+export interface CreateOptimisticSessionParams {
+  timer: {
+    start: Date | string
+    isPaused?: boolean
+    pausedAt?: Date | string | null
+    subject: string
+    topic?: string
+    activity: string
+  }
+  todayStr: string
+  stopTime?: Date | string
+  id?: string
+}
+
+/**
+ * Builds an optimistic TimeSession object from the currently running/paused timer.
+ * Used for instant UI logging when a user stops the timer.
+ */
+export function createOptimisticSession({
+  timer,
+  todayStr,
+  stopTime = new Date(),
+  id = `optimistic-${Date.now()}`,
+}: CreateOptimisticSessionParams) {
+  const bounds = calculateEffectiveSessionBounds({
+    start: timer.start,
+    isPaused: timer.isPaused,
+    pausedAt: timer.pausedAt,
+    stopTime,
+  })
+
+  return {
+    id,
+    log_date: todayStr,
+    subject: timer.subject,
+    topic: timer.topic || '',
+    activity: timer.activity,
+    start_time: bounds.startTime.toISOString(),
+    end_time: bounds.endTime.toISOString(),
+    durationMinutes: bounds.durationMinutes,
+    durationSeconds: bounds.durationSeconds,
+  }
+}
+
+/**
+ * Optimistically deletes a session from a session list by ID.
+ */
+export function applyOptimisticDelete<T extends { id: string }>(
+  sessions: T[] | undefined,
+  id: string
+): T[] {
+  return (sessions || []).filter((s) => s.id !== id)
+}
+
+/**
+ * Optimistically pauses a running timer.
+ */
+export function applyOptimisticPause<
+  T extends { isPaused?: boolean; pausedAt?: Date | null }
+>(timer: T, pauseDate: Date = new Date()): T {
+  return {
+    ...timer,
+    isPaused: true,
+    pausedAt: pauseDate,
+  }
+}
+
+/**
+ * Optimistically resumes a paused timer by adjusting its effective start time.
+ */
+export function applyOptimisticResume<
+  T extends { start: Date; pausedAt?: Date | null; isPaused?: boolean }
+>(timer: T, resumeTime: Date = new Date()): T {
+  const newStart = calculateResumedStartTime({
+    start: timer.start,
+    pausedAt: timer.pausedAt || resumeTime,
+    resumeTime,
+  })
+  return {
+    ...timer,
+    start: newStart,
+    isPaused: false,
+    pausedAt: null,
+  }
+}

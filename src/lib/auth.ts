@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/client'
 import { translateError } from '@/lib/errors/translate-error'
 import { saveCachedProfile } from '@/hooks/use-user-profile'
+import { clearTimerCache } from '@/lib/focus/timer-cache'
 
 export function looksLikeEmail(value: string): boolean {
   return value.includes('@')
@@ -180,6 +181,7 @@ export async function signOut() {
   const supabase = createClient()
   if (typeof window !== 'undefined') {
     try {
+      clearTimerCache()
       localStorage.removeItem('upsc_user_profile_cache')
     } catch {}
   }
