@@ -29,6 +29,7 @@ import {
   generateNextTestNo,
   computePtsDashboardSummary,
   computePtsRevisionsDueList,
+  isExamRevisionPaused,
 } from '@/lib/pts'
 import { importPtsSchedule } from '@/lib/pts/import-exams'
 import type { PtsUploadItem } from '@/lib/pts/upload-schema'
@@ -348,31 +349,43 @@ export function usePtsRevisionsDue() {
 
         const { data, error } = await ptsRevisionsDueRpc(supabase)
         if (!error && Array.isArray(data)) {
-          return data.map((item: Record<string, unknown>) => {
-            const matchingTopic = cards
-              .flatMap((c) => c.topics)
-              .find((tp) => tp.id === String(item.topic_id))
+          return data
+            .map((item: Record<string, unknown>) => {
+              const matchingTopic = cards
+                .flatMap((c) => c.topics)
+                .find((tp) => tp.id === String(item.topic_id))
 
-            return {
-              topicId: String(item.topic_id),
-              topicLabel: String(item.topic_label),
-              testId: String(item.test_id),
-              testNo: String(item.test_no),
-              testTitle: String(item.test_title),
-              testType: String(item.test_type),
-              doneOn: item.done_on ? String(item.done_on) : null,
-              revisionStage: Number(item.revision_stage ?? 1),
-              totalRevisions: Number(item.total_revisions ?? 4),
-              nextDue: item.next_due ? String(item.next_due) : null,
-              bucket: String(item.bucket) as 'overdue' | 'today' | 'next_7_days',
-              daysDiff: Number(item.days_diff ?? 0),
-              revisionLog: matchingTopic
-                ? matchingTopic.revisionLog
-                : Array.isArray(item.revision_log)
-                ? (item.revision_log as string[]).map(String)
-                : [],
-            }
-          })
+              return {
+                topicId: String(item.topic_id),
+                topicLabel: String(item.topic_label),
+                testId: String(item.test_id),
+                testNo: String(item.test_no),
+                testTitle: String(item.test_title),
+                testType: String(item.test_type),
+                testDate: item.test_date ? String(item.test_date) : null,
+                doneOn: item.done_on ? String(item.done_on) : null,
+                revisionStage: Number(item.revision_stage ?? 1),
+                totalRevisions: Number(item.total_revisions ?? 4),
+                nextDue: item.next_due ? String(item.next_due) : null,
+                bucket: String(item.bucket) as 'overdue' | 'today' | 'next_7_days',
+                daysDiff: Number(item.days_diff ?? 0),
+                revisionLog: matchingTopic
+                  ? matchingTopic.revisionLog
+                  : Array.isArray(item.revision_log)
+                  ? (item.revision_log as string[]).map(String)
+                  : [],
+              }
+            })
+            .filter((item) => {
+              const matchingCard = cards.find((c) => c.id === item.testId)
+              if (matchingCard && isExamRevisionPaused(matchingCard, today)) {
+                return false
+              }
+              if (isExamRevisionPaused({ completed: false, testDate: item.testDate }, today)) {
+                return false
+              }
+              return true
+            })
         }
       } catch {
         // Fallback
@@ -794,6 +807,16 @@ export function usePtsMutations() {
   // 8. Complete revision
   const completeRevisionMutation = useMutation({
     mutationFn: async (topicId: string) => {
+      const cachedCards =
+        queryClient.getQueryData<PtsCard[]>(['pts_cards']) || getStoredLocalCards()
+      const matchingCard = cachedCards.find((c) =>
+        (c.topics || []).some((tp) => tp.id === topicId)
+      )
+
+      if (matchingCard && isExamRevisionPaused(matchingCard, today)) {
+        throw new Error('This exam is over, so this revision is paused.')
+      }
+
       const isRealUuid =
         /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(topicId)
 

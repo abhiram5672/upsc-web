@@ -3,6 +3,8 @@
  * Corresponding to lib/models/pts_models.dart and supabase/migrations/001_pts_tables.sql
  */
 
+import { getKolkataTodayString } from '@/lib/kolkata-date'
+
 export type PtsTestType =
   | 'PTS test'
   | 'CSAT test'
@@ -59,6 +61,7 @@ export interface PtsRevisionItem {
   testNo: string
   testTitle: string
   testType: string
+  testDate?: string | null
   doneOn: string | null
   revisionStage: number
   totalRevisions: number
@@ -233,6 +236,30 @@ export function generateNextTestNo(type: string, existingCards: PtsCard[]): stri
   return `${prefix} ${String(maxNum + 1).padStart(2, '0')}`
 }
 
+export interface ExamPausedCheckTarget {
+  completed?: boolean | null
+  testDate?: string | null
+  test_date?: string | null
+}
+
+/**
+ * Shared rule for paused exam revisions:
+ * A revision is paused when the exam is marked completed,
+ * or when the exam date is before today in Asia/Kolkata.
+ * Used only for revision lists, revision counts, the To-Do list, and the mark-done path.
+ * Does NOT alter the Exam page itself.
+ */
+export function isExamRevisionPaused(
+  exam: ExamPausedCheckTarget | null | undefined,
+  today: string = getKolkataTodayString()
+): boolean {
+  if (!exam) return false
+  if (Boolean(exam.completed)) return true
+  const dateStr = exam.testDate ?? exam.test_date
+  if (dateStr && dateStr < today) return true
+  return false
+}
+
 export function computePtsDashboardSummary(
   cards: PtsCard[],
   today: string
@@ -257,8 +284,12 @@ export function computePtsDashboardSummary(
   for (const card of cards) {
     if (card.completed) {
       completedTests++
+    }
+    // Paused revisions must not be counted in due targets or dashboard counts
+    if (isExamRevisionPaused(card, today)) {
       continue
     }
+
     for (const tp of card.topics) {
       if (tp.done && tp.nextDue) {
         if (tp.nextDue < today) {
@@ -316,7 +347,7 @@ export function computePtsRevisionsDueList(
   const items: PtsRevisionItem[] = []
 
   for (const card of cards) {
-    if (card.completed) continue
+    if (isExamRevisionPaused(card, today)) continue
 
     for (const tp of card.topics) {
       if (!tp.done || !tp.nextDue) continue
@@ -348,6 +379,7 @@ export function computePtsRevisionsDueList(
           testNo: card.testNo,
           testTitle: card.title,
           testType: card.type,
+          testDate: card.testDate,
           doneOn: tp.doneOn,
           revisionStage: tp.revisionStage,
           totalRevisions: tp.totalRevisions,
@@ -363,3 +395,46 @@ export function computePtsRevisionsDueList(
   // Order: overdue first (most negative daysDiff), then today, then next_7_days ascending
   return items.sort((a, b) => a.daysDiff - b.daysDiff)
 }
+
+// ============================================================
+// EXAM PASSED NOTICE HELPERS (Browser localStorage)
+// ============================================================
+export const PTS_EXAM_NOTICE_STORAGE_PREFIX = 'pts_exam_notice_dismissed_'
+export const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
+
+export function isExamNoticeDismissed(examId: string, nowMs: number = Date.now()): boolean {
+  if (typeof window === 'undefined' && typeof localStorage === 'undefined') return false
+  try {
+    const storage = typeof localStorage !== 'undefined' ? localStorage : window.localStorage
+    const val = storage.getItem(`${PTS_EXAM_NOTICE_STORAGE_PREFIX}${examId}`)
+    if (!val) return false
+    const dismissedAt = Number(val)
+    if (isNaN(dismissedAt)) return false
+    return nowMs - dismissedAt < SEVEN_DAYS_MS
+  } catch {
+    return false
+  }
+}
+
+export function dismissExamNotice(examId: string, nowMs: number = Date.now()): void {
+  if (typeof window === 'undefined' && typeof localStorage === 'undefined') return
+  try {
+    const storage = typeof localStorage !== 'undefined' ? localStorage : window.localStorage
+    storage.setItem(`${PTS_EXAM_NOTICE_STORAGE_PREFIX}${examId}`, String(nowMs))
+  } catch {
+    // ignore storage error
+  }
+}
+
+export function shouldShowExamPassedNotice(
+  card: { id: string; testDate?: string | null; completed?: boolean },
+  today: string = getKolkataTodayString(),
+  nowMs: number = Date.now()
+): boolean {
+  if (!card.testDate) return false
+  if (card.completed) return false
+  if (card.testDate >= today) return false
+  if (isExamNoticeDismissed(card.id, nowMs)) return false
+  return true
+}
+
