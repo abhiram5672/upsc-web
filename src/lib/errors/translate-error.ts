@@ -191,6 +191,20 @@ export function translateError(error: unknown, context?: string): TranslatedErro
     }
   }
 
+  // 3b. Paused exam revisions
+  if (
+    lowerMsg.includes('this exam is over, so this revision is paused') ||
+    lowerMsg.includes('this exam is over') ||
+    lowerMsg.includes('cannot revise topic: test is marked as completed') ||
+    lowerMsg.includes('test is marked as completed')
+  ) {
+    return {
+      title: 'Revision paused',
+      message: 'This exam is over, so this revision is paused.',
+      action: 'This revision schedule is paused because the exam date has passed or the exam is completed.',
+    }
+  }
+
   // 4. Auth errors (match on error.message, case-insensitive)
   if (
     lowerMsg.includes('invalid login credentials') ||

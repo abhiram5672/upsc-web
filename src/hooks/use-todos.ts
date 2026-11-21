@@ -21,7 +21,7 @@ import {
   ptsCompleteRevisionRpc,
   ptsUndoRevisionRpc,
 } from '@/lib/rpc/pts'
-import type { PtsRevisionItem, PtsCard } from '@/lib/pts'
+import { type PtsRevisionItem, type PtsCard, isExamRevisionPaused } from '@/lib/pts'
 import type { TopicItem as SyllabusTopicItem } from '@/hooks/use-syllabus'
 import type { RevisionBuckets, RevisionItem } from '@/lib/revisions'
 import {
@@ -251,11 +251,18 @@ function extractPtsRevisionsDueToday(
 ): UnifiedTodoItem[] {
   const items: UnifiedTodoItem[] = []
   const seenIds = new Set<string>()
+  const todayStr = getKolkataTodayString()
 
   // 1. From ptsRevisions list
   if (Array.isArray(ptsRevisions)) {
     for (const item of ptsRevisions) {
       if (seenIds.has(item.topicId)) continue
+
+      const matchingCard = Array.isArray(cachedPtsCards)
+        ? cachedPtsCards.find((c) => c.id === item.testId)
+        : undefined
+      if (matchingCard && isExamRevisionPaused(matchingCard, todayStr)) continue
+      if (isExamRevisionPaused({ completed: false, testDate: item.testDate }, todayStr)) continue
 
       const revLog = item.revisionLog || []
       const isDue = isToday(item.nextDue) || item.bucket === 'today'
@@ -291,6 +298,7 @@ function extractPtsRevisionsDueToday(
   // 2. From cached PTS cards
   if (Array.isArray(cachedPtsCards)) {
     for (const card of cachedPtsCards) {
+      if (isExamRevisionPaused(card, todayStr)) continue
       const topics = card.topics || []
       for (const tp of topics) {
         if (!tp.done) continue
@@ -750,6 +758,18 @@ export function useTodos() {
                 break
               }
             }
+          }
+
+          const matchingCard = Array.isArray(cachedCards)
+            ? cachedCards.find(
+                (c) =>
+                  c.id === item.ptsItem?.testId ||
+                  (c.topics || []).some((x) => x.id === topicId)
+              )
+            : undefined
+
+          if (!item.done && matchingCard && isExamRevisionPaused(matchingCard, getKolkataTodayString())) {
+            throw new Error('This exam is over, so this revision is paused.')
           }
 
           if (!item.done) {

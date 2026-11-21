@@ -14,7 +14,13 @@ import {
   Layers,
   Check,
 } from 'lucide-react'
-import { type PtsCard, type PtsTopic, addDaysToDateString } from '@/lib/pts'
+import {
+  type PtsCard,
+  type PtsTopic,
+  addDaysToDateString,
+  isExamNoticeDismissed,
+  dismissExamNotice,
+} from '@/lib/pts'
 import { ShowAllList } from '@/components/shared/show-all-list'
 import { usePtsMutations } from '@/hooks/use-pts-data'
 import { cn } from '@/lib/utils'
@@ -41,6 +47,7 @@ export function PtsTestCard({ card, onEdit, isFirstCard = false }: PtsTestCardPr
   const [topicMenuId, setTopicMenuId] = useState<string | null>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [dismissedExamId, setDismissedExamId] = useState<string | null>(null)
 
   const {
     setTestCompleted,
@@ -88,6 +95,27 @@ export function PtsTestCard({ card, onEdit, isFirstCard = false }: PtsTestCardPr
     } catch (e) {
       showError(e, 'Toggle exam completed')
     }
+  }
+
+  const today = getKolkataTodayString()
+  const isDismissed = dismissedExamId === card.id || isExamNoticeDismissed(card.id)
+  const showNotice =
+    Boolean(card.testDate) &&
+    Boolean(card.testDate && card.testDate < today) &&
+    !card.completed &&
+    !isDismissed
+
+  const handleNoticeMarkCompleted = async () => {
+    try {
+      await setTestCompleted({ id: card.id, completed: true })
+    } catch (e) {
+      showError(e, 'Mark exam completed')
+    }
+  }
+
+  const handleNoticeDismiss = () => {
+    dismissExamNotice(card.id)
+    setDismissedExamId(card.id)
   }
 
   const handleConfirmDelete = async () => {
@@ -334,6 +362,36 @@ export function PtsTestCard({ card, onEdit, isFirstCard = false }: PtsTestCardPr
           </p>
         )}
       </div>
+
+      {/* ========================================================= */}
+      {/* 2b. Passed Exam Notice                                    */}
+      {/* ========================================================= */}
+      {showNotice && (
+        <div
+          data-testid="exam-passed-notice"
+          className="mx-6 mb-3 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-900 dark:text-amber-200"
+        >
+          <p className="text-[13px] sm:text-[14px] font-medium leading-relaxed">
+            This exam date has passed. Have you completed this exam?
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleNoticeMarkCompleted}
+              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors cursor-pointer"
+            >
+              Mark as completed
+            </button>
+            <button
+              type="button"
+              onClick={handleNoticeDismiss}
+              className="px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              Not yet
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ========================================================= */}
       {/* 3. Progress Bar & Accordion Toggle                       */}
