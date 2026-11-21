@@ -246,7 +246,14 @@ describe('Focus Loading: Optimistic mutations and rollback', () => {
   it('3. real function: applyOptimisticPause pauses timer and freezes at pauseDate', () => {
     const start = new Date('2026-11-21T10:00:00.000Z')
     const pauseDate = new Date('2026-11-21T10:15:00.000Z')
-    const running = {
+    const running: {
+      activity: string
+      subject: string
+      topic: string
+      start: Date
+      isPaused: boolean
+      pausedAt: Date | null
+    } = {
       activity: 'ca',
       subject: 'Current Affairs',
       topic: '',
@@ -338,7 +345,7 @@ describe('Focus Loading: Optimistic mutations and rollback', () => {
     saveSessionsToCache(previousSessions, '2026-11-21', actionUserId)
 
     const rolledBackTimer = loadTimerFromCache(actionUserId)
-    const rolledBackSessions = loadSessionsFromCache('2026-11-21', actionUserId)
+    const rolledBackSessions = loadSessionsFromCache<{ id: string }>('2026-11-21', actionUserId)
 
     assert.ok(rolledBackTimer?.data, 'rollback: timer restored')
     assert.equal(rolledBackTimer.data.activity, 'ca')
