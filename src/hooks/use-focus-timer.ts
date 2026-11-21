@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { getKolkataTodayString } from '@/lib/kolkata-date'
@@ -12,9 +12,19 @@ import {
   updateTimeLogRpc,
 } from '@/lib/rpc/timer'
 import {
-  calculateResumedStartTime,
   calculateEffectiveSessionBounds,
+  createOptimisticSession,
+  applyOptimisticDelete,
+  applyOptimisticPause,
+  applyOptimisticResume,
 } from '@/lib/focus/timer-logic'
+import {
+  saveTimerToCache,
+  loadTimerFromCache,
+  saveSessionsToCache,
+  loadSessionsFromCache,
+  getCurrentUserId,
+} from '@/lib/focus/timer-cache'
 
 export interface RunningTimer {
   activity: string
@@ -47,13 +57,33 @@ export function useFocusTimer() {
   const supabase = createClient()
   const queryClient = useQueryClient()
   const todayStr = getKolkataTodayString()
+  const cachedUserId = getCurrentUserId()
+  const userRef = useRef<string | null>(cachedUserId)
+
+  // Fetch current authenticated user ID at page load
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user?.id) {
+        userRef.current = user.id
+      }
+    })
+  }, [supabase])
+
+  // Load cached state from localStorage so the screen can render instantly on
+  // return without waiting for a network round-trip.  The cache is refreshed
+  // from the server in the background — these are only used as `initialData`.
+  const [cachedTimer] = useState(() => loadTimerFromCache(cachedUserId))
+  const [cachedSessions] = useState(() => loadSessionsFromCache<TimeSession>(todayStr, cachedUserId))
 
   // 1. Fetch currently running timer from active_timer
   const runningQuery = useQuery<RunningTimer | null>({
     queryKey: ['active_timer'],
     queryFn: async () => {
       const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return null
+      if (!user) {
+        saveTimerToCache(null, cachedUserId)
+        return null
+      }
 
       const { data, error } = await supabase
         .from('active_timer')
@@ -62,12 +92,15 @@ export function useFocusTimer() {
         .maybeSingle()
 
       if (error) throw error
-      if (!data) return null
+      if (!data) {
+        saveTimerToCache(null, user.id)
+        return null
+      }
 
       const isPaused = Boolean(data.paused_at)
       const pausedAt = data.paused_at ? new Date(data.paused_at) : null
 
-      return {
+      const result: RunningTimer = {
         activity: String(data.activity || 'ca'),
         subject: data.subject,
         topic: data.topic || '',
@@ -75,7 +108,13 @@ export function useFocusTimer() {
         isPaused,
         pausedAt,
       }
+      saveTimerToCache(result, user.id)
+      return result
     },
+    // Show last-known timer state immediately; server fetch updates it in the
+    // background.  This prevents blank/skeleton screens on page return.
+    initialData: cachedTimer?.data !== undefined ? cachedTimer.data : undefined,
+    initialDataUpdatedAt: cachedTimer?.updatedAt,
     refetchInterval: 5000,
   })
 
@@ -96,7 +135,7 @@ export function useFocusTimer() {
       if (error) throw error
       if (!data) return []
 
-      return data.map((row) => {
+      const sessions = data.map((row) => {
         const start = new Date(row.start_time).getTime()
         const end = new Date(row.end_time).getTime()
         const durationSeconds = Math.max(0, Math.round((end - start) / 1000))
@@ -114,7 +153,11 @@ export function useFocusTimer() {
           durationSeconds,
         }
       })
+      saveSessionsToCache(sessions, todayStr, user.id)
+      return sessions
     },
+    initialData: cachedSessions?.data,
+    initialDataUpdatedAt: cachedSessions?.updatedAt,
   })
 
   const running = runningQuery.data
@@ -159,7 +202,8 @@ export function useFocusTimer() {
     },
     onMutate: async ({ activity, subject, topic }) => {
       await queryClient.cancelQueries({ queryKey: ['active_timer'] })
-      queryClient.setQueryData<RunningTimer | null>(['active_timer'], () => ({
+      const actionUserId = userRef.current || getCurrentUserId() || null
+      const optimistic: RunningTimer = {
         activity,
         subject:
           subject ||
@@ -167,7 +211,11 @@ export function useFocusTimer() {
           activity,
         topic: topic || '',
         start: new Date(),
-      }))
+      }
+      queryClient.setQueryData<RunningTimer | null>(['active_timer'], () => optimistic)
+      if (actionUserId) {
+        saveTimerToCache(optimistic, actionUserId)
+      }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['active_timer'] })
@@ -175,8 +223,19 @@ export function useFocusTimer() {
     },
   })
 
-  // 5. Mutation: Stop timer
-  const stopTimerMutation = useMutation<void, Error, void>({
+  // 5. Mutation: Stop timer — optimistically adds the new session to the list
+  //    so the UI updates instantly. Rolls back both the timer and the session
+  //    list if the server write fails.
+  const stopTimerMutation = useMutation<
+    void,
+    Error,
+    void,
+    {
+      previousTimer: RunningTimer | null | undefined
+      previousSessions: TimeSession[] | undefined
+      actionUserId: string | null
+    }
+  >({
     mutationFn: async () => {
       if (!running) return
       const bounds = calculateEffectiveSessionBounds({
@@ -196,7 +255,49 @@ export function useFocusTimer() {
     },
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: ['active_timer'] })
+      await queryClient.cancelQueries({ queryKey: ['time_sessions', todayStr] })
+
+      // Snapshot previous values and user ID from the moment of the action
+      const actionUserId = userRef.current || getCurrentUserId() || null
+      const previousTimer = queryClient.getQueryData<RunningTimer | null>(['active_timer'])
+      const previousSessions = queryClient.getQueryData<TimeSession[]>(['time_sessions', todayStr])
+
+      // Build optimistic session from the running timer using pure helper
+      if (previousTimer) {
+        const optimisticSession = createOptimisticSession({
+          timer: previousTimer,
+          todayStr,
+        })
+
+        queryClient.setQueryData<TimeSession[]>(['time_sessions', todayStr], (old) => [
+          optimisticSession,
+          ...(old || []),
+        ])
+      }
+
+      // Clear the timer
       queryClient.setQueryData<RunningTimer | null>(['active_timer'], null)
+      if (actionUserId) {
+        saveTimerToCache(null, actionUserId)
+      }
+
+      return { previousTimer, previousSessions, actionUserId }
+    },
+    onError: (_err, _vars, context) => {
+      // Roll back — restore the timer and session list to their previous state
+      if (context) {
+        if (context.previousTimer !== undefined) {
+          queryClient.setQueryData(['active_timer'], context.previousTimer)
+          // When stopping fails, use the user ID from the moment of the action.
+          // If it's missing, skip the cache write.
+          if (context.actionUserId) {
+            saveTimerToCache(context.previousTimer, context.actionUserId)
+          }
+        }
+        if (context.previousSessions !== undefined) {
+          queryClient.setQueryData(['time_sessions', todayStr], context.previousSessions)
+        }
+      }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['active_timer'] })
@@ -205,67 +306,123 @@ export function useFocusTimer() {
     },
   })
 
-  // 6. Mutation: Pause timer
-  const pauseTimerMutation = useMutation<void, Error, void>({
+  // 6. Mutation: Pause timer — snapshots previous timer, optimistically pauses,
+  //    and rolls back with error if the server write fails.
+  const pauseTimerMutation = useMutation<
+    void,
+    Error,
+    void,
+    {
+      previousTimer: RunningTimer | null | undefined
+      actionUserId: string | null
+    }
+  >({
     mutationFn: async () => {
       if (!running || running.isPaused) return
       const { error } = await pauseTimerRpc(supabase)
-      if (error) throw error
+      if (error) throw new Error('Could not save. Please try again.')
     },
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: ['active_timer'] })
+      const actionUserId = userRef.current || getCurrentUserId() || null
+      const previousTimer = queryClient.getQueryData<RunningTimer | null>(['active_timer'])
       const pauseDate = new Date()
       queryClient.setQueryData<RunningTimer | null>(['active_timer'], (old) => {
         if (!old) return null
-        return {
-          ...old,
-          isPaused: true,
-          pausedAt: pauseDate,
+        const updated = applyOptimisticPause(old, pauseDate)
+        if (actionUserId) {
+          saveTimerToCache(updated, actionUserId)
         }
+        return updated
       })
+      return { previousTimer, actionUserId }
+    },
+    onError: (_err, _vars, context) => {
+      if (context && context.previousTimer !== undefined) {
+        queryClient.setQueryData(['active_timer'], context.previousTimer)
+        if (context.actionUserId) {
+          saveTimerToCache(context.previousTimer, context.actionUserId)
+        }
+      }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['active_timer'] })
     },
   })
 
-  // 7. Mutation: Resume timer
-  const resumeTimerMutation = useMutation<void, Error, void>({
+  // 7. Mutation: Resume timer — snapshots previous timer, optimistically resumes,
+  //    and rolls back with error if the server write fails.
+  const resumeTimerMutation = useMutation<
+    void,
+    Error,
+    void,
+    {
+      previousTimer: RunningTimer | null | undefined
+      actionUserId: string | null
+    }
+  >({
     mutationFn: async () => {
       if (!running || !running.isPaused) return
       const { error } = await resumeTimerRpc(supabase, {
         start: running.start,
         pausedAt: running.pausedAt || new Date(),
       })
-      if (error) throw error
+      if (error) throw new Error('Could not save. Please try again.')
     },
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: ['active_timer'] })
+      const actionUserId = userRef.current || getCurrentUserId() || null
+      const previousTimer = queryClient.getQueryData<RunningTimer | null>(['active_timer'])
+      const resumeDate = new Date()
       queryClient.setQueryData<RunningTimer | null>(['active_timer'], (old) => {
         if (!old) return null
-        const newStart = calculateResumedStartTime({
-          start: old.start,
-          pausedAt: old.pausedAt || new Date(),
-          resumeTime: new Date(),
-        })
-        return {
-          ...old,
-          start: newStart,
-          isPaused: false,
-          pausedAt: null,
+        const updated = applyOptimisticResume(old, resumeDate)
+        if (actionUserId) {
+          saveTimerToCache(updated, actionUserId)
         }
+        return updated
       })
+      return { previousTimer, actionUserId }
+    },
+    onError: (_err, _vars, context) => {
+      if (context && context.previousTimer !== undefined) {
+        queryClient.setQueryData(['active_timer'], context.previousTimer)
+        if (context.actionUserId) {
+          saveTimerToCache(context.previousTimer, context.actionUserId)
+        }
+      }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['active_timer'] })
     },
   })
 
-  // 8. Mutation: Delete logged session
-  const deleteSessionMutation = useMutation<void, Error, { id: string }>({
+  // 8. Mutation: Delete logged session — optimistically removes from the list;
+  //    rolls back if the delete fails.
+  const deleteSessionMutation = useMutation<
+    void,
+    Error,
+    { id: string },
+    { previousSessions: TimeSession[] | undefined }
+  >({
     mutationFn: async ({ id }) => {
       const { error } = await supabase.from('time_log').delete().eq('id', id)
       if (error) throw error
+    },
+    onMutate: async ({ id }) => {
+      await queryClient.cancelQueries({ queryKey: ['time_sessions', todayStr] })
+      const previousSessions = queryClient.getQueryData<TimeSession[]>(['time_sessions', todayStr])
+
+      queryClient.setQueryData<TimeSession[]>(['time_sessions', todayStr], (old) =>
+        applyOptimisticDelete(old, id)
+      )
+
+      return { previousSessions }
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousSessions !== undefined) {
+        queryClient.setQueryData(['time_sessions', todayStr], context.previousSessions)
+      }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['time_sessions'] })

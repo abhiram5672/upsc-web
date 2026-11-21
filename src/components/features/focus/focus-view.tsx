@@ -613,16 +613,16 @@ export function FocusView() {
   const handlePause = async () => {
     try {
       await pauseTimer()
-    } catch (err) {
-      showError(err, 'Pause focus timer')
+    } catch {
+      showError(new Error('Could not save. Please try again.'))
     }
   }
 
   const handleResume = async () => {
     try {
       await resumeTimer()
-    } catch (err) {
-      showError(err, 'Resume focus timer')
+    } catch {
+      showError(new Error('Could not save. Please try again.'))
     }
   }
 
