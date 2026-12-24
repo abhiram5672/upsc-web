@@ -38,6 +38,14 @@ import {
 import { SUPPORT_TELEGRAM_URL } from '@/lib/constants/support'
 import { useRouter } from 'next/navigation'
 import { setTourRunState } from '@/components/tour/tours'
+import {
+  SYLLABUS_GAP_PRESETS,
+  EXAM_GAP_PRESETS,
+  detectRevisionGapPreset,
+  getPresetGaps,
+  type RevisionGapPreset,
+  type RevisionGapPresetId,
+} from './revision-gap-presets'
 
 export function hasDuplicateClassHours(
   rows: Array<{ fromHours: number | string | '' }>
@@ -107,6 +115,8 @@ export function SettingsView() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(settings?.notifications_enabled ?? true)
   const [syllabusGaps, setSyllabusGaps] = useState<(number | '')[]>([1, 7, 30])
   const [ptsGaps, setPtsGaps] = useState<(number | '')[]>([1, 2, 4, 7])
+  const [syllabusPreset, setSyllabusPreset] = useState<RevisionGapPresetId>('less_frequent')
+  const [ptsPreset, setPtsPreset] = useState<RevisionGapPresetId>('frequent')
   const [error, setError] = useState<TranslatedError | null>(null)
 
   // Mandatory time rules state
@@ -152,9 +162,11 @@ export function SettingsView() {
       }
       if (settings.revisionGaps && settings.revisionGaps.length > 0) {
         setSyllabusGaps(settings.revisionGaps)
+        setSyllabusPreset(detectRevisionGapPreset(settings.revisionGaps, SYLLABUS_GAP_PRESETS))
       }
       if (settings.ptsRevisionGaps && settings.ptsRevisionGaps.length > 0) {
         setPtsGaps(settings.ptsRevisionGaps)
+        setPtsPreset(detectRevisionGapPreset(settings.ptsRevisionGaps, EXAM_GAP_PRESETS))
       }
       if (settings.sections && settings.sections.length > 0) {
         setSections(settings.sections)
@@ -261,6 +273,58 @@ export function SettingsView() {
     setPtsGaps((prev) => [...prev, 7])
   }
 
+  const handleSelectSyllabusPreset = async (presetId: RevisionGapPresetId) => {
+    setError(null)
+    setSavedSuccess(false)
+    if (presetId === 'custom') {
+      setSyllabusPreset('custom')
+      return
+    }
+    const presetGaps = getPresetGaps(presetId, SYLLABUS_GAP_PRESETS)
+    if (!presetGaps) return
+
+    const prevPreset = syllabusPreset
+    const prevGaps = syllabusGaps
+    setSyllabusPreset(presetId)
+    setSyllabusGaps(presetGaps)
+
+    try {
+      await updateSettings({ revisionGaps: presetGaps })
+      setSavedSuccess(true)
+      setTimeout(() => setSavedSuccess(false), 3000)
+    } catch (err) {
+      setSyllabusPreset(prevPreset)
+      setSyllabusGaps(prevGaps)
+      setError(translateError(err, 'Settings'))
+    }
+  }
+
+  const handleSelectPtsPreset = async (presetId: RevisionGapPresetId) => {
+    setError(null)
+    setSavedSuccess(false)
+    if (presetId === 'custom') {
+      setPtsPreset('custom')
+      return
+    }
+    const presetGaps = getPresetGaps(presetId, EXAM_GAP_PRESETS)
+    if (!presetGaps) return
+
+    const prevPreset = ptsPreset
+    const prevGaps = ptsGaps
+    setPtsPreset(presetId)
+    setPtsGaps(presetGaps)
+
+    try {
+      await updateSettings({ ptsRevisionGaps: presetGaps })
+      setSavedSuccess(true)
+      setTimeout(() => setSavedSuccess(false), 3000)
+    } catch (err) {
+      setPtsPreset(prevPreset)
+      setPtsGaps(prevGaps)
+      setError(translateError(err, 'Settings'))
+    }
+  }
+
   const handleSave = async () => {
     setError(null)
     setSavedSuccess(false)
@@ -359,10 +423,14 @@ export function SettingsView() {
       const refetched = await refetch()
       if (refetched.data?.settings) {
         setSyllabusGaps(refetched.data.settings.revisionGaps)
+        setSyllabusPreset(detectRevisionGapPreset(refetched.data.settings.revisionGaps, SYLLABUS_GAP_PRESETS))
         setPtsGaps(refetched.data.settings.ptsRevisionGaps)
+        setPtsPreset(detectRevisionGapPreset(refetched.data.settings.ptsRevisionGaps, EXAM_GAP_PRESETS))
       } else {
         setSyllabusGaps(validSyllabus)
+        setSyllabusPreset(detectRevisionGapPreset(validSyllabus, SYLLABUS_GAP_PRESETS))
         setPtsGaps(validPts)
+        setPtsPreset(detectRevisionGapPreset(validPts, EXAM_GAP_PRESETS))
       }
       setSavedSuccess(true)
       setTimeout(() => setSavedSuccess(false), 3000)
@@ -772,7 +840,7 @@ export function SettingsView() {
             </h3>
           </div>
           <p className="text-[13px] font-normal text-slate-600 dark:text-slate-400 mb-6">
-            These are the days between your revisions. Syllabus and Exam tests use separate lists (defaults: 1, 7, 30 and 1, 2, 4, 7 days).
+            These are the days between your revisions. Changes apply to future completions only and do not recalculate existing due dates.
           </p>
 
           <div>
@@ -787,45 +855,119 @@ export function SettingsView() {
                 </p>
               </div>
 
-              {/* List of syllabus gap values with 12px gap between rows */}
-              <div className="flex flex-col gap-[12px]">
-                {syllabusGaps.map((gap, index) => (
-                  <div key={index} className="flex items-center gap-2">
-                    <Input
-                      type="number"
-                      min={1}
-                      value={gap}
-                      onChange={(e) => handleSyllabusGapChange(index, e.target.value)}
-                      placeholder="e.g. 7"
-                      className="h-10 w-28 text-sm font-normal tabular-nums"
-                    />
-                    <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
-                      days
-                    </span>
+              {/* Preset cards */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {SYLLABUS_GAP_PRESETS.map((preset: RevisionGapPreset) => {
+                  const isSelected = syllabusPreset === preset.id
+                  const displayGaps =
+                    preset.gaps ??
+                    syllabusGaps.filter((g): g is number => typeof g === 'number' && !isNaN(g) && g > 0)
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => handleSelectSyllabusPreset(preset.id)}
+                      disabled={isSaving || isLoading}
+                      aria-pressed={isSelected}
+                      className={cn(
+                        'text-left p-4 rounded-xl border transition-all cursor-pointer disabled:opacity-60 flex flex-col gap-2',
+                        isSelected
+                          ? 'shadow-sm'
+                          : 'border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/[0.04] dark:hover:bg-white/[0.04]'
+                      )}
+                      style={
+                        isSelected
+                          ? {
+                              borderColor: currentAccentColor,
+                              backgroundColor: `color-mix(in srgb, ${currentAccentColor} 10%, transparent)`,
+                            }
+                          : undefined
+                      }
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                          {preset.name}
+                        </span>
+                        {isSelected && (
+                          <CheckCircle2
+                            className="size-4 shrink-0"
+                            style={{ color: currentAccentColor }}
+                          />
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
+                        {preset.summary}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {displayGaps.length > 0 ? (
+                          displayGaps.map((day, i) => (
+                            <span
+                              key={`${preset.id}-${i}-${day}`}
+                              className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium tabular-nums border"
+                              style={
+                                isSelected
+                                  ? {
+                                      borderColor: `color-mix(in srgb, ${currentAccentColor} 35%, transparent)`,
+                                      color: currentAccentColor,
+                                    }
+                                  : undefined
+                              }
+                            >
+                              {day}d
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            No gaps set
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* Day-by-day editor shown only when Custom is selected */}
+              {syllabusPreset === 'custom' && (
+                <div className="flex flex-col gap-[12px] mt-4 pt-4 border-t border-black/5 dark:border-white/10">
+                  {syllabusGaps.map((gap, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        min={1}
+                        value={gap}
+                        onChange={(e) => handleSyllabusGapChange(index, e.target.value)}
+                        placeholder="e.g. 7"
+                        className="h-10 w-28 text-sm font-normal tabular-nums"
+                      />
+                      <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
+                        days
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSyllabusGap(index)}
+                        aria-label={`Remove syllabus gap ${index + 1}`}
+                        title="Remove gap"
+                        className="size-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    </div>
+                  ))}
+
+                  {/* + Add gap button */}
+                  <div className="pt-1">
                     <button
                       type="button"
-                      onClick={() => handleRemoveSyllabusGap(index)}
-                      aria-label={`Remove syllabus gap ${index + 1}`}
-                      title="Remove gap"
-                      className="size-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                      onClick={handleAddSyllabusGap}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
                     >
-                      <X className="size-4" />
+                      <Plus className="size-3.5" />
+                      <span>+ Add gap</span>
                     </button>
                   </div>
-                ))}
-
-                {/* + Add gap button */}
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={handleAddSyllabusGap}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
-                  >
-                    <Plus className="size-3.5" />
-                    <span>+ Add gap</span>
-                  </button>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Thin divider between sections (24px spacing) */}
@@ -842,45 +984,119 @@ export function SettingsView() {
                 </p>
               </div>
 
-              {/* List of PTS gap values with 12px gap between rows */}
-              <div className="flex flex-col gap-[12px]">
-                {ptsGaps.map((gap, index) => (
-                  <div key={index} className="flex items-center gap-2">
-                    <Input
-                      type="number"
-                      min={1}
-                      value={gap}
-                      onChange={(e) => handlePtsGapChange(index, e.target.value)}
-                      placeholder="e.g. 7"
-                      className="h-10 w-28 text-sm font-normal tabular-nums"
-                    />
-                    <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
-                      days
-                    </span>
+              {/* Preset cards */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {EXAM_GAP_PRESETS.map((preset: RevisionGapPreset) => {
+                  const isSelected = ptsPreset === preset.id
+                  const displayGaps =
+                    preset.gaps ??
+                    ptsGaps.filter((g): g is number => typeof g === 'number' && !isNaN(g) && g > 0)
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => handleSelectPtsPreset(preset.id)}
+                      disabled={isSaving || isLoading}
+                      aria-pressed={isSelected}
+                      className={cn(
+                        'text-left p-4 rounded-xl border transition-all cursor-pointer disabled:opacity-60 flex flex-col gap-2',
+                        isSelected
+                          ? 'shadow-sm'
+                          : 'border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/[0.04] dark:hover:bg-white/[0.04]'
+                      )}
+                      style={
+                        isSelected
+                          ? {
+                              borderColor: currentAccentColor,
+                              backgroundColor: `color-mix(in srgb, ${currentAccentColor} 10%, transparent)`,
+                            }
+                          : undefined
+                      }
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                          {preset.name}
+                        </span>
+                        {isSelected && (
+                          <CheckCircle2
+                            className="size-4 shrink-0"
+                            style={{ color: currentAccentColor }}
+                          />
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
+                        {preset.summary}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {displayGaps.length > 0 ? (
+                          displayGaps.map((day, i) => (
+                            <span
+                              key={`${preset.id}-${i}-${day}`}
+                              className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium tabular-nums border"
+                              style={
+                                isSelected
+                                  ? {
+                                      borderColor: `color-mix(in srgb, ${currentAccentColor} 35%, transparent)`,
+                                      color: currentAccentColor,
+                                    }
+                                  : undefined
+                              }
+                            >
+                              {day}d
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            No gaps set
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* Day-by-day editor shown only when Custom is selected */}
+              {ptsPreset === 'custom' && (
+                <div className="flex flex-col gap-[12px] mt-4 pt-4 border-t border-black/5 dark:border-white/10">
+                  {ptsGaps.map((gap, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        min={1}
+                        value={gap}
+                        onChange={(e) => handlePtsGapChange(index, e.target.value)}
+                        placeholder="e.g. 7"
+                        className="h-10 w-28 text-sm font-normal tabular-nums"
+                      />
+                      <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
+                        days
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePtsGap(index)}
+                        aria-label={`Remove Exam gap ${index + 1}`}
+                        title="Remove gap"
+                        className="size-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    </div>
+                  ))}
+
+                  {/* + Add gap button */}
+                  <div className="pt-1">
                     <button
                       type="button"
-                      onClick={() => handleRemovePtsGap(index)}
-                      aria-label={`Remove Exam gap ${index + 1}`}
-                      title="Remove gap"
-                      className="size-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                      onClick={handleAddPtsGap}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
                     >
-                      <X className="size-4" />
+                      <Plus className="size-3.5" />
+                      <span>+ Add gap</span>
                     </button>
                   </div>
-                ))}
-
-                {/* + Add gap button */}
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={handleAddPtsGap}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/5 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
-                  >
-                    <Plus className="size-3.5" />
-                    <span>+ Add gap</span>
-                  </button>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Save Button at the bottom right of the card */}
