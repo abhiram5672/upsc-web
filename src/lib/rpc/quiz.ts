@@ -41,6 +41,14 @@ function mapAttemptRow(row: Record<string, unknown>): SavedQuizAttempt {
     ? row.question_numbers.map((n) => Number(n)).filter((n) => Number.isFinite(n))
     : null
 
+  const rawSeconds = row.seconds_taken
+  const secondsTaken =
+    rawSeconds === null || rawSeconds === undefined
+      ? null
+      : Number.isFinite(Number(rawSeconds)) && Number(rawSeconds) >= 0
+      ? Math.floor(Number(rawSeconds))
+      : null
+
   return {
     id: String(row.id),
     quizId: String(row.quiz_id),
@@ -54,6 +62,7 @@ function mapAttemptRow(row: Record<string, unknown>): SavedQuizAttempt {
     scorePercent: Number(row.score_percent ?? 0),
     scope,
     questionNumbers,
+    secondsTaken,
     completedAt: String(row.completed_at ?? row.created_at ?? ''),
     createdAt: String(row.created_at ?? ''),
   }
@@ -289,6 +298,7 @@ export async function saveQuizAttemptRpc(
     answers: Record<string, AnswerLetter>
     scope?: QuizAttemptScope
     questionNumbers?: number[] | null
+    secondsTaken?: number | null
   }
 ): Promise<SavedQuizAttempt> {
   const {
@@ -306,6 +316,12 @@ export async function saveQuizAttemptRpc(
     scope === 'wrong' && Array.isArray(params.questionNumbers)
       ? params.questionNumbers
       : null
+  const secondsTaken =
+    params.secondsTaken === null || params.secondsTaken === undefined
+      ? null
+      : Number.isFinite(params.secondsTaken) && params.secondsTaken >= 0
+      ? Math.floor(params.secondsTaken)
+      : null
 
   const { data, error } = await supabase
     .from('quiz_attempts')
@@ -321,6 +337,7 @@ export async function saveQuizAttemptRpc(
       score_percent: score.percentage,
       scope,
       question_numbers: questionNumbers,
+      seconds_taken: secondsTaken,
       completed_at: completedAt,
     })
     .select('*')

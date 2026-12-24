@@ -82,6 +82,7 @@ export function useQuizMutations() {
       answers: Record<string, AnswerLetter>
       scope?: QuizAttemptScope
       questionNumbers?: number[] | null
+      secondsTaken?: number | null
     }
   >({
     mutationFn: (vars) => saveQuizAttemptRpc(supabase, vars),

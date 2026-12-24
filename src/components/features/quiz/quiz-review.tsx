@@ -18,8 +18,8 @@ import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { useAppTheme } from '@/context/theme-context'
 import {
   buildReviewItems,
-  computeQuizScore,
   filterReviewItems,
+  formatElapsed,
   wrongQuestionNumbers,
 } from '@/lib/quiz/build-quiz'
 import type { AnswerLetter, QuizQuestion, QuizReviewFilter } from '@/lib/quiz/types'
@@ -29,6 +29,7 @@ export interface QuizReviewProps {
   title: string
   questions: QuizQuestion[]
   userAnswers: Record<string, AnswerLetter>
+  secondsTaken?: number | null
   onBack: () => void
   onRetake: () => void
   onRedoWrong: (wrongNums: number[]) => void
@@ -38,6 +39,7 @@ export function QuizReview({
   title,
   questions,
   userAnswers,
+  secondsTaken = null,
   onBack,
   onRetake,
   onRedoWrong,
@@ -50,10 +52,19 @@ export function QuizReview({
     () => buildReviewItems(questions, userAnswers),
     [questions, userAnswers]
   )
-  const score = useMemo(
-    () => computeQuizScore(questions, userAnswers),
-    [questions, userAnswers]
+  const hasAnyKey = useMemo(
+    () => questions.some((q) => q.answer !== null),
+    [questions]
   )
+  const counts = useMemo(() => {
+    const answered = allItems.filter((i) => i.userAnswer !== null).length
+    const correct = allItems.filter((i) => i.status === 'correct').length
+    const unanswered = hasAnyKey
+      ? allItems.filter((i) => i.status === 'unanswered').length
+      : allItems.filter((i) => i.userAnswer === null).length
+    const noKey = allItems.filter((i) => i.status === 'no_key').length
+    return { answered, correct, unanswered, noKey }
+  }, [allItems, hasAnyKey])
   const wrongNums = useMemo(
     () => wrongQuestionNumbers(questions, userAnswers),
     [questions, userAnswers]
@@ -99,7 +110,7 @@ export function QuizReview({
   }, [visibleItems.length])
 
   const explanation = currentItem?.question.explanation ?? null
-  const showNoKey = score.noKey > 0
+  const showNoKey = hasAnyKey && counts.noKey > 0
 
   return (
     <div className="space-y-[24px] min-w-0 w-full overflow-x-clip">
@@ -109,8 +120,11 @@ export function QuizReview({
           <h2 className="text-[24px] sm:text-[28px] font-bold tracking-[-0.02em] text-slate-900 dark:text-white leading-tight truncate sm:whitespace-normal sm:line-clamp-2 break-words">
             {title}
           </h2>
-          <p className="text-[13px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">
-            Review each question and explanation.
+          <p className="text-[13px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5 tabular-nums">
+            {hasAnyKey
+              ? 'Review each question and explanation.'
+              : 'Review your responses.'}
+            {secondsTaken !== null ? ` · Time taken: ${formatElapsed(secondsTaken)}` : ''}
           </p>
         </div>
 
@@ -148,59 +162,78 @@ export function QuizReview({
         </div>
       </div>
 
-      {/* Score strip: single GlassCard, 4 equal columns (+ 5th "No key" only when > 0), no tile-per-metric */}
+      {/* Summary strip: single GlassCard, counts only (no score percentage) */}
       <GlassCard className="px-4 py-4 sm:px-6 sm:py-5 min-w-0">
         <div
           className={cn(
             'grid gap-y-4 gap-x-2 text-center',
-            showNoKey ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-4'
+            hasAnyKey
+              ? showNoKey
+                ? 'grid-cols-2 sm:grid-cols-4'
+                : 'grid-cols-3'
+              : 'grid-cols-2'
           )}
         >
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
-              Score
-            </p>
-            <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
-              {score.withKey > 0 ? `${score.percentage}%` : '—'}
-            </p>
-          </div>
+          {hasAnyKey ? (
+            <>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                  Correct
+                </p>
+                <p className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                  {counts.correct}
+                </p>
+              </div>
 
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
-              Correct
-            </p>
-            <p className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-              {score.correct}
-            </p>
-          </div>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                  Wrong
+                </p>
+                <p className="text-xl sm:text-2xl font-bold text-red-600 dark:text-red-400 tabular-nums">
+                  {wrongNums.length}
+                </p>
+              </div>
 
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
-              Wrong
-            </p>
-            <p className="text-xl sm:text-2xl font-bold text-red-600 dark:text-red-400 tabular-nums">
-              {wrongNums.length}
-            </p>
-          </div>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                  Unanswered
+                </p>
+                <p className="text-xl sm:text-2xl font-bold text-slate-600 dark:text-slate-300 tabular-nums">
+                  {counts.unanswered}
+                </p>
+              </div>
 
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
-              Unanswered
-            </p>
-            <p className="text-xl sm:text-2xl font-bold text-slate-600 dark:text-slate-300 tabular-nums">
-              {score.unanswered}
-            </p>
-          </div>
+              {showNoKey && (
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                    No key
+                  </p>
+                  <p className="text-xl sm:text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
+                    {counts.noKey}
+                  </p>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                  Answered
+                </p>
+                <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+                  {counts.answered}
+                </p>
+              </div>
 
-          {showNoKey && (
-            <div className="min-w-0 space-y-0.5 col-span-2 sm:col-span-1">
-              <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
-                No key
-              </p>
-              <p className="text-xl sm:text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-                {score.noKey}
-              </p>
-            </div>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                  Unanswered
+                </p>
+                <p className="text-xl sm:text-2xl font-bold text-slate-600 dark:text-slate-300 tabular-nums">
+                  {counts.unanswered}
+                </p>
+              </div>
+            </>
           )}
         </div>
       </GlassCard>
@@ -262,18 +295,33 @@ export function QuizReview({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-[12px] font-semibold">
-          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-            Correct
-          </span>
-          <span className="px-2.5 py-0.5 rounded-full bg-red-500/15 text-red-600 dark:text-red-400">
-            Wrong
-          </span>
-          <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
-            No key
-          </span>
-          <span className="px-2.5 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-300">
-            Unanswered
-          </span>
+          {hasAnyKey ? (
+            <>
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                Correct
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full bg-red-500/15 text-red-600 dark:text-red-400">
+                Wrong
+              </span>
+              {showNoKey && (
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                  No key
+                </span>
+              )}
+              <span className="px-2.5 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                Unanswered
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="px-2.5 py-0.5 rounded-full bg-black/15 dark:bg-white/20 text-slate-800 dark:text-slate-100">
+                Answered
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                Unanswered
+              </span>
+            </>
+          )}
         </div>
       </div>
 
@@ -298,8 +346,10 @@ export function QuizReview({
               'p-[20px] sm:p-7 space-y-5 min-w-0 border-l-4',
               currentItem.status === 'correct' && 'border-l-emerald-500',
               currentItem.status === 'wrong' && 'border-l-red-500',
-              currentItem.status === 'no_key' && 'border-l-amber-500',
-              currentItem.status === 'unanswered' && 'border-l-slate-400/60 dark:border-l-white/25'
+              currentItem.status === 'no_key' && hasAnyKey && 'border-l-amber-500',
+              (currentItem.status === 'unanswered' ||
+                (currentItem.status === 'no_key' && !hasAnyKey)) &&
+                'border-l-slate-400/60 dark:border-l-white/25'
             )}
             style={{ borderLeftWidth: '4px' }}
           >
@@ -332,7 +382,7 @@ export function QuizReview({
                     Unanswered
                   </span>
                 )}
-                {currentItem.status === 'no_key' && (
+                {currentItem.status === 'no_key' && hasAnyKey && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0">
                     <HelpCircle className="size-3.5" />
                     No key
@@ -356,12 +406,16 @@ export function QuizReview({
               ))}
             </div>
 
-            {/* Option rows matching QuizRunner style */}
+            {/* Option rows matching QuizRunner fixed-width left badge + min-w-0 flex-1 text */}
             <div className="space-y-[12px] min-w-0">
               {currentItem.question.options.map((option) => {
                 const upper = option.key.toUpperCase() as AnswerLetter
                 const isCorrectOption = currentItem.question.answer === upper
                 const isUserPick = currentItem.userAnswer === upper
+                const isWrongPick =
+                  currentItem.question.answer !== null && isUserPick && !isCorrectOption
+                const isNeutralPick =
+                  currentItem.question.answer === null && isUserPick
 
                 return (
                   <div
@@ -370,23 +424,41 @@ export function QuizReview({
                       'w-full p-4 rounded-2xl border-[1.2px] flex items-start gap-3 min-w-0',
                       isCorrectOption
                         ? 'border-emerald-500/35 bg-emerald-500/10'
-                        : isUserPick && !isCorrectOption
+                        : isWrongPick
                         ? 'border-red-500/35 bg-red-500/10'
-                        : 'border-black/5 dark:border-white/10 bg-white/45 dark:bg-white/[0.04]'
+                        : !isNeutralPick &&
+                          'border-black/5 dark:border-white/10 bg-white/45 dark:bg-white/[0.04]'
                     )}
-                    style={{ borderWidth: '1.2px' }}
+                    style={
+                      isNeutralPick
+                        ? {
+                            backgroundColor: `${currentAccentColor}1A`,
+                            borderColor: currentAccentColor,
+                            borderWidth: '1.2px',
+                          }
+                        : { borderWidth: '1.2px' }
+                    }
                   >
                     <span
                       className={cn(
-                        'size-7 rounded-lg text-[13px] font-semibold flex items-center justify-center shrink-0 mt-0.5 tabular-nums',
+                        'w-8 h-7 rounded-lg text-[13px] font-semibold flex items-center justify-center shrink-0 tabular-nums',
                         isCorrectOption
                           ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                          : isUserPick
+                          : isWrongPick
                           ? 'bg-red-500/15 text-red-700 dark:text-red-300'
-                          : 'bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-300'
+                          : !isNeutralPick &&
+                            'bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-300'
                       )}
+                      style={
+                        isNeutralPick
+                          ? {
+                              backgroundColor: currentAccentColor,
+                              color: currentAccentForeground,
+                            }
+                          : undefined
+                      }
                     >
-                      {upper}
+                      ({option.key})
                     </span>
                     <p className="text-[14px] sm:text-[15px] leading-relaxed text-slate-800 dark:text-slate-100 break-words min-w-0 flex-1">
                       {option.text}
@@ -404,12 +476,14 @@ export function QuizReview({
                   {currentItem.userAnswer ?? 'None'}
                 </strong>
               </span>
-              <span className="text-slate-600 dark:text-slate-300">
-                Correct:{' '}
-                <strong className="font-semibold text-emerald-600 dark:text-emerald-400">
-                  {currentItem.question.answer ?? 'Not in key'}
-                </strong>
-              </span>
+              {hasAnyKey && (
+                <span className="text-slate-600 dark:text-slate-300">
+                  Correct:{' '}
+                  <strong className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    {currentItem.question.answer ?? 'Not in key'}
+                  </strong>
+                </span>
+              )}
             </div>
 
             {/* Explanation card — sections in prototype order */}
@@ -577,17 +651,25 @@ export function QuizReview({
                           'w-full h-9 rounded-full text-[12px] tabular-nums transition-all cursor-pointer flex items-center justify-center',
                           isActive ? 'font-bold ring-2 ring-offset-1 ring-offset-transparent' : 'font-semibold',
                           !isActive &&
+                            hasAnyKey &&
                             item.status === 'correct' &&
                             'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
                           !isActive &&
+                            hasAnyKey &&
                             item.status === 'wrong' &&
                             'bg-red-500/15 text-red-700 dark:text-red-300',
                           !isActive &&
+                            hasAnyKey &&
                             item.status === 'no_key' &&
                             'bg-amber-500/15 text-amber-700 dark:text-amber-300',
                           !isActive &&
-                            item.status === 'unanswered' &&
-                            'bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-300'
+                            ((hasAnyKey && item.status === 'unanswered') ||
+                              (!hasAnyKey && item.userAnswer === null)) &&
+                            'bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-300',
+                          !isActive &&
+                            !hasAnyKey &&
+                            item.userAnswer !== null &&
+                            'bg-black/15 dark:bg-white/20 text-slate-900 dark:text-white'
                         )}
                         style={
                           isActive

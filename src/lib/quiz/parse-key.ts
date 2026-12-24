@@ -520,17 +520,21 @@ function parsePlainKey(lines: string[]): ParsedKeyResult {
  * - Uses Format B if "Question No.: N" blocks are present.
  * - Otherwise falls back to plain text key lines ("1. A", "2-B", "3) C", "Answer: (b)").
  */
-export function parseKeyText(input: string | string[]): ParsedKeyResult {
+export function parseKeyText(
+  input: string | string[],
+  options?: { minFormatAMatches?: number }
+): ParsedKeyResult {
   const lines = Array.isArray(input) ? input : input.split(/\r?\n/)
   const joined = lines.join('\n')
+  const minFormatA = options?.minFormatAMatches ?? QUIZ_PARSER_CONFIG.formatAMinMatches
 
-  // 1. Format A check (>= 10 matches)
+  // 1. Format A check (>= minFormatA matches, default 10)
   const formatARe = new RegExp(
     QUIZ_PARSER_CONFIG.sectionMarkers.formatAHeaderGlobal.source,
     'g'
   )
   const formatAMatches = joined.match(formatARe) ?? []
-  if (formatAMatches.length >= QUIZ_PARSER_CONFIG.formatAMinMatches) {
+  if (formatAMatches.length >= minFormatA) {
     return parseFormatA(lines)
   }
 
