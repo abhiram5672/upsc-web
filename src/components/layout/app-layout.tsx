@@ -29,6 +29,7 @@ import { useUserProfile } from '@/hooks/use-user-profile'
 import { RealtimeNotificationListener } from '@/components/notifications/RealtimeNotificationListener'
 import { PushSubscriptionManager } from '@/components/notifications/PushSubscriptionManager'
 import { useUserNotifications } from '@/hooks/use-user-notifications'
+import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav'
 
 export interface NavItem {
   id: string
@@ -461,63 +462,13 @@ export function AppLayout({ children, contentClassName }: AppLayoutProps) {
       {/* ========================================================= */}
       {/* 4. BOTTOM NAVIGATION BAR (Phones: < 1024px)               */}
       {/* ========================================================= */}
-      <nav
-        className={cn(
-          'lg:hidden fixed bottom-0 left-0 right-0 z-30',
-          'border-t-[1.2px] border-white/60 dark:border-white/10',
-          'bg-gradient-to-t from-white/90 via-white/80 to-white/70 dark:from-slate-950/90 dark:via-slate-900/80 dark:to-slate-900/70',
-          'backdrop-blur-xl',
-          'shadow-[0_-4px_24px_rgba(11,18,32,0.06)] dark:shadow-[0_-4px_24px_rgba(0,0,0,0.4)]',
-          'px-2 py-1.5'
-        )}
-        style={{ borderWidth: '1.2px 0 0 0' }}
-      >
-        <div className="flex items-center justify-between overflow-x-auto no-scrollbar gap-1 px-1">
-          {NAV_ITEMS.map((item) => {
-            const active = isCurrent(item.href)
-            const Icon = item.icon
-
-            return (
-              <Link
-                key={item.id}
-                href={item.href}
-                className={cn(
-                  'flex flex-col items-center justify-center py-1 px-2.5 rounded-xl min-w-[54px] shrink-0 transition-all cursor-pointer',
-                  active
-                    ? 'font-bold'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                )}
-                style={
-                  active
-                    ? {
-                        color: currentAccentColor,
-                      }
-                    : undefined
-                }
-              >
-                <div
-                  className={cn(
-                    'p-1 rounded-lg transition-transform',
-                    active && 'scale-110'
-                  )}
-                  style={
-                    active
-                      ? {
-                          backgroundColor: `${currentAccentColor}1A`, // 10% opacity tint
-                        }
-                      : undefined
-                  }
-                >
-                  <Icon className="size-5" />
-                </div>
-                <span className="text-[10px] mt-0.5 tracking-tight font-medium whitespace-nowrap">
-                  {item.label}
-                </span>
-              </Link>
-            )
-          })}
-        </div>
-      </nav>
+      <MobileBottomNav
+        items={NAV_ITEMS}
+        isCurrent={isCurrent}
+        currentAccentColor={currentAccentColor}
+        currentAccentForeground={currentAccentForeground}
+        unreadNotifCount={unreadNotifCount}
+      />
     </div>
   )
 }
