@@ -18,6 +18,7 @@ import {
   Menu,
   X,
   Award,
+  ClipboardCheck,
   Pin,
   Bell,
 } from 'lucide-react'
@@ -41,6 +42,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'focus', label: 'Focus', href: '/focus', icon: Timer },
   { id: 'revise', label: 'Revise', href: '/revise', icon: RotateCcw },
   { id: 'pts', label: 'Exams', href: '/pts', icon: Award },
+  { id: 'quiz', label: 'Try Again', href: '/try-again', icon: ClipboardCheck },
   { id: 'syllabus', label: 'Syllabus', href: '/syllabus', icon: BookOpen },
   { id: 'classes', label: 'Classes', href: '/classes', icon: GraduationCap },
   { id: 'ncert', label: 'NCERT', href: '/ncert', icon: Library },

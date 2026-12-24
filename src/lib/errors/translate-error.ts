@@ -167,6 +167,21 @@ export function translateError(error: unknown, context?: string): TranslatedErro
   }
 
   if (
+    code === 'PGRST205' ||
+    code === '42P01' ||
+    lowerMsg.includes('pgrst205') ||
+    lowerMsg.includes('42p01') ||
+    lowerMsg.includes('could not find the table') ||
+    (lowerMsg.includes('relation') && lowerMsg.includes('does not exist'))
+  ) {
+    return {
+      title: 'Feature not set up yet',
+      message: 'The Try Again tables are not set up yet. Ask the project owner to run migration 016.',
+      action: 'Run supabase/migrations/016_pdf_quiz.sql in Supabase, then refresh this page.',
+    }
+  }
+
+  if (
     code === '42501' ||
     lowerMsg.includes('42501') ||
     lowerMsg.includes('permission denied') ||
@@ -174,8 +189,8 @@ export function translateError(error: unknown, context?: string): TranslatedErro
   ) {
     return {
       title: 'Not allowed',
-      message: "You don't have permission to do that. Try signing in again.",
-      action: 'Try signing in again.',
+      message: "You don't have permission to access this data. Try signing in again.",
+      action: 'Make sure you are signed in with the account that owns this item.',
     }
   }
 
