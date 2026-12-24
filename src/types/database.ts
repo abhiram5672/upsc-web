@@ -230,6 +230,7 @@ export interface QuizAttemptRow {
   score_percent: number
   scope: 'all' | 'wrong'
   question_numbers: number[] | null
+  seconds_taken: number | null
   completed_at: string
   created_at: string
 }
@@ -575,9 +576,10 @@ export interface Database {
       }
       quiz_attempts: {
         Row: QuizAttemptRow
-        Insert: Omit<QuizAttemptRow, 'id' | 'created_at'> & {
+        Insert: Omit<QuizAttemptRow, 'id' | 'created_at' | 'seconds_taken'> & {
           id?: string
           created_at?: string
+          seconds_taken?: number | null
         }
         Update: Partial<QuizAttemptRow>
       }

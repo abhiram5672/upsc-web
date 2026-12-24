@@ -8,14 +8,11 @@ import {
   FileCheck2,
   Loader2,
   Play,
-  Save,
-  ShieldCheck,
-  Upload,
 } from 'lucide-react'
 import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
 import { ErrorMessage } from '@/components/shared/error-message'
-import { QuizDropZone } from '@/components/features/quiz/quiz-drop-zone'
+import { QuizDropZone, QuizFileChips } from '@/components/features/quiz/quiz-drop-zone'
 import { useAppTheme } from '@/context/theme-context'
 import { buildQuiz, type QuizInputFile } from '@/lib/quiz/build-quiz'
 import {
@@ -27,13 +24,15 @@ import { translateError } from '@/lib/errors/translate-error'
 import type { BuildQuizResult, ParseProgress, QuizWarning } from '@/lib/quiz/types'
 import { cn } from '@/lib/utils'
 
+type InputMode = 'upload' | 'paste'
+
 export interface QuizUploadPanelProps {
   isSaving?: boolean
   onStartQuiz: (payload: {
     title: string
     result: BuildQuizResult
     sourceFiles: string[]
-    saveToAccount: boolean
+    continueWithoutAnswers?: boolean
   }) => Promise<void> | void
 }
 
@@ -47,14 +46,169 @@ function defaultTitleFromFiles(qpFiles: File[]): string {
   return base || 'PDF Quiz'
 }
 
+interface SourceInputColumnProps {
+  inputId: string
+  pasteId: string
+  label: string
+  badge: 'Required' | 'Recommended'
+  mode: InputMode
+  onModeChange: (mode: InputMode) => void
+  files: File[]
+  onAddFiles: (files: File[]) => void
+  onRemoveFile: (index: number) => void
+  pasteValue: string
+  onPasteChange: (value: string) => void
+  onAddPasted: () => void
+  pastePlaceholder: string
+  disabled: boolean
+  accentColor: string
+  accentForeground: string
+}
+
+function SourceInputColumn({
+  inputId,
+  pasteId,
+  label,
+  badge,
+  mode,
+  onModeChange,
+  files,
+  onAddFiles,
+  onRemoveFile,
+  pasteValue,
+  onPasteChange,
+  onAddPasted,
+  pastePlaceholder,
+  disabled,
+  accentColor,
+  accentForeground,
+}: SourceInputColumnProps) {
+  return (
+    <GlassCardInner className="p-4 sm:p-5 flex flex-col gap-3 min-w-0">
+      {/* Label + Required/Recommended chip */}
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          <span className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300">
+            {label}
+          </span>
+          <span
+            className={cn(
+              'text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0',
+              badge === 'Required'
+                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                : 'bg-black/5 dark:bg-white/10 text-slate-600 dark:text-slate-300'
+            )}
+          >
+            {badge}
+          </span>
+        </div>
+        {files.length > 0 && (
+          <span className="text-[12px] font-medium text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">
+            {files.length} file{files.length === 1 ? '' : 's'}
+          </span>
+        )}
+      </div>
+
+      {/* Always-visible 2-option segmented control matching Review screen pill */}
+      <div
+        role="tablist"
+        aria-label={`${label} input mode`}
+        className="inline-flex items-center gap-1 p-1 rounded-2xl bg-white/60 dark:bg-white/5 border border-black/5 dark:border-white/10 self-start max-w-full"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'upload'}
+          disabled={disabled}
+          onClick={() => onModeChange('upload')}
+          className={cn(
+            'h-[34px] px-3.5 rounded-xl text-[13px] font-semibold transition-all cursor-pointer inline-flex items-center whitespace-nowrap disabled:opacity-50',
+            mode !== 'upload' &&
+              'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          )}
+          style={
+            mode === 'upload'
+              ? { backgroundColor: accentColor, color: accentForeground }
+              : undefined
+          }
+        >
+          Upload file
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'paste'}
+          disabled={disabled}
+          onClick={() => onModeChange('paste')}
+          className={cn(
+            'h-[34px] px-3.5 rounded-xl text-[13px] font-semibold transition-all cursor-pointer inline-flex items-center whitespace-nowrap disabled:opacity-50',
+            mode !== 'paste' &&
+              'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          )}
+          style={
+            mode === 'paste'
+              ? { backgroundColor: accentColor, color: accentForeground }
+              : undefined
+          }
+        >
+          Paste text
+        </button>
+      </div>
+
+      {/* Fixed-height input area so switching tabs does not shift layout */}
+      <div className="h-[156px] min-w-0">
+        {mode === 'upload' ? (
+          <QuizDropZone
+            id={inputId}
+            label={label}
+            hint="PDF or TXT · max 60 MB"
+            showHeader={false}
+            showFiles={false}
+            files={files}
+            disabled={disabled}
+            onAddFiles={onAddFiles}
+            onRemoveFile={onRemoveFile}
+          />
+        ) : (
+          <div className="h-full flex flex-col gap-2 min-w-0">
+            <textarea
+              id={pasteId}
+              value={pasteValue}
+              aria-label={pastePlaceholder}
+              disabled={disabled}
+              onChange={(e) => onPasteChange(e.target.value)}
+              placeholder={pastePlaceholder}
+              className="flex-1 min-h-0 w-full resize-none rounded-xl border border-black/10 dark:border-white/15 bg-white/70 dark:bg-white/[0.06] px-3.5 py-2.5 text-[14px] text-slate-900 dark:text-white placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+            />
+            <div className="flex justify-end shrink-0">
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={onAddPasted}
+                className="h-[34px] px-3 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 border border-black/5 dark:border-white/10 bg-white/50 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-white/10 transition-all cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                <ClipboardPaste className="size-3.5" />
+                <span>Add pasted text</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* File chips shared across Upload and Paste modes */}
+      <QuizFileChips files={files} disabled={disabled} onRemoveFile={onRemoveFile} />
+    </GlassCardInner>
+  )
+}
+
 export function QuizUploadPanel({ isSaving = false, onStartQuiz }: QuizUploadPanelProps) {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const [questionFiles, setQuestionFiles] = useState<File[]>([])
   const [keyFiles, setKeyFiles] = useState<File[]>([])
   const [questionPaste, setQuestionPaste] = useState('')
   const [keyPaste, setKeyPaste] = useState('')
-  const [showQuestionPaste, setShowQuestionPaste] = useState(false)
-  const [showKeyPaste, setShowKeyPaste] = useState(false)
+  const [questionMode, setQuestionMode] = useState<InputMode>('upload')
+  const [keyMode, setKeyMode] = useState<InputMode>('upload')
   const [quizTitle, setQuizTitle] = useState('')
 
   const [isParsing, setIsParsing] = useState(false)
@@ -66,6 +220,7 @@ export function QuizUploadPanel({ isSaving = false, onStartQuiz }: QuizUploadPan
     action?: string
   } | null>(null)
   const [builtResult, setBuiltResult] = useState<BuildQuizResult | null>(null)
+  const [showNoKeyDialog, setShowNoKeyDialog] = useState(false)
 
   const handleAddQuestionFiles = (incoming: File[]) => {
     setParseError(null)
@@ -247,180 +402,117 @@ export function QuizUploadPanel({ isSaving = false, onStartQuiz }: QuizUploadPan
   }
 
   const allWarnings = [...uploadWarnings, ...(builtResult?.warnings ?? [])]
+  const summaryNotices = allWarnings.filter(
+    (w) => w.code === 'EMBEDDED_ANSWERS_USED' || w.code === 'EMBEDDED_ANSWERS_IGNORED'
+  )
+  const displayWarnings = allWarnings.filter((w) => {
+    if (w.code === 'EMBEDDED_ANSWERS_USED' || w.code === 'EMBEDDED_ANSWERS_IGNORED') {
+      return false
+    }
+    if (w.code === 'NO_ANSWER_KEY' && builtResult?.summary.answersFound === 0) {
+      return false
+    }
+    return true
+  })
   const sourceFiles = [...questionFiles, ...keyFiles].map((f) => f.name)
   const hasQuestionInput = questionFiles.length > 0 || questionPaste.trim().length > 0
+  const isParseDisabled = !hasQuestionInput || isParsing || isSaving
+  const parseDisabledReason = !hasQuestionInput
+    ? 'Add a question paper first.'
+    : isSaving
+    ? 'Saving…'
+    : isParsing
+    ? 'Reading files…'
+    : null
   const canLaunch = Boolean(builtResult && builtResult.questions.length > 0 && !isParsing && !isSaving)
 
-  const parseHelperText = isParsing
-    ? 'Reading files in your browser…'
-    : builtResult && builtResult.summary.questionsFound > 0
-    ? `Ready: ${builtResult.summary.questionsFound} questions found`
-    : !hasQuestionInput
-    ? 'Add a question paper to continue'
-    : 'Parse your files to preview questions'
+  const handleStartClick = () => {
+    if (!builtResult || builtResult.questions.length === 0) return
+    const hasMatchedAnswers = builtResult.questions.some((q) => q.answer !== null)
+    if (!hasMatchedAnswers) {
+      setShowNoKeyDialog(true)
+      return
+    }
+    onStartQuiz({
+      title: quizTitle.trim() || defaultTitleFromFiles(questionFiles),
+      result: builtResult,
+      sourceFiles,
+      continueWithoutAnswers: false,
+    })
+  }
 
   return (
-    <div className="space-y-[24px]">
-      <GlassCard className="p-[24px] sm:p-7 space-y-5">
-        {/* Card header matching Revise / PTS / Classes */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-black/5 dark:border-white/10">
-          <div className="flex items-center gap-2">
-            <Upload className="size-5 shrink-0" style={{ color: currentAccentColor }} />
-            <h2 className="font-semibold text-[13px] tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300">
-              New Try Again Set from PDF or TXT
-            </h2>
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 dark:text-slate-400">
-            <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>Parsed locally in your browser</span>
-          </span>
-        </div>
-
-        {/* 1. Set name row above the two columns */}
-        <div className="space-y-1.5">
+    <div className="space-y-[24px] min-w-0 w-full overflow-x-clip">
+      <GlassCard className="p-[24px] sm:p-7 space-y-5 min-w-0">
+        {/* 1. Set name full width at the top */}
+        <div className="space-y-1.5 min-w-0">
           <label
             htmlFor="quiz-title-input"
-            className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-500 dark:text-slate-400 block"
+            className="text-[13px] font-semibold tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300 block"
           >
-            Set name (optional)
+            Set name
           </label>
           <Input
             id="quiz-title-input"
             type="text"
             value={quizTitle}
             onChange={(e) => setQuizTitle(e.target.value)}
-            placeholder="e.g. PTS Prime Test 06 – Economy"
+            placeholder="e.g. Test 06 – Economy"
             maxLength={140}
             disabled={isParsing || isSaving}
             className="h-[40px] rounded-xl text-[14px] bg-white/70 dark:bg-white/[0.06] border border-black/10 dark:border-white/15 text-slate-900 dark:text-white placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] focus-visible:ring-offset-0"
           />
         </div>
 
-        {/* 2. Question paper & Answer key columns (stacked at 360px, side by side on desktop) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Column 1: Question paper */}
-          <div className="space-y-2.5 min-w-0">
-            <QuizDropZone
-              id="quiz-question-paper-input"
-              label="Question paper"
-              hint="PDF or TXT · max 60 MB · multiple files allowed"
-              required
-              files={questionFiles}
-              disabled={isParsing || isSaving}
-              onAddFiles={handleAddQuestionFiles}
-              onRemoveFile={handleRemoveQuestionFile}
-            />
+        {/* 2. Two equal cards side by side on desktop, stacked on mobile */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch min-w-0">
+          <SourceInputColumn
+            inputId="quiz-question-paper-input"
+            pasteId="quiz-question-paste-input"
+            label="Question paper"
+            badge="Required"
+            mode={questionMode}
+            onModeChange={setQuestionMode}
+            files={questionFiles}
+            onAddFiles={handleAddQuestionFiles}
+            onRemoveFile={handleRemoveQuestionFile}
+            pasteValue={questionPaste}
+            onPasteChange={(val) => {
+              setQuestionPaste(val)
+              setParseError(null)
+            }}
+            onAddPasted={handleAddPastedQuestions}
+            pastePlaceholder="Paste questions here"
+            disabled={isParsing || isSaving}
+            accentColor={currentAccentColor}
+            accentForeground={currentAccentForeground}
+          />
 
-            <button
-              type="button"
-              disabled={isParsing || isSaving}
-              onClick={() => setShowQuestionPaste((v) => !v)}
-              aria-expanded={showQuestionPaste}
-              className="h-[34px] px-3 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 border border-black/5 dark:border-white/10 bg-white/50 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-white/10 transition-all cursor-pointer disabled:opacity-50"
-            >
-              <ClipboardPaste className="size-3.5" />
-              <span>{showQuestionPaste ? 'Hide paste box' : 'Paste text instead'}</span>
-            </button>
-
-            {showQuestionPaste && (
-              <div className="space-y-2 pt-1">
-                <label
-                  htmlFor="quiz-question-paste-input"
-                  className="text-[13px] font-semibold text-slate-700 dark:text-slate-300 block"
-                >
-                  Or paste the questions
-                </label>
-                <textarea
-                  id="quiz-question-paste-input"
-                  rows={4}
-                  value={questionPaste}
-                  disabled={isParsing || isSaving}
-                  onChange={(e) => {
-                    setQuestionPaste(e.target.value)
-                    setParseError(null)
-                  }}
-                  placeholder="Paste questions here"
-                  className="flex min-h-[96px] w-full rounded-xl border border-black/10 dark:border-white/15 bg-white/70 dark:bg-white/[0.06] px-3.5 py-2.5 text-[14px] text-slate-900 dark:text-white placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] disabled:cursor-not-allowed disabled:opacity-50 resize-y"
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[12px] text-slate-500 dark:text-slate-400">
-                    Paste plain text. Numbered questions with (a) to (d) options, or an answer list.
-                  </p>
-                  <button
-                    type="button"
-                    disabled={isParsing || isSaving}
-                    onClick={handleAddPastedQuestions}
-                    className="h-[34px] px-3 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 border border-black/5 dark:border-white/10 bg-white/50 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-white/10 transition-all cursor-pointer disabled:opacity-50 shrink-0"
-                  >
-                    <ClipboardPaste className="size-3.5" />
-                    <span>Add pasted text</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Column 2: Answer key */}
-          <div className="space-y-2.5 min-w-0">
-            <QuizDropZone
-              id="quiz-answer-key-input"
-              label="Answer key"
-              hint="PDF or TXT · Format A, B, or plain text"
-              files={keyFiles}
-              disabled={isParsing || isSaving}
-              onAddFiles={handleAddKeyFiles}
-              onRemoveFile={handleRemoveKeyFile}
-            />
-
-            <button
-              type="button"
-              disabled={isParsing || isSaving}
-              onClick={() => setShowKeyPaste((v) => !v)}
-              aria-expanded={showKeyPaste}
-              className="h-[34px] px-3 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 border border-black/5 dark:border-white/10 bg-white/50 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-white/10 transition-all cursor-pointer disabled:opacity-50"
-            >
-              <ClipboardPaste className="size-3.5" />
-              <span>{showKeyPaste ? 'Hide paste box' : 'Paste text instead'}</span>
-            </button>
-
-            {showKeyPaste && (
-              <div className="space-y-2 pt-1">
-                <label
-                  htmlFor="quiz-answer-paste-input"
-                  className="text-[13px] font-semibold text-slate-700 dark:text-slate-300 block"
-                >
-                  Or paste the answers
-                </label>
-                <textarea
-                  id="quiz-answer-paste-input"
-                  rows={4}
-                  value={keyPaste}
-                  disabled={isParsing || isSaving}
-                  onChange={(e) => {
-                    setKeyPaste(e.target.value)
-                    setParseError(null)
-                  }}
-                  placeholder="Paste answers here"
-                  className="flex min-h-[96px] w-full rounded-xl border border-black/10 dark:border-white/15 bg-white/70 dark:bg-white/[0.06] px-3.5 py-2.5 text-[14px] text-slate-900 dark:text-white placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] disabled:cursor-not-allowed disabled:opacity-50 resize-y"
-                />
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    disabled={isParsing || isSaving}
-                    onClick={handleAddPastedAnswers}
-                    className="h-[34px] px-3 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 border border-black/5 dark:border-white/10 bg-white/50 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-white/10 transition-all cursor-pointer disabled:opacity-50 shrink-0"
-                  >
-                    <ClipboardPaste className="size-3.5" />
-                    <span>Add pasted text</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+          <SourceInputColumn
+            inputId="quiz-answer-key-input"
+            pasteId="quiz-answer-paste-input"
+            label="Answer key"
+            badge="Recommended"
+            mode={keyMode}
+            onModeChange={setKeyMode}
+            files={keyFiles}
+            onAddFiles={handleAddKeyFiles}
+            onRemoveFile={handleRemoveKeyFile}
+            pasteValue={keyPaste}
+            onPasteChange={(val) => {
+              setKeyPaste(val)
+              setParseError(null)
+            }}
+            onAddPasted={handleAddPastedAnswers}
+            pastePlaceholder="Paste answers here"
+            disabled={isParsing || isSaving}
+            accentColor={currentAccentColor}
+            accentForeground={currentAccentForeground}
+          />
         </div>
 
         {isParsing && progress && (
-          <GlassCardInner className="p-4 flex items-center gap-3">
+          <GlassCardInner className="p-4 flex items-center gap-3 min-w-0">
             <Loader2
               className="size-5 animate-spin shrink-0"
               style={{ color: currentAccentColor }}
@@ -461,71 +553,33 @@ export function QuizUploadPanel({ isSaving = false, onStartQuiz }: QuizUploadPan
           />
         )}
 
-        {/* 3. Action bar: helper text left, full-width on mobile / right-aligned on desktop */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-          <p
-            className={cn(
-              'text-[13px] font-medium tabular-nums',
-              builtResult && builtResult.summary.questionsFound > 0
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-slate-500 dark:text-slate-400'
-            )}
-          >
-            {parseHelperText}
-          </p>
+        {/* 3. Parse button right-aligned on desktop, full width on mobile; disabled reason only when disabled */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3 pt-1">
+          {isParseDisabled && parseDisabledReason && (
+            <p className="text-[13px] font-medium text-slate-500 dark:text-slate-400 sm:mr-auto">
+              {parseDisabledReason}
+            </p>
+          )}
 
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full sm:w-auto">
-            {canLaunch && builtResult && (
-              <>
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  onClick={() =>
-                    onStartQuiz({
-                      title: quizTitle.trim() || defaultTitleFromFiles(questionFiles),
-                      result: builtResult,
-                      sourceFiles,
-                      saveToAccount: false,
-                    })
-                  }
-                  className="h-[40px] px-4 rounded-xl text-[14px] font-semibold inline-flex items-center justify-center gap-2 border border-black/5 dark:border-white/10 bg-white/50 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-white/10 transition-all cursor-pointer disabled:opacity-50 w-full sm:w-auto"
-                >
-                  <Play className="size-4" />
-                  <span>Start without saving</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  onClick={() =>
-                    onStartQuiz({
-                      title: quizTitle.trim() || defaultTitleFromFiles(questionFiles),
-                      result: builtResult,
-                      sourceFiles,
-                      saveToAccount: true,
-                    })
-                  }
-                  className="h-[40px] px-4 rounded-xl text-[14px] font-semibold inline-flex items-center justify-center gap-2 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/25 active:scale-95 transition-all cursor-pointer disabled:opacity-50 w-full sm:w-auto"
-                >
-                  {isSaving ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <Save className="size-4" />
-                  )}
-                  <span>{isSaving ? 'Saving…' : 'Save & start Try Again'}</span>
-                </button>
-              </>
-            )}
-
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full sm:w-auto sm:ml-auto">
             <button
               type="button"
-              disabled={!hasQuestionInput || isParsing || isSaving}
+              disabled={isParseDisabled}
               onClick={handleParse}
-              className="h-[40px] px-5 rounded-xl text-[14px] font-semibold inline-flex items-center justify-center gap-2 shadow-sm hover:opacity-95 active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] w-full sm:w-auto"
-              style={{
-                backgroundColor: currentAccentColor,
-                color: currentAccentForeground,
-              }}
+              className={cn(
+                'h-[40px] px-5 rounded-xl text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] w-full sm:w-auto',
+                canLaunch
+                  ? 'border border-black/5 dark:border-white/10 bg-white/50 dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-white/10'
+                  : 'shadow-sm hover:opacity-95 active:scale-95'
+              )}
+              style={
+                canLaunch
+                  ? undefined
+                  : {
+                      backgroundColor: currentAccentColor,
+                      color: currentAccentForeground,
+                    }
+              }
             >
               {isParsing ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -534,12 +588,32 @@ export function QuizUploadPanel({ isSaving = false, onStartQuiz }: QuizUploadPan
               )}
               <span>{isParsing ? 'Reading files…' : 'Parse files'}</span>
             </button>
+
+            {canLaunch && builtResult && (
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={handleStartClick}
+                className="h-[40px] px-5 rounded-xl text-[14px] font-semibold inline-flex items-center justify-center gap-2 shadow-sm hover:opacity-95 active:scale-95 transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] w-full sm:w-auto"
+                style={{
+                  backgroundColor: currentAccentColor,
+                  color: currentAccentForeground,
+                }}
+              >
+                {isSaving ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Play className="size-4" />
+                )}
+                <span>{isSaving ? 'Saving…' : 'Start quiz'}</span>
+              </button>
+            )}
           </div>
         </div>
       </GlassCard>
 
       {builtResult && (
-        <GlassCard className="p-[24px] sm:p-7">
+        <GlassCard className="p-[24px] sm:p-7 min-w-0">
           <div className="flex items-center gap-2 pb-4 mb-4 border-b border-black/5 dark:border-white/10">
             <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <h3 className="font-semibold text-[13px] tracking-[0.08em] uppercase text-slate-700 dark:text-slate-300">
@@ -589,6 +663,19 @@ export function QuizUploadPanel({ isSaving = false, onStartQuiz }: QuizUploadPan
             </GlassCardInner>
           </div>
 
+          {summaryNotices.length > 0 && (
+            <div className="space-y-2 mt-4">
+              {summaryNotices.map((notice, idx) => (
+                <div
+                  key={`${notice.code}-${notice.fileName ?? ''}-${idx}`}
+                  className="text-[13px] font-medium px-3.5 py-2.5 rounded-xl border bg-blue-500/10 border-blue-500/20 text-blue-700 dark:text-blue-300 break-words"
+                >
+                  {notice.message}
+                </div>
+              ))}
+            </div>
+          )}
+
           {builtResult.summary.unmatchedQuestionNumbers.length > 0 && (
             <p className="text-[13px] text-amber-600 dark:text-amber-400 mt-4 break-words tabular-nums">
               Unmatched question numbers:{' '}
@@ -599,16 +686,16 @@ export function QuizUploadPanel({ isSaving = false, onStartQuiz }: QuizUploadPan
         </GlassCard>
       )}
 
-      {allWarnings.length > 0 && (
-        <GlassCard className="p-[24px] sm:p-7 border-amber-500/20">
+      {displayWarnings.length > 0 && (
+        <GlassCard className="p-[24px] sm:p-7 border-amber-500/20 min-w-0">
           <div className="flex items-center gap-2 pb-4 mb-4 border-b border-black/5 dark:border-white/10">
             <AlertTriangle className="size-5 text-amber-600 dark:text-amber-400 shrink-0" />
             <h3 className="font-semibold text-[13px] tracking-[0.08em] uppercase text-amber-600 dark:text-amber-400">
-              Warnings &amp; Notices ({allWarnings.length})
+              Warnings &amp; Notices ({displayWarnings.length})
             </h3>
           </div>
           <ul className="space-y-2 max-h-56 overflow-y-auto pr-1">
-            {allWarnings.map((w, idx) => (
+            {displayWarnings.map((w, idx) => (
               <li
                 key={`${w.code}-${w.fileName ?? ''}-${w.questionNumber ?? idx}-${idx}`}
                 className={cn(
@@ -625,6 +712,79 @@ export function QuizUploadPanel({ isSaving = false, onStartQuiz }: QuizUploadPan
             ))}
           </ul>
         </GlassCard>
+      )}
+
+      {showNoKeyDialog && builtResult && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="no-key-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200"
+        >
+          <div
+            className="absolute inset-0"
+            onClick={() => {
+              if (!isSaving) setShowNoKeyDialog(false)
+            }}
+          />
+          <div className="relative w-full max-w-md z-10 animate-in zoom-in-95 duration-200">
+            <GlassCard className="p-6 sm:p-8 shadow-2xl border-white/20 dark:border-white/10">
+              <div className="flex items-start gap-4">
+                <div className="p-3 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
+                  <AlertTriangle className="size-6" />
+                </div>
+                <div className="space-y-1.5 flex-1 min-w-0">
+                  <h3
+                    id="no-key-dialog-title"
+                    className="text-lg font-bold text-slate-900 dark:text-white leading-snug"
+                  >
+                    No answer key
+                  </h3>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                    No answer key added. Answers and explanations will not be shown. Continue?
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-3 mt-6 pt-4 border-t border-black/5 dark:border-white/10">
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => {
+                    setShowNoKeyDialog(false)
+                    const el =
+                      document.getElementById('quiz-answer-key-input') ??
+                      document.getElementById('quiz-answer-paste-input')
+                    el?.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-black/10 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Add answer key
+                </button>
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => {
+                    setShowNoKeyDialog(false)
+                    onStartQuiz({
+                      title: quizTitle.trim() || defaultTitleFromFiles(questionFiles),
+                      result: builtResult,
+                      sourceFiles,
+                      continueWithoutAnswers: true,
+                    })
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
+                  style={{
+                    backgroundColor: currentAccentColor,
+                    color: currentAccentForeground,
+                  }}
+                >
+                  Continue without answers
+                </button>
+              </div>
+            </GlassCard>
+          </div>
+        </div>
       )}
     </div>
   )

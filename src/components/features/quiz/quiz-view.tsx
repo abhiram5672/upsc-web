@@ -34,6 +34,7 @@ interface ActiveQuizSession {
   answers: Record<string, AnswerLetter>
   scope: QuizAttemptScope
   questionNumbers: number[] | null
+  secondsTaken: number | null
   /** Incremented each time a new run starts so runner state resets cleanly. */
   runId: number
 }
@@ -57,32 +58,30 @@ export function QuizView() {
     title: string
     result: BuildQuizResult
     sourceFiles: string[]
-    saveToAccount: boolean
+    continueWithoutAnswers?: boolean
   }) => {
     setActionError(null)
 
-    if (!payload.saveToAccount) {
-      setSession({
-        quizId: null,
-        title: payload.title,
-        allQuestions: payload.result.questions,
-        questions: payload.result.questions,
-        answers: {},
-        scope: 'all',
-        questionNumbers: null,
-        runId: Date.now(),
-      })
-      setMode('quiz')
-      return
-    }
+    const questionsToSave = payload.continueWithoutAnswers
+      ? payload.result.questions.map((q) => ({
+          ...q,
+          warnings: q.warnings.filter((w) => !/no answer key/i.test(w)),
+        }))
+      : payload.result.questions
+
+    const warningsToSave = payload.continueWithoutAnswers
+      ? payload.result.warnings
+          .filter((w) => w.code !== 'NO_ANSWER_KEY')
+          .map((w) => w.message)
+      : payload.result.warnings.map((w) => w.message)
 
     try {
       const saved = await saveQuiz.mutateAsync({
         title: payload.title,
-        questions: payload.result.questions,
+        questions: questionsToSave,
         keyFormat: payload.result.summary.keyFormat,
         sourceFiles: payload.sourceFiles,
-        warnings: payload.result.warnings.map((w) => w.message),
+        warnings: warningsToSave,
       })
       setSession({
         quizId: saved.id,
@@ -92,6 +91,7 @@ export function QuizView() {
         answers: {},
         scope: 'all',
         questionNumbers: null,
+        secondsTaken: null,
         runId: Date.now(),
       })
       setMode('quiz')
@@ -134,6 +134,7 @@ export function QuizView() {
         answers: targetMode === 'review' ? latestAnswers : {},
         scope: targetMode === 'review' ? reviewScope : 'all',
         questionNumbers: targetMode === 'review' ? reviewQuestionNumbers : null,
+        secondsTaken: targetMode === 'review' ? (latestAttempt?.secondsTaken ?? null) : null,
         runId: Date.now(),
       })
       setMode(targetMode)
@@ -144,13 +145,7 @@ export function QuizView() {
     }
   }
 
-  const handleDeleteQuiz = async (quizId: string, title: string) => {
-    const confirmed =
-      typeof window !== 'undefined'
-        ? window.confirm(`Delete "${title}" and all its saved attempts?`)
-        : true
-    if (!confirmed) return
-
+  const handleDeleteQuiz = async (quizId: string) => {
     setBusyQuizId(quizId)
     setActionError(null)
     try {
@@ -159,14 +154,15 @@ export function QuizView() {
         setSession(null)
         setMode('home')
       }
-    } catch (err) {
-      setActionError(translateError(err, 'deleteQuiz'))
     } finally {
       setBusyQuizId(null)
     }
   }
 
-  const handleFinishQuiz = async (answers: Record<string, AnswerLetter>) => {
+  const handleFinishQuiz = async (
+    answers: Record<string, AnswerLetter>,
+    secondsTaken: number
+  ) => {
     if (!session) return
     setActionError(null)
 
@@ -178,6 +174,7 @@ export function QuizView() {
           answers,
           scope: session.scope,
           questionNumbers: session.scope === 'wrong' ? session.questionNumbers : null,
+          secondsTaken,
         })
       } catch (err) {
         setActionError(translateError(err, 'saveQuizAttempt'))
@@ -187,6 +184,7 @@ export function QuizView() {
     setSession({
       ...session,
       answers,
+      secondsTaken,
     })
     setMode('results')
   }
@@ -200,6 +198,7 @@ export function QuizView() {
       answers: {},
       scope: 'all',
       questionNumbers: null,
+      secondsTaken: null,
       runId: Date.now(),
     })
     setMode('quiz')
@@ -218,6 +217,7 @@ export function QuizView() {
       answers: {},
       scope: 'wrong',
       questionNumbers: subset.map((q) => q.number),
+      secondsTaken: null,
       runId: Date.now(),
     })
     setMode('quiz')
@@ -318,6 +318,7 @@ export function QuizView() {
             title={session.title}
             questions={session.questions}
             userAnswers={session.answers}
+            secondsTaken={session.secondsTaken}
             isRedoScope={session.scope === 'wrong'}
             onReview={() => setMode('review')}
             onRedoAll={handleRedoAll}
@@ -331,6 +332,7 @@ export function QuizView() {
             title={session.title}
             questions={session.questions}
             userAnswers={session.answers}
+            secondsTaken={session.secondsTaken}
             onBack={() => setMode('home')}
             onRetake={handleRedoAll}
             onRedoWrong={handleRedoWrong}

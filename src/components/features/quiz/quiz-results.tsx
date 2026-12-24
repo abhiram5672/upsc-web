@@ -4,7 +4,11 @@ import React from 'react'
 import { ArrowLeft, Eye, RotateCcw } from 'lucide-react'
 import { GlassCard } from '@/components/ui/glass-card'
 import { useAppTheme } from '@/context/theme-context'
-import { computeQuizScore, wrongQuestionNumbers } from '@/lib/quiz/build-quiz'
+import {
+  buildReviewItems,
+  formatElapsed,
+  wrongQuestionNumbers,
+} from '@/lib/quiz/build-quiz'
 import type { AnswerLetter, QuizQuestion } from '@/lib/quiz/types'
 import { cn } from '@/lib/utils'
 
@@ -12,6 +16,7 @@ export interface QuizResultsProps {
   title: string
   questions: QuizQuestion[]
   userAnswers: Record<string, AnswerLetter>
+  secondsTaken?: number | null
   isRedoScope?: boolean
   onReview: () => void
   onRedoAll: () => void
@@ -23,6 +28,7 @@ export function QuizResults({
   title,
   questions,
   userAnswers,
+  secondsTaken = null,
   isRedoScope = false,
   onReview,
   onRedoAll,
@@ -30,19 +36,22 @@ export function QuizResults({
   onBack,
 }: QuizResultsProps) {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
-  const score = computeQuizScore(questions, userAnswers)
+  const items = buildReviewItems(questions, userAnswers)
   const wrongNums = wrongQuestionNumbers(questions, userAnswers)
-  const wrongCount = wrongNums.length
-  const showNoKey = score.noKey > 0
+  const hasAnyKey = questions.some((q) => q.answer !== null)
 
-  const message =
-    score.withKey === 0
-      ? 'Finished. No answer key was attached to score this attempt.'
-      : score.percentage >= 80
-      ? 'Excellent result.'
-      : score.percentage >= 50
-      ? 'Good effort. Review the wrong answers and redo them.'
-      : 'Keep practicing. Redo the wrong questions to improve.'
+  const answeredCount = items.filter((i) => i.userAnswer !== null).length
+  const correctCount = items.filter((i) => i.status === 'correct').length
+  const wrongCount = wrongNums.length
+  const unansweredCount = hasAnyKey
+    ? items.filter((i) => i.status === 'unanswered').length
+    : items.filter((i) => i.userAnswer === null).length
+  const noKeyCount = items.filter((i) => i.status === 'no_key').length
+  const showNoKey = hasAnyKey && noKeyCount > 0
+
+  const message = hasAnyKey
+    ? 'Completed. Review your answers and redo the ones you got wrong.'
+    : 'Finished. Review your responses below.'
 
   return (
     <div className="space-y-[24px] min-w-0 w-full overflow-x-clip">
@@ -88,90 +97,120 @@ export function QuizResults({
         </div>
       </div>
 
-      {/* Single GlassCard score strip matching Review screen */}
+      {/* Single GlassCard summary strip (counts + time only, no score percentage) */}
       <GlassCard className="p-[20px] sm:p-6 space-y-5 min-w-0">
         <div
           className={cn(
             'grid gap-y-4 gap-x-2 text-center',
-            showNoKey ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-4'
+            hasAnyKey
+              ? showNoKey
+                ? 'grid-cols-2 sm:grid-cols-5'
+                : 'grid-cols-2 sm:grid-cols-4'
+              : 'grid-cols-3'
           )}
         >
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
-              Score
-            </p>
-            <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
-              {score.withKey > 0 ? `${score.percentage}%` : '—'}
-            </p>
-          </div>
+          {hasAnyKey ? (
+            <>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                  Correct
+                </p>
+                <p className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                  {correctCount}
+                </p>
+              </div>
 
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
-              Correct
-            </p>
-            <p className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-              {score.correct}
-            </p>
-          </div>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                  Wrong
+                </p>
+                <p className="text-xl sm:text-2xl font-bold text-red-600 dark:text-red-400 tabular-nums">
+                  {wrongCount}
+                </p>
+              </div>
 
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
-              Wrong
-            </p>
-            <p className="text-xl sm:text-2xl font-bold text-red-600 dark:text-red-400 tabular-nums">
-              {wrongCount}
-            </p>
-          </div>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                  Unanswered
+                </p>
+                <p className="text-xl sm:text-2xl font-bold text-slate-600 dark:text-slate-300 tabular-nums">
+                  {unansweredCount}
+                </p>
+              </div>
 
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
-              Unanswered
-            </p>
-            <p className="text-xl sm:text-2xl font-bold text-slate-600 dark:text-slate-300 tabular-nums">
-              {score.unanswered}
-            </p>
-          </div>
+              {showNoKey && (
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                    No key
+                  </p>
+                  <p className="text-xl sm:text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
+                    {noKeyCount}
+                  </p>
+                </div>
+              )}
 
-          {showNoKey && (
-            <div className="min-w-0 space-y-0.5 col-span-2 sm:col-span-1">
-              <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
-                No key
-              </p>
-              <p className="text-xl sm:text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-                {score.noKey}
-              </p>
-            </div>
+              <div
+                className={cn(
+                  'min-w-0 space-y-0.5',
+                  showNoKey && 'col-span-2 sm:col-span-1'
+                )}
+              >
+                <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                  Time taken
+                </p>
+                <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+                  {secondsTaken !== null ? formatElapsed(secondsTaken) : '—'}
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                  Answered
+                </p>
+                <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+                  {answeredCount}
+                </p>
+              </div>
+
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                  Unanswered
+                </p>
+                <p className="text-xl sm:text-2xl font-bold text-slate-600 dark:text-slate-300 tabular-nums">
+                  {unansweredCount}
+                </p>
+              </div>
+
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[11px] sm:text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                  Time taken
+                </p>
+                <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+                  {secondsTaken !== null ? formatElapsed(secondsTaken) : '—'}
+                </p>
+              </div>
+            </>
           )}
         </div>
 
-        <div className="space-y-2 pt-4 border-t border-black/5 dark:border-white/10">
-          <div className="h-2.5 w-full rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
-            <div
-              className="h-full rounded-full transition-all duration-300"
-              style={{
-                backgroundColor: currentAccentColor,
-                width: `${score.withKey > 0 ? Math.min(100, score.percentage) : 0}%`,
-              }}
-            />
-          </div>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-[12px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-              {score.answered} of {score.total} answered
-              {score.withKey > 0 ? ` · ${score.correct}/${score.withKey} scored` : ''}
-            </p>
-            <button
-              type="button"
-              onClick={onReview}
-              className="h-[40px] px-5 rounded-xl text-[14px] font-semibold inline-flex items-center justify-center gap-2 shadow-sm hover:opacity-95 active:scale-95 transition-all cursor-pointer w-full sm:w-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]"
-              style={{
-                backgroundColor: currentAccentColor,
-                color: currentAccentForeground,
-              }}
-            >
-              <Eye className="size-4" />
-              <span>Review answers</span>
-            </button>
-          </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-black/5 dark:border-white/10">
+          <p className="text-[13px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+            {answeredCount} of {items.length} answered
+          </p>
+          <button
+            type="button"
+            onClick={onReview}
+            className="h-[40px] px-5 rounded-xl text-[14px] font-semibold inline-flex items-center justify-center gap-2 shadow-sm hover:opacity-95 active:scale-95 transition-all cursor-pointer w-full sm:w-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]"
+            style={{
+              backgroundColor: currentAccentColor,
+              color: currentAccentForeground,
+            }}
+          >
+            <Eye className="size-4" />
+            <span>Review answers</span>
+          </button>
         </div>
       </GlassCard>
     </div>

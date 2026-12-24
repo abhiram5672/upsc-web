@@ -64,6 +64,8 @@ export interface QuizWarning {
     | 'FEW_OPTIONS'
     | 'NO_ANSWER_KEY'
     | 'UNMATCHED_KEY_NUMBER'
+    | 'EMBEDDED_ANSWERS_USED'
+    | 'EMBEDDED_ANSWERS_IGNORED'
     | 'WRONG_BOX_KEY_IN_QP'
     | 'WRONG_BOX_QP_IN_KEY'
     | 'DUPLICATE_FILE'
@@ -151,6 +153,7 @@ export interface SavedQuizAttempt {
   scorePercent: number
   scope: QuizAttemptScope
   questionNumbers: number[] | null
+  secondsTaken: number | null
   completedAt: string
   createdAt: string
 }

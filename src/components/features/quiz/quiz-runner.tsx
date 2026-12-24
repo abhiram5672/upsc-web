@@ -1,15 +1,17 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Flag,
   Loader2,
 } from 'lucide-react'
 import { GlassCard } from '@/components/ui/glass-card'
 import { useAppTheme } from '@/context/theme-context'
+import { formatElapsed } from '@/lib/quiz/build-quiz'
 import { cn } from '@/lib/utils'
 import type { AnswerLetter, QuizQuestion } from '@/lib/quiz/types'
 
@@ -20,7 +22,7 @@ export interface QuizRunnerProps {
   isRedoScope?: boolean
   isSubmitting?: boolean
   onBack: () => void
-  onFinish: (answers: Record<string, AnswerLetter>) => Promise<void> | void
+  onFinish: (answers: Record<string, AnswerLetter>, secondsTaken: number) => Promise<void> | void
 }
 
 const KEY_TO_INDEX: Record<string, number> = {
@@ -50,6 +52,34 @@ export function QuizRunner({
   const [answers, setAnswers] = useState<Record<string, AnswerLetter>>(
     initialAnswers ?? {}
   )
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
+  const startedAtRef = useRef<number | null>(null)
+  const stoppedRef = useRef(false)
+
+  useEffect(() => {
+    startedAtRef.current = Date.now()
+    stoppedRef.current = false
+
+    const intervalId = window.setInterval(() => {
+      if (stoppedRef.current || startedAtRef.current === null) return
+      const secs = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000))
+      setElapsedSeconds(secs)
+    }, 1000)
+
+    return () => {
+      window.clearInterval(intervalId)
+    }
+  }, [])
+
+  const handleFinishClick = () => {
+    stoppedRef.current = true
+    const finalSeconds =
+      startedAtRef.current !== null
+        ? Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000))
+        : elapsedSeconds
+    setElapsedSeconds(finalSeconds)
+    onFinish(answers, finalSeconds)
+  }
 
   const currentQuestion = questions[currentIndex]
   const answeredCount = Object.keys(answers).length
@@ -151,10 +181,18 @@ export function QuizRunner({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <span
+            aria-label="Elapsed time"
+            className="h-[38px] px-3 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 border border-black/5 dark:border-white/10 bg-white/60 dark:bg-white/5 text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap"
+          >
+            <Clock className="size-3.5 shrink-0" style={{ color: currentAccentColor }} />
+            <span>{formatElapsed(elapsedSeconds)}</span>
+          </span>
+
           <button
             type="button"
             disabled={isSubmitting}
-            onClick={() => onFinish(answers)}
+            onClick={handleFinishClick}
             className="h-[38px] px-3.5 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/25 active:scale-95 transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {isSubmitting ? (
@@ -220,7 +258,7 @@ export function QuizRunner({
           </div>
 
           <div className="space-y-[12px] min-w-0">
-            {currentQuestion.options.map((option, idx) => {
+            {currentQuestion.options.map((option) => {
               const upper = option.key.toUpperCase() as AnswerLetter
               const isSelected = selectedAnswer === upper
 
@@ -247,7 +285,7 @@ export function QuizRunner({
                 >
                   <span
                     className={cn(
-                      'size-7 rounded-lg text-[13px] font-semibold flex items-center justify-center shrink-0 mt-0.5 tabular-nums',
+                      'w-8 h-7 rounded-lg text-[13px] font-semibold flex items-center justify-center shrink-0 tabular-nums',
                       !isSelected &&
                         'bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-300'
                     )}
@@ -260,13 +298,10 @@ export function QuizRunner({
                         : undefined
                     }
                   >
-                    {upper}
+                    ({option.key})
                   </span>
                   <span className="text-[14px] sm:text-[15px] leading-relaxed text-slate-800 dark:text-slate-100 break-words min-w-0 flex-1">
                     {option.text}
-                  </span>
-                  <span className="hidden sm:inline text-[12px] font-medium text-slate-400 shrink-0 mt-1 tabular-nums">
-                    {idx + 1}
                   </span>
                 </button>
               )
@@ -311,7 +346,7 @@ export function QuizRunner({
               <button
                 type="button"
                 disabled={isSubmitting}
-                onClick={() => onFinish(answers)}
+                onClick={handleFinishClick}
                 className="h-[40px] px-4 rounded-xl text-[14px] font-semibold inline-flex items-center gap-2 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/25 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
               >
                 <Flag className="size-4" />
