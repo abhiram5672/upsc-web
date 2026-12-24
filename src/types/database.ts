@@ -191,6 +191,49 @@ export interface TodoRow {
   created_at: string
 }
 
+export interface QuizRow {
+  id: string
+  user_id: string
+  title: string
+  question_count: number
+  answered_key_count: number
+  key_format: 'format_a' | 'format_b' | 'plain' | 'none'
+  source_files: string[]
+  warnings: string[]
+  created_at: string
+  updated_at: string
+}
+
+export interface QuizQuestionRow {
+  id: string
+  quiz_id: string
+  user_id: string
+  question_number: number
+  question_text: string
+  options: Json
+  correct_answer: 'A' | 'B' | 'C' | 'D' | 'E' | null
+  explanation: Json | null
+  warnings: string[]
+  created_at: string
+}
+
+export interface QuizAttemptRow {
+  id: string
+  quiz_id: string
+  user_id: string
+  answers: Json
+  total_questions: number
+  with_key_count: number
+  answered_count: number
+  correct_count: number
+  wrong_count: number
+  score_percent: number
+  scope: 'all' | 'wrong'
+  question_numbers: number[] | null
+  completed_at: string
+  created_at: string
+}
+
 // ============================================================
 // Database RPC Function Types (Parameters & Returns)
 // ============================================================
@@ -512,6 +555,31 @@ export interface Database {
           created_at?: string
         }
         Update: Partial<TodoRow>
+      }
+      quizzes: {
+        Row: QuizRow
+        Insert: Omit<QuizRow, 'id' | 'created_at' | 'updated_at'> & {
+          id?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: Partial<QuizRow>
+      }
+      quiz_questions: {
+        Row: QuizQuestionRow
+        Insert: Omit<QuizQuestionRow, 'id' | 'created_at'> & {
+          id?: string
+          created_at?: string
+        }
+        Update: Partial<QuizQuestionRow>
+      }
+      quiz_attempts: {
+        Row: QuizAttemptRow
+        Insert: Omit<QuizAttemptRow, 'id' | 'created_at'> & {
+          id?: string
+          created_at?: string
+        }
+        Update: Partial<QuizAttemptRow>
       }
       notifications: {
         Row: {
