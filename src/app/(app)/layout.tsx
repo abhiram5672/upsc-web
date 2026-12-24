@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic'
 import { createClient } from '@/lib/supabase/client'
 import { TodoFab } from '@/components/features/todos/todo-fab'
 import { CoffeeButton } from '@/components/shared/coffee-button'
+import { MobileNavProvider } from '@/components/layout/mobile-nav-context'
 
 const ContinuousTour = dynamic(
   () => import('@/components/tour/continuous-tour').then((m) => m.ContinuousTour),
@@ -49,12 +50,12 @@ export default function AppLayoutGroup({
   }, [router])
 
   return (
-    <>
+    <MobileNavProvider>
       {children}
       <CoffeeButton />
       <TodoFab />
       <ContinuousTour />
       <InstallAppPopup />
-    </>
+    </MobileNavProvider>
   )
 }

@@ -1,9 +1,10 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { MoreHorizontal } from 'lucide-react'
 import { GlassCard } from '@/components/ui/glass-card'
+import { useMobileNav } from '@/components/layout/mobile-nav-context'
 import { cn } from '@/lib/utils'
 
 /**
@@ -58,7 +59,7 @@ export function MobileBottomNav({
   currentAccentForeground,
   unreadNotifCount = 0,
 }: MobileBottomNavProps) {
-  const [moreOpen, setMoreOpen] = useState(false)
+  const { moreOpen, setMoreOpen } = useMobileNav()
   const moreButtonRef = useRef<HTMLButtonElement | null>(null)
   const firstOverflowRef = useRef<HTMLAnchorElement | null>(null)
   const wasOpenRef = useRef(false)
@@ -92,7 +93,7 @@ export function MobileBottomNav({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [moreOpen])
+  }, [moreOpen, setMoreOpen])
 
   const dismissMore = () => {
     shouldRestoreFocusRef.current = true

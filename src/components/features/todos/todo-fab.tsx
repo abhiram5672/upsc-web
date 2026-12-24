@@ -3,12 +3,18 @@
 import React, { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useAppTheme } from '@/context/theme-context'
+import {
+  floatingActionsDisplayClass,
+  useMobileNav,
+} from '@/components/layout/mobile-nav-context'
 import { TodoPopup } from './todo-popup'
 import { cn } from '@/lib/utils'
 
 export function TodoFab() {
   const [isOpen, setIsOpen] = useState(false)
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
+  const { moreOpen } = useMobileNav()
+  const visibilityClass = floatingActionsDisplayClass(moreOpen)
 
   return (
     <>
@@ -22,7 +28,8 @@ export function TodoFab() {
           // Placement: bottom-right, 56px height, above mobile bottom bar (bottom-20 = 80px > mobile bar ~60px)
           'fixed bottom-20 right-5 sm:right-6 lg:bottom-8 lg:right-8 z-40',
           'h-[56px] px-5 rounded-full',
-          'flex items-center justify-center gap-2 shrink-0',
+          visibilityClass,
+          'items-center justify-center gap-2 shrink-0',
           // Glass style with 1.2px border, backdrop blur, and soft glow shadow
           'backdrop-blur-xl',
           'border-[1.2px] border-white/50 dark:border-white/25',

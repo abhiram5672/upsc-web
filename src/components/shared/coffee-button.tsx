@@ -3,6 +3,10 @@
 import React, { useState, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { SUPPORT_COFFEE_URL } from '@/lib/constants/support'
+import {
+  floatingActionsDisplayClass,
+  useMobileNav,
+} from '@/components/layout/mobile-nav-context'
 import { cn } from '@/lib/utils'
 
 export const COFFEE_ALLOWED_ROUTES = [
@@ -32,6 +36,8 @@ export function CoffeeButton() {
   const pathname = usePathname()
   const [showPill, setShowPill] = useState(false)
   const [isFading, setIsFading] = useState(false)
+  const { moreOpen } = useMobileNav()
+  const visibilityClass = floatingActionsDisplayClass(moreOpen)
 
   const currentRoute = normalizeCoffeeRoute(pathname)
   const isAllowed = isCoffeeRouteAllowed(currentRoute)
@@ -210,7 +216,8 @@ export function CoffeeButton() {
 
       <div
         className={cn(
-          'fixed z-40 flex items-center gap-2.5 pointer-events-none select-none',
+          'fixed z-40 items-center gap-2.5 pointer-events-none select-none',
+          visibilityClass,
           // Positioned directly above To-do button:
           // To-do button is h-[56px] at bottom-20 (80px) on mobile and lg:bottom-8 (32px) on desktop.
           // Adding 56px height + 12px gap = 68px offset:
