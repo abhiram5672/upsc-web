@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
+import { getKolkataTodayString } from '@/lib/kolkata-date'
 import {
   fetchNcertChapters,
   toggleNcertChapter,
@@ -88,7 +89,7 @@ export function useNcertData() {
   >({
     mutationFn: async ({ id, done }) => {
       const { data: { user } } = await supabase.auth.getUser()
-      const doneOn = done ? new Date().toISOString().substring(0, 10) : null
+      const doneOn = done ? getKolkataTodayString() : null
 
       if (!user) {
         queryClient.setQueryData<NcertChapter[]>(['ncert_chapters'], (old) => {
@@ -105,7 +106,7 @@ export function useNcertData() {
       await queryClient.cancelQueries({ queryKey: ['ncert_chapters'] })
       queryClient.setQueryData<NcertChapter[]>(['ncert_chapters'], (old) => {
         if (!old) return []
-        const doneOn = done ? new Date().toISOString().substring(0, 10) : null
+        const doneOn = done ? getKolkataTodayString() : null
         return old.map((c) => (c.id === id ? { ...c, done, doneOn } : c))
       })
     },
@@ -317,7 +318,7 @@ export function useNcertData() {
   >({
     mutationFn: async ({ classLevel, subject, done }) => {
       const { data: { user } } = await supabase.auth.getUser()
-      const doneOn = done ? new Date().toISOString().substring(0, 10) : null
+      const doneOn = done ? getKolkataTodayString() : null
 
       if (!user) {
         queryClient.setQueryData<NcertChapter[]>(['ncert_chapters'], (old = []) =>
