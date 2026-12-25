@@ -1,5 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
+export function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&')
+}
+
 export async function fetchNcertChapters(supabase: SupabaseClient, userId: string) {
   return supabase
     .from('ncert_chapters')
@@ -84,8 +88,8 @@ export async function updateNcertBook(
       subject: newSubject.trim(),
     })
     .eq('user_id', userId)
-    .ilike('class_level', oldClassLevel)
-    .ilike('subject', oldSubject)
+    .ilike('class_level', escapeLikePattern(oldClassLevel))
+    .ilike('subject', escapeLikePattern(oldSubject))
 }
 
 export async function deleteNcertBook(
@@ -98,8 +102,8 @@ export async function deleteNcertBook(
     .from('ncert_chapters')
     .delete()
     .eq('user_id', userId)
-    .ilike('class_level', classLevel)
-    .ilike('subject', subject)
+    .ilike('class_level', escapeLikePattern(classLevel))
+    .ilike('subject', escapeLikePattern(subject))
 }
 
 export async function deleteNcertChapter(
@@ -127,6 +131,6 @@ export async function batchToggleNcertBook(
       done_on: doneOn,
     })
     .eq('user_id', userId)
-    .ilike('class_level', classLevel)
-    .ilike('subject', subject)
+    .ilike('class_level', escapeLikePattern(classLevel))
+    .ilike('subject', escapeLikePattern(subject))
 }
