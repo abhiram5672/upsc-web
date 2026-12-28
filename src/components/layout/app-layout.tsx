@@ -21,6 +21,7 @@ import {
   ClipboardCheck,
   Pin,
   Bell,
+  Newspaper,
 } from 'lucide-react'
 import { useAppTheme } from '@/context/theme-context'
 import { signOut } from '@/lib/auth'
@@ -41,6 +42,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { id: 'today', label: 'Today', href: '/', icon: Calendar },
   { id: 'focus', label: 'Focus', href: '/focus', icon: Timer },
+  { id: 'ca', label: 'CA', href: '/current-affairs', icon: Newspaper },
   { id: 'revise', label: 'Revise', href: '/revise', icon: RotateCcw },
   { id: 'pts', label: 'Exams', href: '/pts', icon: Award },
   { id: 'quiz', label: 'Try Again', href: '/try-again', icon: ClipboardCheck },
