@@ -15,6 +15,7 @@ import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard } from '@/components/ui/glass-card'
 import { ErrorMessage } from '@/components/shared/error-message'
 import { useCurrentAffairsCatalog } from '@/hooks/use-current-affairs'
+import { useCurrentAffairsUserData } from '@/hooks/use-current-affairs-progress'
 import { useAppTheme } from '@/context/theme-context'
 import { translateError } from '@/lib/errors/translate-error'
 import {
@@ -28,6 +29,7 @@ import type { CaTopic } from '@/lib/current-affairs/types'
 export function CaBrowseView() {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const { data, isLoading, isError, error, refetch } = useCurrentAffairsCatalog()
+  const { data: userData } = useCurrentAffairsUserData()
 
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null)
   const [selectedSubjectId, setSelectedSubjectId] = useState<number | null>(null)
@@ -35,6 +37,7 @@ export function CaBrowseView() {
 
   const topics = useMemo(() => data?.topics ?? [], [data])
   const subjects = useMemo(() => data?.subjects ?? [], [data])
+  const progressMap = useMemo(() => userData?.progress ?? {}, [userData])
 
   const trimmedQuery = searchQuery.trim()
   const isSearching = trimmedQuery.length > 0
@@ -46,18 +49,29 @@ export function CaBrowseView() {
 
   const monthCounts = useMemo(() => {
     const counts = new Map<number, number>()
+    const readCounts = new Map<number, number>()
     for (const topic of topics) {
       counts.set(topic.month, (counts.get(topic.month) ?? 0) + 1)
+      if (progressMap[topic.id]?.read_on) {
+        readCounts.set(topic.month, (readCounts.get(topic.month) ?? 0) + 1)
+      }
     }
-    return counts
-  }, [topics])
+    return { total: counts, read: readCounts }
+  }, [topics, progressMap])
 
   const subjectCardsForMonth = useMemo(() => {
     if (selectedMonth === null) return []
     const counts = new Map<number, number>()
+    const readCounts = new Map<number, number>()
     for (const topic of topics) {
       if (topic.month === selectedMonth) {
         counts.set(topic.subject_id, (counts.get(topic.subject_id) ?? 0) + 1)
+        if (progressMap[topic.id]?.read_on) {
+          readCounts.set(
+            topic.subject_id,
+            (readCounts.get(topic.subject_id) ?? 0) + 1
+          )
+        }
       }
     }
     return subjects
@@ -65,8 +79,9 @@ export function CaBrowseView() {
       .map((s) => ({
         subject: s,
         count: counts.get(s.id) ?? 0,
+        readCount: readCounts.get(s.id) ?? 0,
       }))
-  }, [topics, subjects, selectedMonth])
+  }, [topics, subjects, selectedMonth, progressMap])
 
   const topicsForSelection = useMemo<CaTopic[]>(() => {
     if (selectedMonth === null || selectedSubjectId === null) return []
@@ -111,11 +126,23 @@ export function CaBrowseView() {
             </h1>
           </div>
 
-          {!isLoading && !isError && (
-            <span className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
-              {topics.length} topics · Jan–Nov 2026
-            </span>
-          )}
+          <div className="flex items-center gap-3">
+            {!isLoading && !isError && (
+              <span className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
+                {topics.length} topics · Jan–Nov 2026
+              </span>
+            )}
+            <Link
+              href="/current-affairs/home"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition-all"
+              style={{
+                backgroundColor: currentAccentColor,
+                color: currentAccentForeground,
+              }}
+            >
+              Home
+            </Link>
+          </div>
         </div>
 
         {/* Search Box */}
@@ -216,7 +243,8 @@ export function CaBrowseView() {
               /* Level 1: Month Cards */
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {CA_MONTHS.map((m) => {
-                  const count = monthCounts.get(m.month) ?? 0
+                  const count = monthCounts.total.get(m.month) ?? 0
+                  const readCount = monthCounts.read.get(m.month) ?? 0
                   return (
                     <button
                       key={m.month}
@@ -240,7 +268,7 @@ export function CaBrowseView() {
                               {m.name} 2026
                             </h2>
                             <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                              {count} {count === 1 ? 'topic' : 'topics'}
+                              {readCount} / {count} read
                             </p>
                           </div>
                         </div>
@@ -274,7 +302,7 @@ export function CaBrowseView() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                  {subjectCardsForMonth.map(({ subject, count }) => (
+                  {subjectCardsForMonth.map(({ subject, count, readCount }) => (
                     <button
                       key={subject.id}
                       type="button"
@@ -297,7 +325,7 @@ export function CaBrowseView() {
                               {subject.name}
                             </h2>
                             <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                              {count} {count === 1 ? 'topic' : 'topics'}
+                              {readCount} / {count} read
                             </p>
                           </div>
                         </div>

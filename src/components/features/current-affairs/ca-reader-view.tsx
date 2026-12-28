@@ -1,10 +1,12 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   ArrowLeft,
   ArrowRight,
+  Bookmark,
+  Check,
   CheckCircle2,
   XCircle,
 } from 'lucide-react'
@@ -12,6 +14,10 @@ import { AppLayout } from '@/components/layout/app-layout'
 import { GlassCard } from '@/components/ui/glass-card'
 import { ErrorMessage } from '@/components/shared/error-message'
 import { useCurrentAffairsCatalog } from '@/hooks/use-current-affairs'
+import {
+  useCurrentAffairsMutations,
+  useCurrentAffairsUserData,
+} from '@/hooks/use-current-affairs-progress'
 import { useAppTheme } from '@/context/theme-context'
 import { translateError } from '@/lib/errors/translate-error'
 import {
@@ -20,24 +26,166 @@ import {
   formatCaMonthYear,
   getAdjacentTopicsInSubject,
 } from '@/lib/current-affairs/helpers'
+import {
+  CA_UNDO_READ_CONFIRM_MESSAGE,
+  formatCaReviewDate,
+} from '@/lib/current-affairs/revision'
 import { cn } from '@/lib/utils'
 
 export interface CaReaderViewProps {
   topicId: number
 }
 
+const NOTE_AUTOSAVE_MS = 800
+
 export function CaReaderView({ topicId }: CaReaderViewProps) {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
   const { data, isLoading, isError, error, refetch } = useCurrentAffairsCatalog()
+  const { data: userData } = useCurrentAffairsUserData()
+  const { toggleRead, toggleSave, saveNote, recordLastViewed } =
+    useCurrentAffairsMutations()
+
   const [selectedOptionIndex, setSelectedOptionIndex] = useState<number | null>(
     null
   )
+  const [actionError, setActionError] = useState<{
+    title: string
+    message: string
+    action?: string
+  } | null>(null)
+  const [noteEdits, setNoteEdits] = useState<{
+    topicId: number
+    value: string
+  } | null>(null)
+  const [noteStatus, setNoteStatus] = useState<'idle' | 'saving' | 'saved'>(
+    'idle'
+  )
+
+  const latestNoteRef = useRef('')
+  const lastSavedNoteRef = useRef('')
+  const noteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const saveNoteRef = useRef(saveNote.mutate)
+  const recordedTopicRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    saveNoteRef.current = saveNote.mutate
+  }, [saveNote.mutate])
 
   const topics = useMemo(() => data?.topics ?? [], [data])
   const topic = useMemo(
     () => topics.find((t) => t.id === topicId) ?? null,
     [topics, topicId]
   )
+
+  const progress = userData?.progress[topicId]
+  const review = userData?.reviews[topicId]
+  const isRead = Boolean(progress?.read_on)
+  const isSaved = Boolean(progress?.saved)
+  const serverNote = progress?.note ?? ''
+  const noteDraft =
+    noteEdits?.topicId === topicId ? noteEdits.value : serverNote
+
+  // Keep refs aligned with the latest rendered note value
+  useEffect(() => {
+    latestNoteRef.current = noteDraft
+    if (noteEdits?.topicId !== topicId) {
+      lastSavedNoteRef.current = serverNote
+    }
+  }, [noteDraft, noteEdits, serverNote, topicId])
+
+  // Record last viewed once per topic open
+  useEffect(() => {
+    if (!topic) return
+    if (recordedTopicRef.current === topic.id) return
+    recordedTopicRef.current = topic.id
+    recordLastViewed.mutate(
+      { topicId: topic.id },
+      {
+        onError: () => {
+          // Silently ignore last-viewed write failure to avoid interrupting reading
+        },
+      }
+    )
+  }, [topic, recordLastViewed])
+
+  // Flush unsaved note on unmount / topic change
+  useEffect(() => {
+    const currentTopicId = topicId
+    return () => {
+      if (noteTimerRef.current) {
+        clearTimeout(noteTimerRef.current)
+        noteTimerRef.current = null
+      }
+      if (latestNoteRef.current !== lastSavedNoteRef.current) {
+        saveNoteRef.current({
+          topicId: currentTopicId,
+          note: latestNoteRef.current,
+        })
+      }
+    }
+  }, [topicId])
+
+  const handleNoteChange = (value: string) => {
+    setNoteEdits({ topicId, value })
+    latestNoteRef.current = value
+    setNoteStatus('saving')
+
+    if (noteTimerRef.current) clearTimeout(noteTimerRef.current)
+    noteTimerRef.current = setTimeout(() => {
+      noteTimerRef.current = null
+      const toSave = latestNoteRef.current
+      if (toSave === lastSavedNoteRef.current) {
+        setNoteStatus('idle')
+        return
+      }
+      saveNote.mutate(
+        { topicId, note: toSave },
+        {
+          onSuccess: () => {
+            lastSavedNoteRef.current = toSave
+            setNoteStatus('saved')
+          },
+          onError: (err) => {
+            setNoteStatus('idle')
+            setActionError(translateError(err, 'SaveCaNote'))
+          },
+        }
+      )
+    }, NOTE_AUTOSAVE_MS)
+  }
+
+  const handleToggleRead = () => {
+    setActionError(null)
+    if (isRead) {
+      if (
+        review &&
+        review.events.length > 0 &&
+        !window.confirm(CA_UNDO_READ_CONFIRM_MESSAGE)
+      ) {
+        return
+      }
+    }
+    toggleRead.mutate(
+      { topicId, read: !isRead },
+      {
+        onError: (err) => {
+          setActionError(translateError(err, 'ToggleCaRead'))
+        },
+      }
+    )
+  }
+
+  const handleToggleSave = () => {
+    setActionError(null)
+    toggleSave.mutate(
+      { topicId, saved: !isSaved },
+      {
+        onError: (err) => {
+          setActionError(translateError(err, 'ToggleCaSave'))
+        },
+      }
+    )
+  }
 
   const { prev, next } = useMemo(
     () => getAdjacentTopicsInSubject(topics, topicId),
@@ -57,7 +205,7 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
   return (
     <AppLayout>
       <div className="space-y-5 max-w-3xl mx-auto">
-        <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/current-affairs"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
@@ -65,7 +213,22 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
             <ArrowLeft className="size-4" />
             <span>Back to Current Affairs</span>
           </Link>
+          <Link
+            href="/current-affairs/home"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
+          >
+            <span>Home</span>
+          </Link>
         </div>
+
+        {/* Action Error Banner */}
+        {actionError && (
+          <ErrorMessage
+            title={actionError.title}
+            message={actionError.message}
+            action={actionError.action}
+          />
+        )}
 
         {/* Loading State */}
         {isLoading && (
@@ -155,9 +318,64 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
                   ))}
                 </ul>
               </div>
+
+              {/* Read / Save actions */}
+              <div className="pt-2 border-t border-black/5 dark:border-white/10 flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleToggleRead}
+                  className={cn(
+                    'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer active:scale-[0.98]',
+                    isRead
+                      ? 'bg-white/80 dark:bg-white/[0.08] border border-white/70 dark:border-white/10 text-slate-900 dark:text-white'
+                      : 'shadow-sm'
+                  )}
+                  style={
+                    !isRead
+                      ? {
+                          backgroundColor: currentAccentColor,
+                          color: currentAccentForeground,
+                        }
+                      : undefined
+                  }
+                >
+                  <Check className="size-4" />
+                  <span>{isRead ? 'Read · Undo' : 'Mark read'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleToggleSave}
+                  className={cn(
+                    'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border transition-all cursor-pointer active:scale-[0.98]',
+                    isSaved
+                      ? 'border-transparent shadow-sm'
+                      : 'bg-white/75 dark:bg-white/[0.06] border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10'
+                  )}
+                  style={
+                    isSaved
+                      ? {
+                          backgroundColor: `${currentAccentColor}1A`,
+                          color: currentAccentColor,
+                        }
+                      : undefined
+                  }
+                >
+                  <Bookmark
+                    className={cn('size-4', isSaved && 'fill-current')}
+                  />
+                  <span>{isSaved ? 'Saved' : 'Save'}</span>
+                </button>
+
+                {isRead && review && (
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Revision due · {formatCaReviewDate(review.due_on)}
+                  </span>
+                )}
+              </div>
             </GlassCard>
 
-            {/* Cue Question Card (unscored in Phase 1) */}
+            {/* Cue Question Card (unscored in Phase 1/2) */}
             {topic.cue.prompt && (
               <GlassCard className="p-5 sm:p-7 space-y-4">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -222,6 +440,32 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
                 )}
               </GlassCard>
             )}
+
+            {/* Notes Card */}
+            <GlassCard className="p-5 sm:p-7 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  My Notes
+                </h2>
+                {noteStatus === 'saving' && (
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    Saving…
+                  </span>
+                )}
+                {noteStatus === 'saved' && (
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    Saved
+                  </span>
+                )}
+              </div>
+              <textarea
+                value={noteDraft}
+                onChange={(e) => handleNoteChange(e.target.value)}
+                placeholder="Write a memory cue…"
+                rows={4}
+                className="w-full rounded-2xl p-3.5 text-sm bg-white/75 dark:bg-white/[0.05] border border-white/70 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] resize-y"
+              />
+            </GlassCard>
 
             {/* Previous / Next within the same subject */}
             <div className="flex items-center justify-between gap-3">
