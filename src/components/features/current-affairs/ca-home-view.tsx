@@ -178,13 +178,27 @@ export function CaHomeView() {
               Current Affairs Home
             </h1>
           </div>
-          <Link
-            href="/current-affairs"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
-          >
-            <ArrowLeft className="size-4" />
-            <span>Browse topics</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/current-affairs"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
+            >
+              <ArrowLeft className="size-4" />
+              <span>Browse topics</span>
+            </Link>
+            <Link
+              href="/current-affairs/quiz"
+              className="inline-flex items-center px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
+            >
+              Mini Test
+            </Link>
+            <Link
+              href="/current-affairs/progress"
+              className="inline-flex items-center px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
+            >
+              Progress
+            </Link>
+          </div>
         </div>
 
         {/* Action Error */}

@@ -126,21 +126,33 @@ export function CaBrowseView() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             {!isLoading && !isError && (
-              <span className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 mr-1">
                 {topics.length} topics · Jan–Nov 2026
               </span>
             )}
             <Link
               href="/current-affairs/home"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition-all"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition-all"
               style={{
                 backgroundColor: currentAccentColor,
                 color: currentAccentForeground,
               }}
             >
               Home
+            </Link>
+            <Link
+              href="/current-affairs/quiz"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
+            >
+              Mini Test
+            </Link>
+            <Link
+              href="/current-affairs/progress"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
+            >
+              Progress
             </Link>
           </div>
         </div>
