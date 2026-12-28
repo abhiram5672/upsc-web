@@ -11,7 +11,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
-import { GlassCard } from '@/components/ui/glass-card'
+import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { ErrorMessage } from '@/components/shared/error-message'
 import { useCurrentAffairsCatalog } from '@/hooks/use-current-affairs'
 import {
@@ -37,6 +37,7 @@ export interface CaReaderViewProps {
 }
 
 const NOTE_AUTOSAVE_MS = 800
+const OPTION_LETTERS = ['a', 'b', 'c', 'd'] as const
 
 export function CaReaderView({ topicId }: CaReaderViewProps) {
   const { currentAccentColor, currentAccentForeground } = useAppTheme()
@@ -85,7 +86,6 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
   const noteDraft =
     noteEdits?.topicId === topicId ? noteEdits.value : serverNote
 
-  // Keep refs aligned with the latest rendered note value
   useEffect(() => {
     latestNoteRef.current = noteDraft
     if (noteEdits?.topicId !== topicId) {
@@ -93,7 +93,6 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
     }
   }, [noteDraft, noteEdits, serverNote, topicId])
 
-  // Record last viewed once per topic open
   useEffect(() => {
     if (!topic) return
     if (recordedTopicRef.current === topic.id) return
@@ -108,7 +107,6 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
     )
   }, [topic, recordLastViewed])
 
-  // Flush unsaved note on unmount / topic change
   useEffect(() => {
     const currentTopicId = topicId
     return () => {
@@ -204,20 +202,21 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
 
   return (
     <AppLayout>
-      <div className="space-y-5 max-w-3xl mx-auto">
+      <div className="space-y-4 max-w-4xl mx-auto pt-1">
+        {/* Top bar */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/current-affairs"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
+            className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-2 rounded-2xl text-sm font-semibold border-[1.2px] border-white/70 dark:border-white/14 bg-white/70 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
           >
             <ArrowLeft className="size-4" />
             <span>Back to Current Affairs</span>
           </Link>
           <Link
             href="/current-affairs/home"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
+            className="inline-flex items-center min-h-[38px] px-3.5 py-2 rounded-2xl text-sm font-semibold border-[1.2px] border-white/70 dark:border-white/14 bg-white/70 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
           >
-            <span>Home</span>
+            Home
           </Link>
         </div>
 
@@ -232,7 +231,7 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
 
         {/* Loading State */}
         {isLoading && (
-          <GlassCard className="p-5 sm:p-7 space-y-4 animate-pulse">
+          <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 space-y-4 animate-pulse">
             <div className="h-4 w-40 rounded bg-slate-300/60 dark:bg-white/10" />
             <div className="h-7 w-3/4 rounded bg-slate-300/60 dark:bg-white/10" />
             <div className="space-y-2 pt-2">
@@ -255,7 +254,7 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
 
         {/* Not Found */}
         {!isLoading && !isError && !topic && (
-          <GlassCard className="p-6 sm:p-8 text-center space-y-3">
+          <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 text-center space-y-3">
             <h1 className="text-lg font-bold text-slate-900 dark:text-white">
               Topic not found
             </h1>
@@ -264,7 +263,7 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
             </p>
             <Link
               href="/current-affairs"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold shadow-sm"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl text-sm font-semibold shadow-sm"
               style={{
                 backgroundColor: currentAccentColor,
                 color: currentAccentForeground,
@@ -278,56 +277,49 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
         {/* Topic Content */}
         {!isLoading && !isError && topic && (
           <>
-            <GlassCard className="p-5 sm:p-7 space-y-5">
-              {/* Meta badges */}
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                <span
-                  className="px-2.5 py-1 rounded-xl"
-                  style={{
-                    backgroundColor: currentAccentColor,
-                    color: currentAccentForeground,
-                  }}
-                >
-                  {formatCaMonthYear(topic.month, topic.year)}
-                </span>
-                <span className="px-2.5 py-1 rounded-xl bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200">
-                  {topic.subject}
-                </span>
+            {/* Card 1: Topic Header & Facts */}
+            <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 space-y-5">
+              <div className="space-y-2">
+                <p className="text-[11px] uppercase tracking-[0.08em] font-bold text-slate-500 dark:text-slate-400">
+                  {topic.subject} · {formatCaMonthYear(topic.month, topic.year)}
+                </p>
+                <h1 className="text-[clamp(24px,4vw,32px)] font-bold leading-tight tracking-[-0.02em] text-slate-900 dark:text-white whitespace-pre-line break-words">
+                  {cleanCaText(topic.title)}
+                </h1>
                 {topic.source_page !== null && (
-                  <span className="text-slate-500 dark:text-slate-400 font-medium">
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
                     Source page p. {topic.source_page}
-                  </span>
+                  </p>
                 )}
               </div>
 
-              {/* Title */}
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white whitespace-pre-line break-words">
-                {cleanCaText(topic.title)}
-              </h1>
-
-              {/* Facts */}
-              <div className="space-y-2.5">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div className="space-y-3 pt-2 border-t border-black/5 dark:border-white/10">
+                <h2 className="text-[11px] uppercase tracking-[0.08em] font-bold text-slate-500 dark:text-slate-400">
                   Key Facts
                 </h2>
-                <ul className="list-disc pl-5 space-y-2 text-sm sm:text-[15px] leading-relaxed text-slate-800 dark:text-slate-200">
+                <ul className="list-disc pl-5 space-y-3 text-sm sm:text-base leading-[1.75] text-slate-800 dark:text-slate-200">
                   {topic.facts.map((fact, idx) => (
-                    <li key={idx} className="whitespace-pre-line break-words">
+                    <li
+                      key={idx}
+                      className="pl-1 whitespace-pre-line break-words"
+                    >
                       {cleanCaText(fact)}
                     </li>
                   ))}
                 </ul>
               </div>
+            </GlassCard>
 
-              {/* Read / Save actions */}
-              <div className="pt-2 border-t border-black/5 dark:border-white/10 flex flex-wrap items-center gap-2.5">
+            {/* Card 2: Revision Controls & Notes (under facts, matching prompt point 8) */}
+            <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={handleToggleRead}
                   className={cn(
-                    'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer active:scale-[0.98]',
+                    'inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-2xl text-sm font-semibold transition-all cursor-pointer active:scale-[0.98]',
                     isRead
-                      ? 'bg-white/80 dark:bg-white/[0.08] border border-white/70 dark:border-white/10 text-slate-900 dark:text-white'
+                      ? 'border-[1.2px] border-white/70 dark:border-white/14 bg-white/70 dark:bg-white/[0.06] text-slate-900 dark:text-white'
                       : 'shadow-sm'
                   )}
                   style={
@@ -347,10 +339,10 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
                   type="button"
                   onClick={handleToggleSave}
                   className={cn(
-                    'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border transition-all cursor-pointer active:scale-[0.98]',
+                    'inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-2xl text-sm font-semibold border-[1.2px] transition-all cursor-pointer active:scale-[0.98]',
                     isSaved
-                      ? 'border-transparent shadow-sm'
-                      : 'bg-white/75 dark:bg-white/[0.06] border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10'
+                      ? 'border-transparent'
+                      : 'border-white/70 dark:border-white/14 bg-white/70 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10'
                   )}
                   style={
                     isSaved
@@ -368,25 +360,56 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
                 </button>
 
                 {isRead && review && (
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <span className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
                     Revision due · {formatCaReviewDate(review.due_on)}
                   </span>
                 )}
               </div>
+
+              <div className="space-y-2 pt-2 border-t border-black/5 dark:border-white/10">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="ca-reader-note"
+                    className="text-[11px] uppercase tracking-[0.08em] font-bold text-slate-500 dark:text-slate-400"
+                  >
+                    My Notes
+                  </label>
+                  {noteStatus === 'saving' && (
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      Saving…
+                    </span>
+                  )}
+                  {noteStatus === 'saved' && (
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      Saved
+                    </span>
+                  )}
+                </div>
+                <textarea
+                  id="ca-reader-note"
+                  value={noteDraft}
+                  onChange={(e) => handleNoteChange(e.target.value)}
+                  placeholder="Write a memory cue…"
+                  rows={4}
+                  className="w-full min-h-[120px] rounded-2xl p-3.5 text-sm bg-white/70 dark:bg-white/[0.05] border-[1.2px] border-black/10 dark:border-white/12 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] resize-y"
+                />
+              </div>
             </GlassCard>
 
-            {/* Cue Question Card (unscored in Phase 1/2) */}
+            {/* Card 3: Cue Question & Full-Width Choices */}
             {topic.cue.prompt && (
-              <GlassCard className="p-5 sm:p-7 space-y-4">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Quick Check
-                </h2>
-                <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white whitespace-pre-line break-words">
-                  {cleanCaText(topic.cue.prompt)}
-                </p>
+              <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 space-y-4">
+                <div className="space-y-1">
+                  <p className="text-[11px] uppercase tracking-[0.08em] font-bold text-slate-500 dark:text-slate-400">
+                    Check your recall
+                  </p>
+                  <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white whitespace-pre-line break-words">
+                    {cleanCaText(topic.cue.prompt)} …
+                  </p>
+                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {cueOptions.map((option) => {
+                <div className="space-y-2.5">
+                  {cueOptions.map((option, idx) => {
                     const isSelected = selectedOptionIndex === option.index
                     const showCorrect = revealed && option.isCorrect
                     const showWrong = revealed && isSelected && !option.isCorrect
@@ -397,9 +420,9 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
                         type="button"
                         onClick={() => setSelectedOptionIndex(option.index)}
                         className={cn(
-                          'w-full text-left px-4 py-3 rounded-2xl border text-sm font-medium transition-all flex items-center justify-between gap-2 cursor-pointer',
+                          'w-full text-left px-4 py-3.5 rounded-2xl border-[1.2px] text-sm font-medium transition-all flex items-center justify-between gap-3 cursor-pointer',
                           !revealed &&
-                            'border-white/70 dark:border-white/10 bg-white/70 dark:bg-white/[0.05] text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-white/10 active:scale-[0.99]',
+                            'border-black/5 dark:border-white/10 bg-white/55 dark:bg-white/[0.05] text-slate-800 dark:text-slate-100 hover:bg-white/85 dark:hover:bg-white/10 active:scale-[0.99]',
                           showCorrect &&
                             'border-emerald-500/70 bg-emerald-50/90 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 font-semibold',
                           showWrong &&
@@ -407,11 +430,16 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
                           revealed &&
                             !showCorrect &&
                             !showWrong &&
-                            'border-white/50 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] text-slate-500 dark:text-slate-400'
+                            'border-black/5 dark:border-white/10 bg-white/35 dark:bg-white/[0.03] text-slate-500 dark:text-slate-400'
                         )}
                       >
-                        <span className="whitespace-pre-line break-words">
-                          {cleanCaText(option.text)}
+                        <span className="flex items-start gap-2.5 min-w-0">
+                          <span className="font-bold shrink-0">
+                            ({OPTION_LETTERS[idx]})
+                          </span>
+                          <span className="whitespace-pre-line break-words">
+                            {cleanCaText(option.text)}
+                          </span>
                         </span>
                         {showCorrect && (
                           <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -425,8 +453,8 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
                 </div>
 
                 {revealed && (
-                  <div className="rounded-2xl p-4 bg-black/[0.03] dark:bg-white/[0.05] border border-black/5 dark:border-white/10 text-sm text-slate-700 dark:text-slate-200 space-y-1">
-                    <p className="font-semibold text-slate-900 dark:text-white">
+                  <GlassCardInner className="rounded-[1.8rem] p-4 space-y-1">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
                       Answer: {cleanCaText(topic.cue.answer)}
                     </p>
                     <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 whitespace-pre-line">
@@ -436,43 +464,17 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
                       </span>
                       .
                     </p>
-                  </div>
+                  </GlassCardInner>
                 )}
               </GlassCard>
             )}
 
-            {/* Notes Card */}
-            <GlassCard className="p-5 sm:p-7 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  My Notes
-                </h2>
-                {noteStatus === 'saving' && (
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                    Saving…
-                  </span>
-                )}
-                {noteStatus === 'saved' && (
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                    Saved
-                  </span>
-                )}
-              </div>
-              <textarea
-                value={noteDraft}
-                onChange={(e) => handleNoteChange(e.target.value)}
-                placeholder="Write a memory cue…"
-                rows={4}
-                className="w-full rounded-2xl p-3.5 text-sm bg-white/75 dark:bg-white/[0.05] border border-white/70 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] resize-y"
-              />
-            </GlassCard>
-
             {/* Previous / Next within the same subject */}
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3 pt-1">
               {prev ? (
                 <Link
                   href={`/current-affairs/${prev.id}`}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-semibold bg-white/80 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-white/10 transition-all max-w-[48%] min-w-0"
+                  className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-2xl text-sm font-semibold border-[1.2px] border-white/70 dark:border-white/14 bg-white/70 dark:bg-white/[0.06] text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-white/10 transition-all max-w-[48%] min-w-0"
                 >
                   <ArrowLeft className="size-4 shrink-0" />
                   <span className="truncate">Previous</span>
@@ -484,7 +486,7 @@ export function CaReaderView({ topicId }: CaReaderViewProps) {
               {next ? (
                 <Link
                   href={`/current-affairs/${next.id}`}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-semibold shadow-sm transition-all max-w-[48%] min-w-0"
+                  className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-2xl text-sm font-semibold shadow-sm transition-all max-w-[48%] min-w-0"
                   style={{
                     backgroundColor: currentAccentColor,
                     color: currentAccentForeground,

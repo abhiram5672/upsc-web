@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
-import { GlassCard } from '@/components/ui/glass-card'
+import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { ErrorMessage } from '@/components/shared/error-message'
 import { useCurrentAffairsCatalog } from '@/hooks/use-current-affairs'
 import {
@@ -165,36 +165,43 @@ export function CaHomeView() {
 
   const pct =
     summary.status.target > 0
-      ? Math.min(100, Math.round((summary.status.readToday * 100) / summary.status.target))
+      ? Math.min(
+          100,
+          Math.round((summary.status.readToday * 100) / summary.status.target)
+        )
       : 100
 
   return (
     <AppLayout>
-      <div className="space-y-5 max-w-4xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+      <div className="space-y-4 pt-1">
+        {/* Page Header (.top pattern) */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] uppercase tracking-[0.08em] font-bold text-slate-500 dark:text-slate-400 mb-1">
+              Daily plan
+            </p>
+            <h1 className="text-[clamp(26px,4vw,32px)] font-bold leading-tight tracking-[-0.02em] text-slate-900 dark:text-white">
               Current Affairs Home
             </h1>
           </div>
+
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/current-affairs"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-2 rounded-2xl text-sm font-semibold border-[1.2px] border-white/70 dark:border-white/14 bg-white/70 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
             >
               <ArrowLeft className="size-4" />
               <span>Browse topics</span>
             </Link>
             <Link
               href="/current-affairs/quiz"
-              className="inline-flex items-center px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
+              className="inline-flex items-center min-h-[38px] px-4 py-2 rounded-2xl text-sm font-semibold border-[1.2px] border-white/70 dark:border-white/14 bg-white/70 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
             >
               Mini Test
             </Link>
             <Link
               href="/current-affairs/progress"
-              className="inline-flex items-center px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
+              className="inline-flex items-center min-h-[38px] px-4 py-2 rounded-2xl text-sm font-semibold border-[1.2px] border-white/70 dark:border-white/14 bg-white/70 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
             >
               Progress
             </Link>
@@ -213,8 +220,8 @@ export function CaHomeView() {
         {/* Loading State */}
         {isLoading && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <GlassCard className="p-6 animate-pulse h-36" />
-            <GlassCard className="p-6 animate-pulse h-36" />
+            <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 animate-pulse h-40" />
+            <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 animate-pulse h-40" />
           </div>
         )}
 
@@ -233,36 +240,28 @@ export function CaHomeView() {
 
         {/* Active Revision Session */}
         {!isLoading && !isError && revisingTopic && revisingReview ? (
-          <GlassCard className="p-5 sm:p-7 space-y-5">
+          <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 space-y-5 max-w-4xl mx-auto">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                <span
-                  className="px-2.5 py-1 rounded-xl"
-                  style={{
-                    backgroundColor: currentAccentColor,
-                    color: currentAccentForeground,
-                  }}
-                >
-                  Revision · {formatCaMonthYear(revisingTopic.month, revisingTopic.year)}
-                </span>
-                <span className="px-2.5 py-1 rounded-xl bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200">
-                  {revisingTopic.subject}
-                </span>
+              <div className="space-y-1">
+                <p className="text-[11px] uppercase tracking-[0.08em] font-bold text-slate-500 dark:text-slate-400">
+                  Revision · {revisingTopic.subject} ·{' '}
+                  {formatCaMonthYear(revisingTopic.month, revisingTopic.year)}
+                </p>
+                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white whitespace-pre-line break-words">
+                  {cleanCaText(revisingTopic.title)}
+                </h2>
               </div>
               <button
                 type="button"
                 onClick={finishRevision}
-                className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                className="text-sm font-medium cursor-pointer"
+                style={{ color: currentAccentColor }}
               >
                 Finish later
               </button>
             </div>
 
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white whitespace-pre-line break-words">
-              {cleanCaText(revisingTopic.title)}
-            </h2>
-
-            <ul className="list-disc pl-5 space-y-2 text-sm sm:text-[15px] leading-relaxed text-slate-800 dark:text-slate-200">
+            <ul className="list-disc pl-5 space-y-2.5 text-sm sm:text-base leading-[1.75] text-slate-800 dark:text-slate-200">
               {revisingTopic.facts.map((fact, idx) => (
                 <li key={idx} className="whitespace-pre-line break-words">
                   {cleanCaText(fact)}
@@ -271,8 +270,8 @@ export function CaHomeView() {
             </ul>
 
             {revisingTopic.cue.prompt && (
-              <div className="rounded-2xl p-4 bg-black/[0.03] dark:bg-white/[0.05] border border-black/5 dark:border-white/10 space-y-1">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <GlassCardInner className="rounded-[1.8rem] p-4 space-y-1">
+                <p className="text-[11px] uppercase tracking-[0.08em] font-bold text-slate-500 dark:text-slate-400">
                   Memory Cue
                 </p>
                 <p className="text-sm font-medium text-slate-800 dark:text-slate-100 whitespace-pre-line">
@@ -282,26 +281,26 @@ export function CaHomeView() {
                   </span>
                   .
                 </p>
-              </div>
+              </GlassCardInner>
             )}
 
             {receiptDueOn ? (
-              <div className="space-y-4 pt-2 border-t border-black/5 dark:border-white/10">
-                <div className="rounded-2xl p-4 bg-black/[0.03] dark:bg-white/[0.05] border border-black/5 dark:border-white/10">
+              <div className="space-y-4 pt-3 border-t border-black/5 dark:border-white/10">
+                <GlassCardInner className="rounded-[1.8rem] p-4">
                   <p className="text-sm font-bold text-slate-900 dark:text-white">
                     Revision complete
                   </p>
                   <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
                     Next review · {formatCaReviewDate(receiptDueOn)}
                   </p>
-                </div>
+                </GlassCardInner>
 
                 <div className="flex flex-wrap items-center gap-2.5">
                   {summary.due.length > 0 ? (
                     <button
                       type="button"
                       onClick={startNextRevision}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm cursor-pointer"
+                      className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-2xl text-sm font-semibold shadow-sm cursor-pointer"
                       style={{
                         backgroundColor: currentAccentColor,
                         color: currentAccentForeground,
@@ -318,18 +317,23 @@ export function CaHomeView() {
                   <button
                     type="button"
                     onClick={finishRevision}
-                    className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 cursor-pointer"
+                    className="min-h-[42px] px-4 py-2 rounded-2xl text-sm font-semibold border-[1.2px] border-white/70 dark:border-white/14 bg-white/70 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 cursor-pointer"
                   >
                     Back to Home
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="space-y-3 pt-2 border-t border-black/5 dark:border-white/10">
-                <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                  How much did you recall?
-                </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="space-y-3 pt-3 border-t border-black/5 dark:border-white/10">
+                <div className="space-y-0.5">
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                    How much did you recall?
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                    Choose a rating to schedule your next review.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {CA_REVIEW_GRADES.map((label, gradeIdx) => {
                     const grade = gradeIdx as CaReviewGrade
                     const preview = nextReviewAfterRating(
@@ -342,14 +346,16 @@ export function CaHomeView() {
                         key={label}
                         type="button"
                         onClick={() => handleRate(grade)}
-                        className="rounded-2xl p-3.5 text-left border border-white/70 dark:border-white/10 bg-white/75 dark:bg-white/[0.06] hover:bg-white dark:hover:bg-white/10 transition-all cursor-pointer active:scale-[0.98]"
+                        className="text-left cursor-pointer rounded-[1.8rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]"
                       >
-                        <div className="text-sm font-bold text-slate-900 dark:text-white">
-                          {label}
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          {formatCaReviewDate(preview.dueOn)}
-                        </div>
+                        <GlassCardInner className="rounded-[1.8rem] p-3 sm:p-4 hover:bg-white/75 dark:hover:bg-white/[0.08] transition-colors">
+                          <div className="text-sm font-bold text-slate-900 dark:text-white">
+                            {label}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                            {formatCaReviewDate(preview.dueOn)}
+                          </div>
+                        </GlassCardInner>
                       </button>
                     )
                   })}
@@ -361,16 +367,16 @@ export function CaHomeView() {
           !isLoading &&
           !isError && (
             <>
-              {/* Daily Target + Due Revision Row */}
+              {/* Two-column Goal & Revision Row */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <GlassCard className="p-5 sm:p-6 space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 space-y-3">
+                  <p className="text-[11px] uppercase tracking-[0.08em] font-bold text-slate-500 dark:text-slate-400">
                     Daily target
                   </p>
-                  <div className="text-3xl font-bold text-slate-900 dark:text-white">
+                  <div className="text-[28px] font-bold leading-tight text-slate-900 dark:text-white">
                     {summary.status.readToday} / {summary.status.target}
                   </div>
-                  <div className="h-2 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
+                  <div className="h-2 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden my-2">
                     <div
                       className="h-full rounded-full transition-all"
                       style={{
@@ -379,20 +385,20 @@ export function CaHomeView() {
                       }}
                     />
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
                     {summary.status.remaining > 0
                       ? `${summary.status.remaining} left today`
                       : 'Goal reached'}{' '}
-                    · {summary.status.unreadCount} unread
+                    · {summary.status.unreadCount} unread · {pct}%
                   </p>
                 </GlassCard>
 
-                <GlassCard className="p-5 sm:p-6 flex flex-col justify-between gap-4">
+                <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 flex flex-col justify-between gap-4">
                   <div className="space-y-1">
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] uppercase tracking-[0.08em] font-bold text-slate-500 dark:text-slate-400">
                       Revision queue
                     </p>
-                    <div className="text-3xl font-bold text-slate-900 dark:text-white">
+                    <div className="text-[28px] font-bold leading-tight text-slate-900 dark:text-white">
                       {summary.due.length} due
                     </div>
                   </div>
@@ -401,7 +407,7 @@ export function CaHomeView() {
                     <button
                       type="button"
                       onClick={startNextRevision}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm cursor-pointer transition-all active:scale-[0.98]"
+                      className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-2xl text-sm font-semibold shadow-sm cursor-pointer transition-all active:scale-[0.98]"
                       style={{
                         backgroundColor: currentAccentColor,
                         color: currentAccentForeground,
@@ -421,47 +427,65 @@ export function CaHomeView() {
                 </GlassCard>
               </div>
 
-              {/* Progress Summary */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <GlassCard className="p-5 sm:p-6 space-y-1">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              {/* Summary Stat Tiles */}
+              <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(min(195px,100%),1fr))] gap-3">
+                <GlassCard className="rounded-[1.8rem] p-4 space-y-1">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Total read
                   </p>
-                  <div className="text-2xl font-bold text-slate-900 dark:text-white">
+                  <p className="text-[24px] sm:text-[28px] font-bold leading-tight text-slate-900 dark:text-white">
                     {summary.readCount} / {topics.length || 1070}
-                  </div>
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Jan–Nov topics
+                  </p>
                 </GlassCard>
 
-                <GlassCard className="p-5 sm:p-6 space-y-1">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <GlassCard className="rounded-[1.8rem] p-4 space-y-1">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Saved topics
                   </p>
-                  <div className="text-2xl font-bold text-slate-900 dark:text-white">
+                  <p className="text-[24px] sm:text-[28px] font-bold leading-tight text-slate-900 dark:text-white">
                     {summary.savedCount}
-                  </div>
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Bookmarked for review
+                  </p>
                 </GlassCard>
               </div>
 
               {/* Read by Month */}
-              <GlassCard className="p-5 sm:p-6 space-y-3">
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 space-y-3">
+                <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">
                   Read by month
                 </h2>
-                <div className="divide-y divide-black/5 dark:divide-white/10">
+                <div>
                   {CA_MONTHS.map((m) => {
                     const read = summary.readByMonth.get(m.month) ?? 0
                     const total = summary.totalByMonth.get(m.month) ?? 0
+                    const mPct = total > 0 ? Math.round((read * 100) / total) : 0
                     return (
                       <div
                         key={m.month}
-                        className="py-2 flex items-center justify-between text-sm"
+                        className="py-3 border-t border-black/5 dark:border-white/10 first:border-t-0 space-y-1.5"
                       >
-                        <span className="font-medium text-slate-700 dark:text-slate-200">
-                          {m.name} 2026
-                        </span>
-                        <span className="font-semibold text-slate-900 dark:text-white">
-                          {read} / {total}
-                        </span>
+                        <div className="flex items-center justify-between text-xs sm:text-sm">
+                          <span className="font-medium text-slate-800 dark:text-slate-200">
+                            {m.name} 2026
+                          </span>
+                          <span className="font-semibold text-slate-900 dark:text-white">
+                            {read} / {total}
+                          </span>
+                        </div>
+                        <div className="h-2 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all"
+                            style={{
+                              width: `${mPct}%`,
+                              backgroundColor: currentAccentColor,
+                            }}
+                          />
+                        </div>
                       </div>
                     )
                   })}
