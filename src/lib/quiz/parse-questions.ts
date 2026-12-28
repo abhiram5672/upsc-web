@@ -1,11 +1,69 @@
 import { QUIZ_PARSER_CONFIG } from './config'
 import type { OptionLetter, ParsedQuestion, QuizOption } from './types'
 
+type OptionStyle = 'paren' | 'lower_paren' | 'upper_dot' | 'upper_paren'
+
 const PAPER_START_ONE_REGEX = /^\s*(?:Q\s*1\s*[.)]|1\s*[.)]\s)/
 const QUESTION_START_REGEX = /^\s*(?:Q\s*(\d{1,3})\s*[.)]\s*|(\d{1,3})\s*[.)]\s+)(.*)$/
-const OPTION_START_REGEX = /^\s*\(([a-e])\)\s*(.*)$/
-const OPTION_A_REGEX = /^\s*\(a\)/
-const OPTION_D_REGEX = /^\s*\(d\)/
+
+const OPTION_STYLE_PATTERNS: ReadonlyArray<{
+  style: OptionStyle
+  label: string
+  regex: RegExp
+  aRegex: RegExp
+  dRegex: RegExp
+}> = [
+  {
+    style: 'paren',
+    label: '(a)',
+    regex: /^\s*\(([a-e])\)\s*(.*)$/,
+    aRegex: /^\s*\(a\)/,
+    dRegex: /^\s*\(d\)/,
+  },
+  {
+    style: 'lower_paren',
+    label: 'a)',
+    regex: /^\s*([a-e])\)(?:\s+(.*)|\s*$)/,
+    aRegex: /^\s*a\)(?:\s|$)/,
+    dRegex: /^\s*d\)(?:\s|$)/,
+  },
+  {
+    style: 'upper_dot',
+    label: 'A.',
+    regex: /^\s*([A-E])\.(?:\s+(.*)|\s*$)/,
+    aRegex: /^\s*A\.(?:\s|$)/,
+    dRegex: /^\s*D\.(?:\s|$)/,
+  },
+  {
+    style: 'upper_paren',
+    label: 'A)',
+    regex: /^\s*([A-E])\)(?:\s+(.*)|\s*$)/,
+    aRegex: /^\s*A\)(?:\s|$)/,
+    dRegex: /^\s*D\)(?:\s|$)/,
+  },
+]
+
+interface OptionMatch {
+  style: OptionStyle
+  label: string
+  letter: OptionLetter
+  text: string
+}
+
+function matchOptionLine(line: string): OptionMatch | null {
+  for (const entry of OPTION_STYLE_PATTERNS) {
+    const match = line.match(entry.regex)
+    if (match) {
+      return {
+        style: entry.style,
+        label: entry.label,
+        letter: match[1].toLowerCase() as OptionLetter,
+        text: (match[2] ?? '').trim(),
+      }
+    }
+  }
+  return null
+}
 
 function cleanInlineWhitespace(value: string): string {
   return value.replace(/\s+/g, ' ').trim()
@@ -36,13 +94,16 @@ export function findPaperStartIndex(lines: string[]): number {
   for (let i = 0; i < lines.length; i++) {
     if (!PAPER_START_ONE_REGEX.test(lines[i])) continue
     const end = Math.min(lines.length, i + lookahead + 1)
-    let hasA = false
-    let hasD = false
 
-    for (let j = i + 1; j < end; j++) {
-      if (OPTION_A_REGEX.test(lines[j])) hasA = true
-      if (OPTION_D_REGEX.test(lines[j])) hasD = true
-      if (hasA && hasD) return i
+    for (const entry of OPTION_STYLE_PATTERNS) {
+      let hasA = false
+      let hasD = false
+
+      for (let j = i + 1; j < end; j++) {
+        if (entry.aRegex.test(lines[j])) hasA = true
+        if (entry.dRegex.test(lines[j])) hasD = true
+        if (hasA && hasD) return i
+      }
     }
   }
 
@@ -82,6 +143,8 @@ export function parseQuestions(rawLines: string[]): {
   } | null = null
   let lastAcceptedNumber = 0
   let inOptions = false
+  let paperOptionStyle: { style: OptionStyle; label: string } | null = null
+  const warnedMixedStyles = new Set<OptionStyle>()
 
   const finalizeCurrent = () => {
     if (!current) return
@@ -196,22 +259,35 @@ export function parseQuestions(rawLines: string[]): {
 
     if (!current) continue
 
-    const optMatch = line.match(OPTION_START_REGEX)
+    const optMatch = matchOptionLine(line)
     if (optMatch) {
-      const letter = optMatch[1].toLowerCase() as OptionLetter
-      const optText = optMatch[2].trim()
-      const expectedNextIndex = current.options.length
+      if (!paperOptionStyle) {
+        paperOptionStyle = { style: optMatch.style, label: optMatch.label }
+      }
 
-      // Accept sequential option letters (a, b, c, d, e) up to 5 options
-      const order: OptionLetter[] = ['a', 'b', 'c', 'd', 'e']
-      if (
-        expectedNextIndex < 5 &&
-        (letter === order[expectedNextIndex] ||
-          !current.options.some((o) => o.key === letter))
-      ) {
-        current.options.push({ key: letter, text: optText })
-        inOptions = true
-        continue
+      if (optMatch.style !== paperOptionStyle.style) {
+        if (!warnedMixedStyles.has(optMatch.style)) {
+          warnedMixedStyles.add(optMatch.style)
+          warnings.push(
+            `Mixed option markers detected: using "${paperOptionStyle.label}" style and ignoring "${optMatch.label}" markers.`
+          )
+        }
+      } else {
+        const letter = optMatch.letter
+        const optText = optMatch.text
+        const expectedNextIndex = current.options.length
+
+        // Accept sequential option letters (a, b, c, d, e) up to 5 options
+        const order: OptionLetter[] = ['a', 'b', 'c', 'd', 'e']
+        if (
+          expectedNextIndex < 5 &&
+          (letter === order[expectedNextIndex] ||
+            !current.options.some((o) => o.key === letter))
+        ) {
+          current.options.push({ key: letter, text: optText })
+          inOptions = true
+          continue
+        }
       }
     }
 
