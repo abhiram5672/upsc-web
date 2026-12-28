@@ -7,7 +7,7 @@ import {
 } from '../src/components/layout/mobile-bottom-nav'
 
 describe('Mobile Bottom Navigation: splitMobileNavItems', () => {
-  it('splits NAV_ITEMS into the 4 default primary items (Today, Focus, Revise, Try Again) and all remaining overflow items', () => {
+  it('splits NAV_ITEMS into the 4 default primary items (Today, Focus, CA, Revise) and all remaining overflow items', () => {
     const { primary, overflow } = splitMobileNavItems(NAV_ITEMS)
 
     assert.strictEqual(primary.length, 4)
@@ -17,8 +17,9 @@ describe('Mobile Bottom Navigation: splitMobileNavItems', () => {
     )
     assert.deepStrictEqual(
       primary.map((i) => i.label),
-      ['Today', 'Focus', 'Revise', 'Try Again']
+      ['Today', 'Focus', 'CA', 'Revise']
     )
+    assert.ok(overflow.some((i) => i.id === 'quiz' && i.label === 'Try Again'))
 
     assert.strictEqual(overflow.length, NAV_ITEMS.length - 4)
 

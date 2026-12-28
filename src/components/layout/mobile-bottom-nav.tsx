@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
  * Default primary navigation IDs shown directly in the mobile bottom bar.
  * Any other item in NAV_ITEMS automatically goes into the "More" panel.
  */
-export const MOBILE_PRIMARY_NAV_IDS = ['today', 'focus', 'revise', 'quiz'] as const
+export const MOBILE_PRIMARY_NAV_IDS = ['today', 'focus', 'ca', 'revise'] as const
 
 export interface MobileNavItem {
   id: string
