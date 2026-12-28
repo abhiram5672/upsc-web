@@ -3,7 +3,7 @@
 import React, { useMemo } from 'react'
 import Link from 'next/link'
 import { AppLayout } from '@/components/layout/app-layout'
-import { GlassCard } from '@/components/ui/glass-card'
+import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { ErrorMessage } from '@/components/shared/error-message'
 import { useCurrentAffairsCatalog } from '@/hooks/use-current-affairs'
 import { useCurrentAffairsUserData } from '@/hooks/use-current-affairs-progress'
@@ -140,21 +140,28 @@ export function CaProgressView() {
 
   return (
     <AppLayout>
-      <div className="space-y-5 max-w-4xl mx-auto">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Current Affairs Progress
-          </h1>
-          <div className="flex items-center gap-2">
+      <div className="space-y-4 pt-1">
+        {/* Page Header (.top pattern) */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] uppercase tracking-[0.08em] font-bold text-slate-500 dark:text-slate-400 mb-1">
+              Coverage & history
+            </p>
+            <h1 className="text-[clamp(26px,4vw,32px)] font-bold leading-tight tracking-[-0.02em] text-slate-900 dark:text-white">
+              Current Affairs Progress
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/current-affairs/home"
-              className="inline-flex items-center px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
+              className="inline-flex items-center min-h-[38px] px-4 py-2 rounded-2xl text-sm font-semibold border-[1.2px] border-white/70 dark:border-white/14 bg-white/70 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
             >
               Home
             </Link>
             <Link
               href="/current-affairs/quiz"
-              className="inline-flex items-center px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
+              className="inline-flex items-center min-h-[38px] px-4 py-2 rounded-2xl text-sm font-semibold border-[1.2px] border-white/70 dark:border-white/14 bg-white/70 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
             >
               Mini Test
             </Link>
@@ -162,9 +169,12 @@ export function CaProgressView() {
         </div>
 
         {isLoading && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(min(195px,100%),1fr))] gap-3">
             {Array.from({ length: 4 }).map((_, idx) => (
-              <GlassCard key={idx} className="p-5 animate-pulse h-24" />
+              <GlassCard
+                key={idx}
+                className="rounded-[1.8rem] p-4 animate-pulse h-24"
+              />
             ))}
           </div>
         )}
@@ -184,13 +194,13 @@ export function CaProgressView() {
 
         {!isLoading && !isError && (
           <>
-            {/* Top Summary Tiles */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <GlassCard className="p-4 sm:p-5 space-y-1">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            {/* Top Summary Tiles (.tiles pattern) */}
+            <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(min(195px,100%),1fr))] gap-3">
+              <GlassCard className="rounded-[1.8rem] p-4 space-y-1">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Combined coverage
                 </p>
-                <p className="text-2xl font-bold text-slate-900 dark:text-white">
+                <p className="text-[24px] sm:text-[28px] font-bold leading-tight text-slate-900 dark:text-white">
                   {stats.coveragePct}%
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -198,11 +208,11 @@ export function CaProgressView() {
                 </p>
               </GlassCard>
 
-              <GlassCard className="p-4 sm:p-5 space-y-1">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <GlassCard className="rounded-[1.8rem] p-4 space-y-1">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Pending
                 </p>
-                <p className="text-2xl font-bold text-slate-900 dark:text-white">
+                <p className="text-[24px] sm:text-[28px] font-bold leading-tight text-slate-900 dark:text-white">
                   {stats.pending}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -210,11 +220,11 @@ export function CaProgressView() {
                 </p>
               </GlassCard>
 
-              <GlassCard className="p-4 sm:p-5 space-y-1">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <GlassCard className="rounded-[1.8rem] p-4 space-y-1">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Quiz attempts
                 </p>
-                <p className="text-2xl font-bold text-slate-900 dark:text-white">
+                <p className="text-[24px] sm:text-[28px] font-bold leading-tight text-slate-900 dark:text-white">
                   {attempts.length}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -222,11 +232,11 @@ export function CaProgressView() {
                 </p>
               </GlassCard>
 
-              <GlassCard className="p-4 sm:p-5 space-y-1">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <GlassCard className="rounded-[1.8rem] p-4 space-y-1">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Last accuracy
                 </p>
-                <p className="text-2xl font-bold text-slate-900 dark:text-white">
+                <p className="text-[24px] sm:text-[28px] font-bold leading-tight text-slate-900 dark:text-white">
                   {stats.lastAccuracyLabel}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -235,58 +245,64 @@ export function CaProgressView() {
               </GlassCard>
             </div>
 
-            {/* Review Stats (matches reviewStats in Revizora_CA_v19.html lines 119–122) */}
-            <GlassCard className="p-5 sm:p-6 space-y-4">
+            {/* Review Stats */}
+            <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                   Revision
                 </h2>
                 <Link
                   href="/current-affairs/home"
-                  className="text-xs font-semibold underline text-slate-600 dark:text-slate-300"
+                  className="text-sm font-semibold"
+                  style={{ color: currentAccentColor }}
                 >
                   Open revision queue
                 </Link>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-2xl p-4 bg-black/[0.03] dark:bg-white/[0.05] space-y-0.5">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(min(195px,100%),1fr))] gap-3">
+                <GlassCardInner className="rounded-[1.8rem] p-3 sm:p-4 space-y-0.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Revised today
                   </p>
-                  <p className="text-xl font-bold text-slate-900 dark:text-white">
+                  <p className="text-xl sm:text-[28px] font-bold leading-tight text-slate-900 dark:text-white">
                     {stats.revisedToday}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {stats.totalReviews} total reviews
                   </p>
-                </div>
-                <div className="rounded-2xl p-4 bg-black/[0.03] dark:bg-white/[0.05] space-y-0.5">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                </GlassCardInner>
+
+                <GlassCardInner className="rounded-[1.8rem] p-3 sm:p-4 space-y-0.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Due now
                   </p>
-                  <p className="text-xl font-bold text-slate-900 dark:text-white">
+                  <p className="text-xl sm:text-[28px] font-bold leading-tight text-slate-900 dark:text-white">
                     {stats.dueCount}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {stats.overdueCount} overdue
                   </p>
-                </div>
-                <div className="rounded-2xl p-4 bg-black/[0.03] dark:bg-white/[0.05] space-y-0.5">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                </GlassCardInner>
+
+                <GlassCardInner className="rounded-[1.8rem] p-3 sm:p-4 space-y-0.5 col-span-2 sm:col-span-1">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Reviewed topics
                   </p>
-                  <p className="text-xl font-bold text-slate-900 dark:text-white">
+                  <p className="text-xl sm:text-[28px] font-bold leading-tight text-slate-900 dark:text-white">
                     {stats.reviewedTopics}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {Math.max(0, stats.reviewRecordsCount - stats.reviewedTopics)}{' '}
+                    {Math.max(
+                      0,
+                      stats.reviewRecordsCount - stats.reviewedTopics
+                    )}{' '}
                     never revised
                   </p>
-                </div>
+                </GlassCardInner>
               </div>
 
-              <div className="h-2 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
+              <div className="h-2 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all"
                   style={{
@@ -304,15 +320,18 @@ export function CaProgressView() {
               </div>
 
               <details className="text-sm text-slate-700 dark:text-slate-200">
-                <summary className="cursor-pointer font-semibold text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                <summary
+                  className="cursor-pointer font-semibold text-sm"
+                  style={{ color: currentAccentColor }}
+                >
                   Recall ratings and upcoming reviews
                 </summary>
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
+                  <div className="divide-y divide-black/5 dark:divide-white/10">
                     {CA_REVIEW_GRADES.map((label, idx) => (
                       <div
                         key={label}
-                        className="flex items-center justify-between text-xs sm:text-sm"
+                        className="py-2 flex items-center justify-between text-xs sm:text-sm"
                       >
                         <span>{label}</span>
                         <span className="font-bold">
@@ -321,14 +340,14 @@ export function CaProgressView() {
                       </div>
                     ))}
                   </div>
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <div className="divide-y divide-black/5 dark:divide-white/10">
+                    <p className="pb-2 text-[11px] uppercase tracking-[0.08em] font-bold text-slate-500 dark:text-slate-400">
                       Next seven days
                     </p>
                     {stats.nextSevenDays.map(({ day, count }) => (
                       <div
                         key={day}
-                        className="flex items-center justify-between text-xs sm:text-sm"
+                        className="py-2 flex items-center justify-between text-xs sm:text-sm"
                       >
                         <span>{formatCaReviewDate(day)}</span>
                         <span className="font-bold">{count}</span>
@@ -339,39 +358,52 @@ export function CaProgressView() {
               </details>
             </GlassCard>
 
-            {/* Monthly & Subject Coverage */}
+            {/* Two-column Monthly & Subject Coverage */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <GlassCard className="p-5 sm:p-6 space-y-3">
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 space-y-3">
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                   Monthly coverage
                 </h2>
-                <div className="divide-y divide-black/5 dark:divide-white/10">
+                <div>
                   {CA_MONTHS.map((m) => {
                     const read = stats.readByMonth.get(m.month) ?? 0
                     const total = stats.totalByMonth.get(m.month) ?? 0
                     const pending = Math.max(0, total - read)
+                    const pct =
+                      total > 0 ? Math.round((read * 100) / total) : 0
                     return (
                       <div
                         key={m.month}
-                        className="py-2 flex items-center justify-between text-xs sm:text-sm"
+                        className="py-3 border-t border-black/5 dark:border-white/10 first:border-t-0 space-y-1.5"
                       >
-                        <span className="font-medium text-slate-700 dark:text-slate-200">
-                          {m.name}
-                        </span>
-                        <span className="text-slate-500 dark:text-slate-400">
-                          {read} read · {pending} pending
-                        </span>
+                        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
+                          <span className="font-semibold text-slate-800 dark:text-slate-100">
+                            {m.name}
+                          </span>
+                          <span className="text-xs text-slate-500 dark:text-slate-400">
+                            {read} read · {pending} pending
+                          </span>
+                        </div>
+                        <div className="h-2 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all"
+                            style={{
+                              width: `${pct}%`,
+                              backgroundColor: currentAccentColor,
+                            }}
+                          />
+                        </div>
                       </div>
                     )
                   })}
                 </div>
               </GlassCard>
 
-              <GlassCard className="p-5 sm:p-6 space-y-3">
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 space-y-3">
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                   Subject coverage
                 </h2>
-                <div className="space-y-3">
+                <div>
                   {subjects.map((subject) => {
                     const read = stats.readBySubject.get(subject.id) ?? 0
                     const total = stats.totalBySubject.get(subject.id) ?? 0
@@ -379,7 +411,10 @@ export function CaProgressView() {
                     const pct =
                       total > 0 ? Math.round((read * 100) / total) : 0
                     return (
-                      <div key={subject.id} className="space-y-1">
+                      <div
+                        key={subject.id}
+                        className="py-3 border-t border-black/5 dark:border-white/10 first:border-t-0 space-y-1.5"
+                      >
                         <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
                           <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
                             {subject.name}
@@ -388,7 +423,7 @@ export function CaProgressView() {
                             {read} read · {pending} pending
                           </span>
                         </div>
-                        <div className="h-2 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
+                        <div className="h-2 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
                           <div
                             className="h-full rounded-full transition-all"
                             style={{
@@ -405,8 +440,8 @@ export function CaProgressView() {
             </div>
 
             {/* Attempt History */}
-            <GlassCard className="p-5 sm:p-6 space-y-3">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 space-y-3">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                 Attempt history
               </h2>
               {attempts.length === 0 ? (
@@ -414,11 +449,11 @@ export function CaProgressView() {
                   No mini test attempts yet.
                 </p>
               ) : (
-                <div className="divide-y divide-black/5 dark:divide-white/10">
+                <div>
                   {attempts.map((attempt) => (
                     <div
                       key={attempt.id}
-                      className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm"
+                      className="py-3 border-t border-black/5 dark:border-white/10 first:border-t-0 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm"
                     >
                       <div className="space-y-0.5">
                         <p className="font-semibold text-slate-900 dark:text-white">
@@ -449,7 +484,7 @@ export function CaProgressView() {
                   type="button"
                   disabled={isFetchingNextPage}
                   onClick={() => fetchNextPage()}
-                  className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50"
+                  className="min-h-[38px] px-4 py-2 rounded-2xl text-sm font-semibold border-[1.2px] border-white/70 dark:border-white/14 bg-white/70 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50"
                 >
                   {isFetchingNextPage ? 'Loading…' : 'Load more'}
                 </button>

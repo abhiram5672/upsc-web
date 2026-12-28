@@ -4,15 +4,16 @@ import React, { useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
   ArrowLeft,
+  Bookmark,
+  BookOpen,
+  Calendar,
+  Check,
   ChevronRight,
   Search,
   X,
-  Calendar,
-  BookOpen,
-  FileText,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/app-layout'
-import { GlassCard } from '@/components/ui/glass-card'
+import { GlassCard, GlassCardInner } from '@/components/ui/glass-card'
 import { ErrorMessage } from '@/components/shared/error-message'
 import { useCurrentAffairsCatalog } from '@/hooks/use-current-affairs'
 import { useCurrentAffairsUserData } from '@/hooks/use-current-affairs-progress'
@@ -58,6 +59,11 @@ export function CaBrowseView() {
     }
     return { total: counts, read: readCounts }
   }, [topics, progressMap])
+
+  const totalRead = useMemo(
+    () => topics.filter((t) => Boolean(progressMap[t.id]?.read_on)).length,
+    [topics, progressMap]
+  )
 
   const subjectCardsForMonth = useMemo(() => {
     if (selectedMonth === null) return []
@@ -115,84 +121,126 @@ export function CaBrowseView() {
     ? translateError(error, 'CurrentAffairsCatalog')
     : null
 
+  const renderTopicRow = (topic: CaTopic) => {
+    const p = progressMap[topic.id]
+    const isRead = Boolean(p?.read_on)
+    const isSaved = Boolean(p?.saved)
+
+    return (
+      <Link
+        key={topic.id}
+        href={`/current-affairs/${topic.id}`}
+        className="flex items-center gap-3 py-3.5 px-1.5 border-t border-black/5 dark:border-white/10 first:border-t-0 hover:bg-black/[0.025] dark:hover:bg-white/[0.04] transition-colors group"
+      >
+        <span
+          className="size-8 sm:size-10 rounded-full flex items-center justify-center shrink-0 text-xs font-semibold"
+          style={{
+            backgroundColor: `${currentAccentColor}1A`,
+            color: currentAccentColor,
+          }}
+        >
+          {isRead ? <Check className="size-4" /> : topic.sort_order}
+        </span>
+
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-white whitespace-pre-line break-words">
+            {cleanCaText(topic.title)}
+          </span>
+          <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+            {topic.subject} · {formatCaMonthYear(topic.month, topic.year)}
+            {topic.source_page !== null ? ` · p. ${topic.source_page}` : ''}
+          </span>
+        </span>
+
+        <span className="shrink-0 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white">
+          {isSaved && (
+            <Bookmark
+              className="size-3.5 fill-current"
+              style={{ color: currentAccentColor }}
+            />
+          )}
+          <span>{isRead ? 'Read' : 'Open'}</span>
+          <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+        </span>
+      </Link>
+    )
+  }
+
   return (
     <AppLayout>
-      <div className="space-y-5">
-        {/* Page Heading */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+      <div className="space-y-4">
+        {/* Page Header (.top pattern) */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-1">
+          <div className="min-w-0">
+            <p className="text-[11px] uppercase tracking-[0.08em] font-bold text-slate-500 dark:text-slate-400 mb-1">
+              2026 · Prelims Precise
+            </p>
+            <h1 className="text-[clamp(26px,4vw,32px)] font-bold leading-tight tracking-[-0.02em] text-slate-900 dark:text-white">
               Current Affairs
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {!isLoading && !isError && (
-              <span className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 mr-1">
-                {topics.length} topics · Jan–Nov 2026
-              </span>
+          <div className="relative w-full sm:max-w-[300px]">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search title or subject…"
+              aria-label="Search current affairs by title or subject"
+              className="w-full min-h-[42px] pl-10 pr-10 py-2 rounded-2xl text-sm bg-white/80 dark:bg-white/[0.06] border-[1.2px] border-white/70 dark:border-white/14 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] transition-all"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
             )}
-            <Link
-              href="/current-affairs/home"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition-all"
-              style={{
-                backgroundColor: currentAccentColor,
-                color: currentAccentForeground,
-              }}
-            >
-              Home
-            </Link>
-            <Link
-              href="/current-affairs/quiz"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
-            >
-              Mini Test
-            </Link>
-            <Link
-              href="/current-affairs/progress"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
-            >
-              Progress
-            </Link>
           </div>
         </div>
 
-        {/* Search Box */}
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by title or subject..."
-            aria-label="Search current affairs by title or subject"
-            className="w-full pl-10 pr-10 py-2.5 rounded-2xl text-sm bg-white/80 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] backdrop-blur-md transition-all"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear search"
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-            >
-              <X className="size-4" />
-            </button>
-          )}
+        {/* Sub-page links */}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/current-affairs/home"
+            className="inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-2xl text-sm font-semibold shadow-sm transition-all active:scale-[0.98]"
+            style={{
+              backgroundColor: currentAccentColor,
+              color: currentAccentForeground,
+            }}
+          >
+            Home
+          </Link>
+          <Link
+            href="/current-affairs/quiz"
+            className="inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-2xl text-sm font-semibold border-[1.2px] border-white/70 dark:border-white/14 bg-white/70 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
+          >
+            Mini Test
+          </Link>
+          <Link
+            href="/current-affairs/progress"
+            className="inline-flex items-center justify-center min-h-[38px] px-4 py-2 rounded-2xl text-sm font-semibold border-[1.2px] border-white/70 dark:border-white/14 bg-white/70 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all"
+          >
+            Progress
+          </Link>
         </div>
 
         {/* Loading State */}
         {isLoading && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <GlassCard
-                key={idx}
-                className="p-4 sm:p-5 animate-pulse"
-              >
-                <div className="h-4 w-24 rounded bg-slate-300/60 dark:bg-white/10 mb-3" />
-                <div className="h-3 w-16 rounded bg-slate-200/60 dark:bg-white/5" />
-              </GlassCard>
-            ))}
-          </div>
+          <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6">
+            <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(min(195px,100%),1fr))] gap-3">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <GlassCardInner
+                  key={idx}
+                  className="rounded-[1.8rem] p-3 sm:p-4 animate-pulse h-28"
+                />
+              ))}
+            </div>
+          </GlassCard>
         )}
 
         {/* Error State */}
@@ -205,211 +253,222 @@ export function CaBrowseView() {
           />
         )}
 
-        {/* Content */}
+        {/* Main Content */}
         {!isLoading && !isError && (
           <>
             {isSearching ? (
-              <div className="space-y-3">
-                <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
-                  {searchResults.length}{' '}
-                  {searchResults.length === 1 ? 'result' : 'results'} for &ldquo;
-                  {trimmedQuery}&rdquo;
-                </p>
+              <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-white">
+                    Search results · {searchResults.length}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="text-sm font-medium cursor-pointer"
+                    style={{ color: currentAccentColor }}
+                  >
+                    Clear search
+                  </button>
+                </div>
 
                 {searchResults.length === 0 ? (
-                  <GlassCard className="p-8 text-center">
-                    <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-                      No matching topics found.
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      Try another keyword from a topic title or subject name.
-                    </p>
-                  </GlassCard>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 py-4">
+                    No matching topics. Try another keyword from a topic title or subject name.
+                  </p>
                 ) : (
-                  <div className="space-y-2.5">
-                    {searchResults.map((topic) => (
-                      <Link
-                        key={topic.id}
-                        href={`/current-affairs/${topic.id}`}
-                        className="block group"
-                      >
-                        <GlassCard className="p-4 flex items-center justify-between gap-3 transition-all hover:bg-white/90 dark:hover:bg-white/[0.09] active:scale-[0.99]">
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white whitespace-pre-line break-words">
-                              {cleanCaText(topic.title)}
-                            </p>
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-                              <span>{formatCaMonthYear(topic.month, topic.year)}</span>
-                              <span aria-hidden="true">·</span>
-                              <span>{topic.subject}</span>
-                            </div>
-                          </div>
-                          <ChevronRight className="size-4 shrink-0 text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-transform group-hover:translate-x-0.5" />
-                        </GlassCard>
-                      </Link>
-                    ))}
-                  </div>
+                  <div>{searchResults.map(renderTopicRow)}</div>
                 )}
-              </div>
+              </GlassCard>
             ) : selectedMonth === null ? (
-              /* Level 1: Month Cards */
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                {CA_MONTHS.map((m) => {
-                  const count = monthCounts.total.get(m.month) ?? 0
-                  const readCount = monthCounts.read.get(m.month) ?? 0
-                  return (
-                    <button
-                      key={m.month}
-                      type="button"
-                      onClick={() => handleSelectMonth(m.month)}
-                      className="text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] rounded-3xl"
-                    >
-                      <GlassCard className="p-4 sm:p-5 h-full flex items-center justify-between gap-3 transition-all hover:bg-white/90 dark:hover:bg-white/[0.09] active:scale-[0.98]">
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          <div
-                            className="size-10 rounded-2xl flex items-center justify-center shrink-0 shadow-xs"
-                            style={{
-                              backgroundColor: `${currentAccentColor}1A`,
-                              color: currentAccentColor,
-                            }}
-                          >
-                            <Calendar className="size-5" />
+              /* Level 1: Month Cards Grid */
+              <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold"
+                    style={{
+                      backgroundColor: `${currentAccentColor}14`,
+                      color: currentAccentColor,
+                    }}
+                  >
+                    <Calendar className="size-3.5" />
+                    Jan–Nov 2026
+                  </span>
+                  <span className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                    {totalRead} of {topics.length} read · {Math.max(0, topics.length - totalRead)} pending
+                  </span>
+                </div>
+
+                <div>
+                  <h2 className="text-lg sm:text-[22px] font-semibold text-slate-900 dark:text-white">
+                    Choose a month
+                  </h2>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                    Choose a month to see its subjects.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(min(195px,100%),1fr))] gap-3">
+                  {CA_MONTHS.map((m) => {
+                    const count = monthCounts.total.get(m.month) ?? 0
+                    const readCount = monthCounts.read.get(m.month) ?? 0
+                    const pct =
+                      count > 0 ? Math.round((readCount * 100) / count) : 0
+                    const pending = Math.max(0, count - readCount)
+
+                    return (
+                      <button
+                        key={m.month}
+                        type="button"
+                        onClick={() => handleSelectMonth(m.month)}
+                        className="text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] rounded-[1.8rem] group"
+                      >
+                        <GlassCardInner className="rounded-[1.8rem] p-3 sm:p-4 h-full hover:bg-white/75 dark:hover:bg-white/[0.08] transition-colors">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className="size-9 sm:size-10 rounded-full flex items-center justify-center shrink-0"
+                              style={{
+                                backgroundColor: `${currentAccentColor}1A`,
+                                color: currentAccentColor,
+                              }}
+                            >
+                              <Calendar className="size-4 sm:size-5" />
+                            </span>
+                            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                              {pct}%
+                            </span>
                           </div>
-                          <div className="min-w-0">
-                            <h2 className="text-base font-bold text-slate-900 dark:text-white truncate">
-                              {m.name} 2026
-                            </h2>
-                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                              {readCount} / {count} read
-                            </p>
+
+                          <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white mt-3">
+                            {m.name} 2026
+                          </h3>
+
+                          <div className="h-2 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden my-2.5">
+                            <div
+                              className="h-full rounded-full transition-all"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: currentAccentColor,
+                              }}
+                            />
                           </div>
-                        </div>
-                        <ChevronRight className="size-4 shrink-0 text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-transform group-hover:translate-x-0.5" />
-                      </GlassCard>
-                    </button>
-                  )
-                })}
-              </div>
+
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {readCount} / {count} read ·{' '}
+                            {pending === 0 ? 'Complete' : `${pending} pending`}
+                          </p>
+                        </GlassCardInner>
+                      </button>
+                    )
+                  })}
+                </div>
+              </GlassCard>
             ) : selectedSubjectId === null ? (
-              /* Level 2: Subject Cards inside Selected Month */
-              <div className="space-y-4">
-                <div className="flex items-center gap-3">
+              /* Level 2: Subject Rows inside Selected Month */
+              <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={handleBackToMonths}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold cursor-pointer"
+                    style={{ color: currentAccentColor }}
                   >
                     <ArrowLeft className="size-4" />
                     <span>All months</span>
                   </button>
-                  <span
-                    className="text-xs sm:text-sm font-bold px-2.5 py-1 rounded-xl"
-                    style={{
-                      backgroundColor: currentAccentColor,
-                      color: currentAccentForeground,
-                    }}
-                  >
-                    {formatCaMonthYear(selectedMonth, 2026)}
+                  <span className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                    {monthCounts.read.get(selectedMonth) ?? 0} of{' '}
+                    {monthCounts.total.get(selectedMonth) ?? 0} read
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                  {subjectCardsForMonth.map(({ subject, count, readCount }) => (
-                    <button
-                      key={subject.id}
-                      type="button"
-                      onClick={() => setSelectedSubjectId(subject.id)}
-                      className="text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] rounded-3xl"
-                    >
-                      <GlassCard className="p-4 sm:p-5 h-full flex items-center justify-between gap-3 transition-all hover:bg-white/90 dark:hover:bg-white/[0.09] active:scale-[0.98]">
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          <div
-                            className="size-10 rounded-2xl flex items-center justify-center shrink-0 shadow-xs"
-                            style={{
-                              backgroundColor: `${currentAccentColor}1A`,
-                              color: currentAccentColor,
-                            }}
-                          >
-                            <BookOpen className="size-5" />
-                          </div>
-                          <div className="min-w-0">
-                            <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white break-words">
-                              {subject.name}
-                            </h2>
-                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                              {readCount} / {count} read
-                            </p>
-                          </div>
-                        </div>
-                        <ChevronRight className="size-4 shrink-0 text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-transform group-hover:translate-x-0.5" />
-                      </GlassCard>
-                    </button>
-                  ))}
+                <div>
+                  <h2 className="text-lg sm:text-[22px] font-semibold text-slate-900 dark:text-white">
+                    {formatCaMonthYear(selectedMonth, 2026)}
+                  </h2>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                    Choose a subject to browse its topics.
+                  </p>
                 </div>
-              </div>
+
+                <div>
+                  {subjectCardsForMonth.map(({ subject, count, readCount }) => {
+                    const pct =
+                      count > 0 ? Math.round((readCount * 100) / count) : 0
+                    const pending = Math.max(0, count - readCount)
+
+                    return (
+                      <button
+                        key={subject.id}
+                        type="button"
+                        onClick={() => setSelectedSubjectId(subject.id)}
+                        className="w-full text-left flex items-center gap-3 py-3.5 px-1.5 border-t border-black/5 dark:border-white/10 first:border-t-0 hover:bg-black/[0.025] dark:hover:bg-white/[0.04] transition-colors cursor-pointer group"
+                      >
+                        <span
+                          className="size-8 sm:size-10 rounded-full flex items-center justify-center shrink-0"
+                          style={{
+                            backgroundColor: `${currentAccentColor}1A`,
+                            color: currentAccentColor,
+                          }}
+                        >
+                          <BookOpen className="size-4 sm:size-5" />
+                        </span>
+
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-white break-words">
+                            {subject.name}
+                          </span>
+                          <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            {readCount} / {count} read ·{' '}
+                            {pending === 0 ? 'Complete' : `${pending} pending`}
+                          </span>
+                          <span className="block h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden mt-2 max-w-[260px]">
+                            <span
+                              className="block h-full rounded-full transition-all"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: currentAccentColor,
+                              }}
+                            />
+                          </span>
+                        </span>
+
+                        <span className="shrink-0 flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white">
+                          <span>{pct}%</span>
+                          <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </GlassCard>
             ) : (
-              /* Level 3: Topic List inside Selected Month + Subject */
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center gap-2">
+              /* Level 3: Topic Rows inside Selected Month + Subject */
+              <GlassCard className="rounded-[2.2rem] p-[18px] sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={handleBackToSubjects}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/75 dark:bg-white/[0.06] border border-white/70 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/10 transition-all cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold cursor-pointer"
+                    style={{ color: currentAccentColor }}
                   >
                     <ArrowLeft className="size-4" />
                     <span>{formatCaMonthYear(selectedMonth, 2026)}</span>
                   </button>
-                  {selectedSubject && (
-                    <span
-                      className="text-xs sm:text-sm font-bold px-2.5 py-1 rounded-xl"
-                      style={{
-                        backgroundColor: currentAccentColor,
-                        color: currentAccentForeground,
-                      }}
-                    >
-                      {selectedSubject.name}
-                    </span>
-                  )}
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    ({topicsForSelection.length})
+                  <span className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                    {topicsForSelection.length}{' '}
+                    {topicsForSelection.length === 1 ? 'topic' : 'topics'}
                   </span>
                 </div>
 
-                <div className="space-y-2.5">
-                  {topicsForSelection.map((topic) => (
-                    <Link
-                      key={topic.id}
-                      href={`/current-affairs/${topic.id}`}
-                      className="block group"
-                    >
-                      <GlassCard className="p-4 flex items-center justify-between gap-3 transition-all hover:bg-white/90 dark:hover:bg-white/[0.09] active:scale-[0.99]">
-                        <div className="flex items-start gap-3 min-w-0 flex-1">
-                          <div
-                            className="size-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
-                            style={{
-                              backgroundColor: `${currentAccentColor}1A`,
-                              color: currentAccentColor,
-                            }}
-                          >
-                            <FileText className="size-4" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white whitespace-pre-line break-words">
-                              {cleanCaText(topic.title)}
-                            </p>
-                            {topic.source_page !== null && (
-                              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                                Source page p. {topic.source_page}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <ChevronRight className="size-4 shrink-0 text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-transform group-hover:translate-x-0.5" />
-                      </GlassCard>
-                    </Link>
-                  ))}
-                </div>
-              </div>
+                {selectedSubject && (
+                  <h2 className="text-lg sm:text-[22px] font-semibold text-slate-900 dark:text-white">
+                    {selectedSubject.name}
+                  </h2>
+                )}
+
+                <div>{topicsForSelection.map(renderTopicRow)}</div>
+              </GlassCard>
             )}
           </>
         )}
